@@ -1,13 +1,17 @@
 package application
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
 	"strings"
 	"testing"
 
+	"gorm.io/gorm"
+
 	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
+	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 )
 
 func TestService_CreateAdminAccount(t *testing.T) {
@@ -113,4 +117,46 @@ func TestService_CreateAdminAccount_Validation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestService_CreateAdminAccount_EmailUniqueViolation(t *testing.T) {
+	db, refs := setupTestDB(t)
+	svc := newTestService(db, refs).svc
+
+	err := gormtx.RunInTx(t.Context(), db, func(ctx context.Context, tx *gorm.DB) error {
+		insertConcurrently(ctx, t, db, tx, userSeed{email: "jiro@example.com", roleID: refs.roleIDs[0]})
+
+		_, err := svc.CreateAdminAccount(ctx, CreateAdminAccountInput{Email: "Jiro@Example.com"})
+
+		return err
+	})
+	if !IsEmailAlreadyUsed(err) {
+		t.Errorf("CreateAdminAccount() error = %v, want email の taken", err)
+	}
+}
+
+func TestService_CreateAdminAccount_InternalError(t *testing.T) {
+	t.Run("作成に失敗すると内部エラー（送信依頼の登録の失敗）", func(t *testing.T) {
+		db, refs := setupTestDB(t)
+		d := withFailingPublisher(db, newTestService(db, refs))
+
+		in := CreateAdminAccountInput{Email: "jiro@example.com"}
+
+		_, err := d.svc.CreateAdminAccount(t.Context(), in)
+		assertInternalError(t, err)
+
+		if n := countRows(t, db, "SELECT COUNT(*) FROM users"); n != 0 {
+			t.Errorf("users = %d件, want 0件", n)
+		}
+	})
+
+	t.Run("メールの事前確認に失敗すると内部エラー", func(t *testing.T) {
+		db, refs := setupTestDB(t)
+		svc := newTestService(db, refs).svc
+
+		in := CreateAdminAccountInput{Email: "jiro@example.com"}
+
+		_, err := svc.CreateAdminAccount(canceledContext(t), in)
+		assertInternalError(t, err)
+	})
 }

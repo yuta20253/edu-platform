@@ -311,3 +311,57 @@ func TestService_CreateStudentAccount_SchoolCodeError(t *testing.T) {
 		t.Errorf("users = %d件, want 0件", n)
 	}
 }
+
+func TestService_CreateStudentAccount_StudentNumberExhausted(t *testing.T) {
+	db, refs := setupTestDB(t)
+	svc := newTestService(db, refs).svc
+
+	// 発行する番号が毎回、保存時に他の作成と衝突する
+	var calls int
+	svc.studentNumberCode = sequenceCodes(&calls, "AAAAAAAA")
+
+	err := gormtx.RunInTx(t.Context(), db, func(ctx context.Context, tx *gorm.DB) error {
+		insertConcurrently(ctx, t, db, tx, userSeed{email: "other@example.com",
+			roleID: refs.roleIDs[1], studentNumber: ptr("SCHA-AAAAAAAA")})
+
+		_, err := svc.CreateStudentAccount(ctx, validStudentInput(refs))
+
+		return err
+	})
+	assertInternalError(t, err)
+
+	if calls != maxStudentNumberAttempts {
+		t.Errorf("生徒番号の発行回数 = %d, want %d（上限まで作り直す）", calls, maxStudentNumberAttempts)
+	}
+
+	n := countRows(t, db, "SELECT COUNT(*) FROM users WHERE email = ?", "taro@example.com")
+	if n != 0 {
+		t.Errorf("作成されたユーザー = %d件, want 0件", n)
+	}
+}
+
+func TestService_CreateStudentAccount_InternalError(t *testing.T) {
+	t.Run("作成に失敗すると内部エラー（送信依頼の登録の失敗）", func(t *testing.T) {
+		db, refs := setupTestDB(t)
+		d := withFailingPublisher(db, newTestService(db, refs))
+
+		_, err := d.svc.CreateStudentAccount(t.Context(), validStudentInput(refs))
+		assertInternalError(t, err)
+
+		if !errors.Is(err, errPublish) {
+			t.Errorf("error = %v, want 原因に登録の失敗を含む", err)
+		}
+
+		if n := countRows(t, db, "SELECT COUNT(*) FROM users"); n != 0 {
+			t.Errorf("users = %d件, want 0件", n)
+		}
+	})
+
+	t.Run("メールの事前確認に失敗すると内部エラー", func(t *testing.T) {
+		db, refs := setupTestDB(t)
+		svc := newTestService(db, refs).svc
+
+		_, err := svc.CreateStudentAccount(canceledContext(t), validStudentInput(refs))
+		assertInternalError(t, err)
+	})
+}

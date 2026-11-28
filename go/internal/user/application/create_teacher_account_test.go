@@ -1,12 +1,16 @@
 package application
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strings"
 	"testing"
 
+	"gorm.io/gorm"
+
 	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
+	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 )
 
 func validTeacherInput(refs testRefs, pending, send bool) CreateTeacherAccountInput {
@@ -141,4 +145,42 @@ func TestService_CreateTeacherAccount_Validation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestService_CreateTeacherAccount_EmailUniqueViolation(t *testing.T) {
+	db, refs := setupTestDB(t)
+	svc := newTestService(db, refs).svc
+
+	err := gormtx.RunInTx(t.Context(), db, func(ctx context.Context, tx *gorm.DB) error {
+		insertConcurrently(ctx, t, db, tx, userSeed{email: "hanako@example.com", roleID: refs.roleIDs[2]})
+
+		_, err := svc.CreateTeacherAccount(ctx, validTeacherInput(refs, true, true))
+
+		return err
+	})
+	if !IsEmailAlreadyUsed(err) {
+		t.Errorf("CreateTeacherAccount() error = %v, want email の taken", err)
+	}
+}
+
+func TestService_CreateTeacherAccount_InternalError(t *testing.T) {
+	t.Run("作成に失敗すると内部エラー（送信依頼の登録の失敗）", func(t *testing.T) {
+		db, refs := setupTestDB(t)
+		d := withFailingPublisher(db, newTestService(db, refs))
+
+		_, err := d.svc.CreateTeacherAccount(t.Context(), validTeacherInput(refs, true, true))
+		assertInternalError(t, err)
+
+		if n := countRows(t, db, "SELECT COUNT(*) FROM users"); n != 0 {
+			t.Errorf("users = %d件, want 0件", n)
+		}
+	})
+
+	t.Run("メールの事前確認に失敗すると内部エラー", func(t *testing.T) {
+		db, refs := setupTestDB(t)
+		svc := newTestService(db, refs).svc
+
+		_, err := svc.CreateTeacherAccount(canceledContext(t), validTeacherInput(refs, true, true))
+		assertInternalError(t, err)
+	})
 }

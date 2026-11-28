@@ -58,3 +58,27 @@ func TestService_FindUserByEmail_Required(t *testing.T) {
 		}
 	}
 }
+
+func TestService_FindUserByEmail_InternalError(t *testing.T) {
+	t.Run("役割を変換できないユーザーが見つかると内部エラー", func(t *testing.T) {
+		db, refs := setupTestDB(t)
+		svc := newTestService(db, refs).svc
+		unknownRole := mustInsertUnknownRole(t, db)
+		mustInsertUser(t, db, userSeed{email: "unknown@example.com", roleID: unknownRole})
+
+		_, found, err := svc.FindUserByEmail(t.Context(), "unknown@example.com")
+		assertInternalError(t, err)
+
+		if found {
+			t.Errorf("found = true, want false")
+		}
+	})
+
+	t.Run("取得に失敗すると内部エラー", func(t *testing.T) {
+		db, refs := setupTestDB(t)
+		svc := newTestService(db, refs).svc
+
+		_, _, err := svc.FindUserByEmail(canceledContext(t), "taro@example.com")
+		assertInternalError(t, err)
+	})
+}

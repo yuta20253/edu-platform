@@ -1,6 +1,8 @@
 package infrastructure
 
 import (
+	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -295,6 +297,58 @@ func TestStudentNumberExists(t *testing.T) {
 
 			if got != tt.want {
 				t.Errorf("StudentNumberExists(%q) = %v, want %v", tt.number, got, tt.want)
+			}
+		})
+	}
+}
+
+func canceledContext(t *testing.T) context.Context {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	return ctx
+}
+
+func TestUserQuery_DBError(t *testing.T) {
+	db, _ := setupQueryFixture(t)
+	f := UserFilter{IDs: []uint{1}}
+
+	tests := []struct {
+		name string
+		run  func(ctx context.Context) error
+	}{
+		{"FindUserByEmailの取得の失敗", func(ctx context.Context) error {
+			_, _, err := FindUserByEmail(ctx, db, "student1@example.com")
+			return err
+		}},
+		{"SearchUsersの取得の失敗", func(ctx context.Context) error {
+			_, err := SearchUsers(ctx, db, f)
+			return err
+		}},
+		{"CountUsersの集計の失敗", func(ctx context.Context) error {
+			_, err := CountUsers(ctx, db, f)
+			return err
+		}},
+		{"CountUsersByRoleの集計の失敗", func(ctx context.Context) error {
+			_, err := CountUsersByRole(ctx, db, f)
+			return err
+		}},
+		{"CountUsersByGradeの集計の失敗", func(ctx context.Context) error {
+			_, err := CountUsersByGrade(ctx, db, f)
+			return err
+		}},
+		{"StudentNumberExistsの確認の失敗", func(ctx context.Context) error {
+			_, err := StudentNumberExists(ctx, db, "A-AAAA0001")
+			return err
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.run(canceledContext(t)); !errors.Is(err, context.Canceled) {
+				t.Errorf("error = %v, want context.Canceled をラップしたエラー", err)
 			}
 		})
 	}

@@ -132,3 +132,11 @@ func TestService_SearchUsers_UnknownRole(t *testing.T) {
 		t.Errorf("SearchUsers() error = %v, want 内部エラー（未知の役割）", err)
 	}
 }
+
+func TestService_SearchUsers_DBError(t *testing.T) {
+	d, f := setupSearchFixture(t)
+
+	_, err := d.svc.SearchUsers(canceledContext(t),
+		SearchCondition{IDs: []uint{f.admin}, Deactivated: ActiveOnly})
+	assertInternalError(t, err)
+}

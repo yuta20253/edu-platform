@@ -188,3 +188,38 @@ func TestService_HandleInvitationEmailJob(t *testing.T) {
 		})
 	}
 }
+
+func TestService_RequestInvitationEmail_InternalError(t *testing.T) {
+	t.Run("jobsへの登録に失敗すると内部エラー", func(t *testing.T) {
+		db, d, f := setupInvitationFixture(t)
+		d = withFailingPublisher(db, d)
+
+		_, err := d.svc.RequestInvitationEmail(t.Context(), f.pending, DeliveryEnqueue)
+		assertInternalError(t, err)
+	})
+
+	t.Run("即時方式でユーザーの取得に失敗すると内部エラー", func(t *testing.T) {
+		_, d, f := setupInvitationFixture(t)
+
+		got, err := d.svc.RequestInvitationEmail(canceledContext(t), f.pending, DeliveryImmediate)
+		assertInternalError(t, err)
+
+		if got != 0 {
+			t.Errorf("result = %v, want 0（結果なし）", got)
+		}
+	})
+}
+
+func TestService_HandleInvitationEmailJob_DBError(t *testing.T) {
+	_, d, f := setupInvitationFixture(t)
+
+	// ユーザーの取得自体の失敗はエラーとして返し、ワーカーの再試行に任せる
+	payload := fmt.Appendf(nil, `{"user_id":%d}`, f.pending)
+
+	err := d.svc.HandleInvitationEmailJob(canceledContext(t), payload)
+	assertInternalError(t, err)
+
+	if len(d.tokenIssuer.issued) != 0 || len(d.mailer.sent) != 0 {
+		t.Errorf("トークン発行・送信が行われました: tokens=%v mails=%v", d.tokenIssuer.issued, d.mailer.sent)
+	}
+}

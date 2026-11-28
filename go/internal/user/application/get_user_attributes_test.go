@@ -1,10 +1,13 @@
 package application
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"reflect"
 	"testing"
+
+	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
 )
@@ -92,5 +95,33 @@ func TestService_GetUserAttributes_UnknownRole(t *testing.T) {
 	var appErr apperror.AppError
 	if !errors.As(err, &appErr) || appErr.StatusCode() != http.StatusInternalServerError {
 		t.Errorf("GetUserAttributes() error = %v, want 内部エラー（未知の役割）", err)
+	}
+}
+
+func TestService_GetUserAttributes_InternalError(t *testing.T) {
+	tests := []struct {
+		name string
+		ctx  func(t *testing.T) context.Context
+		seed func(t *testing.T, db *gorm.DB, refs testRefs) uint
+	}{
+		{"役割が未設定のユーザーは内部エラー", func(t *testing.T) context.Context { return t.Context() },
+			func(t *testing.T, db *gorm.DB, _ testRefs) uint {
+				return mustInsertUser(t, db, userSeed{email: "norole@example.com"})
+			}},
+		{"取得に失敗すると内部エラー", canceledContext,
+			func(t *testing.T, db *gorm.DB, refs testRefs) uint {
+				return mustInsertUser(t, db, userSeed{email: "s@example.com", roleID: refs.roleIDs[1]})
+			}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db, refs := setupTestDB(t)
+			svc := newTestService(db, refs).svc
+			id := tt.seed(t, db, refs)
+
+			_, err := svc.GetUserAttributes(tt.ctx(t), []uint{id})
+			assertInternalError(t, err)
+		})
 	}
 }

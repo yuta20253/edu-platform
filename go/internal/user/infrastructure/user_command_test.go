@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"gorm.io/gorm"
@@ -215,5 +216,70 @@ func TestCreateUser_RoleNotFound(t *testing.T) {
 
 	if n := countUsers(t, db); n != 0 {
 		t.Errorf("users = %d件, want 0件", n)
+	}
+}
+
+var errInjected = errors.New("injected query error")
+
+// failQueriesOn は db に、table への SELECT を失敗させる GORM のコールバックを登録します。
+// db はこのテスト専用に開いた接続とし、他のテストに影響させません。
+func failQueriesOn(t *testing.T, db *gorm.DB, table string) {
+	t.Helper()
+
+	err := db.Callback().Query().Before("gorm:query").Register("test:fail_"+table,
+		func(tx *gorm.DB) {
+			if tx.Statement.Table == table {
+				_ = tx.AddError(errInjected)
+			}
+		})
+	if err != nil {
+		t.Fatalf("コールバックの登録に失敗しました: %v", err)
+	}
+}
+
+func TestCreateUser_InsertError(t *testing.T) {
+	db, refs := setupTestDB(t)
+
+	// 一意制約違反ではない保存の失敗（列の長さの超過。MySQLの strict mode）
+	p := studentParams(refs, strings.Repeat("a", 300)+"@example.com", "A-NEW00001")
+
+	_, err := CreateUser(t.Context(), db, worker.NewPublisher(db), p)
+	if err == nil || errors.Is(err, ErrEmailTaken) || errors.Is(err, ErrStudentNumberTaken) {
+		t.Fatalf("CreateUser() error = %v, want 一意制約違反以外の保存の失敗", err)
+	}
+
+	if n := countUsers(t, db); n != 0 {
+		t.Errorf("users = %d件, want 0件", n)
+	}
+}
+
+func TestCreateUser_RoleQueryError(t *testing.T) {
+	db, refs := setupTestDB(t)
+	target := openTestDB(t, false)
+	failQueriesOn(t, target, "user_roles")
+
+	_, err := CreateUser(t.Context(), target, worker.NewPublisher(target),
+		studentParams(refs, "new@example.com", "A-NEW00001"))
+	if !errors.Is(err, errInjected) || errors.Is(err, ErrRoleNotFound) {
+		t.Fatalf("CreateUser() error = %v, want ロールの取得の失敗", err)
+	}
+
+	if n := countUsers(t, db); n != 0 {
+		t.Errorf("users = %d件, want 0件", n)
+	}
+}
+
+func TestCreateUser_DuplicateClassifyError(t *testing.T) {
+	db, refs := setupTestDB(t)
+	mustCreateUser(t, db, userModel{Email: "dup@example.com", UserRoleID: ptr(refs.roleIDs[1])})
+
+	// TranslateError 有効時の判別（行の有無の確認）そのものが失敗する場合
+	target := openTestDB(t, true)
+	failQueriesOn(t, target, "users")
+
+	_, err := CreateUser(t.Context(), target, worker.NewPublisher(target),
+		studentParams(refs, "dup@example.com", "A-NEW00001"))
+	if !errors.Is(err, errInjected) || errors.Is(err, ErrEmailTaken) {
+		t.Fatalf("CreateUser() error = %v, want 一意制約違反の判別の失敗", err)
 	}
 }

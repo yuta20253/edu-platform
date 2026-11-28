@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -214,11 +215,17 @@ func mustInsertUser(t *testing.T, db *gorm.DB, s userSeed) uint {
 		deletedAt = &now
 	}
 
+	// roleID が0のときは役割を未設定（user_role_id が NULL）にする
+	var roleID *uint
+	if s.roleID != 0 {
+		roleID = &s.roleID
+	}
+
 	return mustInsert(t, db, "INSERT INTO users (email, encrypted_password, name, name_kana, "+
 		"user_role_id, jti, deleted_at, created_at, updated_at, high_school_id, grade_id, "+
 		"password_reset_required, school_class_id, student_number) "+
 		"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		s.email, "hashed", s.name, s.nameKana, s.roleID, "jti-"+s.email, deletedAt, now, now,
+		s.email, "hashed", s.name, s.nameKana, roleID, "jti-"+s.email, deletedAt, now, now,
 		s.highSchoolID, s.gradeID, s.pending, s.schoolClassID, s.studentNumber)
 }
 
@@ -306,4 +313,36 @@ func newTestService(db *gorm.DB, refs testRefs) testDeps {
 		d.tokenIssuer, d.schoolCodes, d.mailer)
 
 	return d
+}
+
+// failingPublisher は Publish が常に失敗する JobPublisher です。
+type failingPublisher struct{}
+
+var errPublish = errors.New("publish failed")
+
+func (failingPublisher) Publish(context.Context, string, any, time.Time) error { return errPublish }
+
+// withFailingPublisher は jobs への登録が常に失敗する Service に差し替えます。
+func withFailingPublisher(db *gorm.DB, d testDeps) testDeps {
+	d.svc = NewService(db, discardLogger(), failingPublisher{}, d.tokenIssuer, d.schoolCodes, d.mailer)
+
+	return d
+}
+
+// canceledContext はキャンセル済みの ctx を返します。DBへのアクセスを失敗させるために使います。
+func canceledContext(t *testing.T) context.Context {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	return ctx
+}
+
+// mustInsertUnknownRole は Rails のenumに無い値（9）の役割を作成します。
+func mustInsertUnknownRole(t *testing.T, db *gorm.DB) uint {
+	t.Helper()
+
+	return mustInsert(t, db,
+		"INSERT INTO user_roles (name, created_at, updated_at) VALUES (9, NOW(), NOW())")
 }

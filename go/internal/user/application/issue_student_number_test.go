@@ -120,3 +120,11 @@ func TestService_IssueStudentNumber_SchoolCode(t *testing.T) {
 		})
 	}
 }
+
+func TestService_IssueStudentNumber_DBError(t *testing.T) {
+	db, refs := setupTestDB(t)
+	svc := newTestService(db, refs).svc
+
+	_, err := svc.IssueStudentNumber(canceledContext(t), refs.highSchoolA)
+	assertInternalError(t, err)
+}

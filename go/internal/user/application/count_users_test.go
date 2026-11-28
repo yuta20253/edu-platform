@@ -1,6 +1,7 @@
 package application
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"reflect"
@@ -69,4 +70,40 @@ func TestService_CountUsers_Guard(t *testing.T) {
 	if !errors.As(err, &appErr) || appErr.StatusCode() != http.StatusInternalServerError {
 		t.Errorf("CountUsers(単位未指定) error = %v, want 内部エラー", err)
 	}
+}
+
+func TestService_CountUsers_InternalError(t *testing.T) {
+	d, f := setupSearchFixture(t)
+	cond := SearchCondition{HighSchoolIDs: []uint{f.refs.highSchoolA}, Deactivated: ActiveOnly}
+
+	tests := []struct {
+		name string
+		ctx  func(t *testing.T) context.Context
+		cond SearchCondition
+		unit AggregateUnit
+	}{
+		{"条件に未知の役割があると内部エラー", func(t *testing.T) context.Context { return t.Context() },
+			SearchCondition{Roles: []Role{"unknown"}, Deactivated: ActiveOnly}, AggregateNone},
+		{"集計なしの集計に失敗すると内部エラー", canceledContext, cond, AggregateNone},
+		{"役割別の集計に失敗すると内部エラー", canceledContext, cond, AggregateByRole},
+		{"所属校別の集計に失敗すると内部エラー", canceledContext, cond, AggregateByHighSchool},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := d.svc.CountUsers(tt.ctx(t), tt.cond, tt.unit)
+			assertInternalError(t, err)
+		})
+	}
+}
+
+func TestService_CountUsers_UnknownRoleGroup(t *testing.T) {
+	db, refs := setupTestDB(t)
+	svc := newTestService(db, refs).svc
+	unknownRole := mustInsertUnknownRole(t, db)
+	id := mustInsertUser(t, db, userSeed{email: "unknown@example.com", roleID: unknownRole})
+
+	_, err := svc.CountUsers(t.Context(), SearchCondition{IDs: []uint{id}, Deactivated: ActiveOnly},
+		AggregateByRole)
+	assertInternalError(t, err)
 }
