@@ -32,7 +32,7 @@ module Api
           form = ::Admin::AnnouncementForm.new(publisher: current_user, **announcement_params.to_h.symbolize_keys)
 
           if form.save
-            render json: { message: 'お知らせを作成しました。' }, status: :created
+            render json: { message: 'お知らせを作成しました。', announcement_id: form.announcement.id }, status: :created
           else
             render json: { errors: form.errors.full_messages }, status: :unprocessable_content
           end
