@@ -9,7 +9,7 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/user/infrastructure"
 )
 
-// roleNames は Role と user_roles.name の整数（Rails現行のenum）の対応です。
+// roleNames は Role と user_roles.name の整数の対応です。
 var roleNames = map[Role]int32{
 	RoleAdmin:    0,
 	RoleStudent:  1,

@@ -9,7 +9,7 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/user/infrastructure"
 )
 
-// emailPattern はメールアドレスの形式です（Rails現行の Devise.email_regexp と同じ）。
+// emailPattern はメールアドレスの形式です（@ の前後が空白と @ 以外の1文字以上）。
 var emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+$`)
 
 // normalizeEmail は前後の空白を除去し小文字化します。

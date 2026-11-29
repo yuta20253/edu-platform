@@ -20,7 +20,7 @@ import (
 // go test ./... はパッケージを並行に実行するため、jobqueue/worker のテストと同じ名前のロックを取得します。
 const testLockName = "edu_platform_jobs_users_test"
 
-// Railsのスキーマが無い（CIの空のDB）場合に、外部キーの参照先として使う最小限のテーブルです。
+// 既存のスキーマが無い（CIの空のDB）場合に、外部キーの参照先として使う最小限のテーブルです。
 var referenceTableDDL = []string{
 	"CREATE TABLE IF NOT EXISTS prefectures (id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, " +
 		"name varchar(255) NOT NULL, created_at datetime(6) NOT NULL, updated_at datetime(6) NOT NULL)",

@@ -4,7 +4,7 @@ package infrastructure
 
 import "time"
 
-// userModel は users テーブルの1行です（Rails db/schema.rb のカラムに合わせます）。
+// userModel は users テーブルの1行です（既存の users テーブルのカラムに合わせます）。
 // 本Contextは users の削除操作を持たず、他の経路で論理削除された行も参照するため、
 // deleted_at は gorm.DeletedAt ではなく *time.Time とします（Gorm規約「論理削除」）。
 type userModel struct {
@@ -36,7 +36,7 @@ type userModel struct {
 // TableName はテーブル名を返します。
 func (userModel) TableName() string { return "users" }
 
-// userRoleModel は user_roles テーブルの1行です。Name はRails現行のenumの整数
+// userRoleModel は user_roles テーブルの1行です。Name は役割を表す整数
 // （admin=0 / student=1 / teacher=2 / guardian=3）です。
 type userRoleModel struct {
 	ID        uint      `gorm:"primaryKey;type:bigint"`

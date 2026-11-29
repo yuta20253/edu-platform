@@ -12,7 +12,7 @@ import (
 
 // CountUsers は条件に一致するユーザーの人数を数えます。
 // AggregateNone は人数1件を、それ以外はグループごとの人数を返します。人数が0のグループは含めません
-// （Rails現行の group.count と同じ）。Deactivated が指定されていない場合は ErrDeactivatedScopeRequired を返します。
+// （グループ別の人数集計と同じ扱い）。Deactivated が指定されていない場合は ErrDeactivatedScopeRequired を返します。
 func (s *Service) CountUsers(
 	ctx context.Context,
 	cond SearchCondition,

@@ -1,5 +1,5 @@
 // Package mail は招待メールの組み立てと、送信の委譲先（Sender）を提供します。
-// 件名・本文・リンクはRails現行の AuthMailer#invite_user を踏襲します。
+// 件名・本文・リンクは既存の招待メールと同じ内容です。
 package mail
 
 import (

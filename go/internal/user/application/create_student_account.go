@@ -18,7 +18,7 @@ const (
 	maxNameLength = 100
 	// maxEmailLength はメールアドレスの最大文字数です（users.email の limit）。
 	maxEmailLength = 255
-	// temporaryPasswordBytes は仮パスワードの乱数のバイト数です（128bit。Rails現行の SecureRandom.hex(16) 相当）。
+	// temporaryPasswordBytes は仮パスワードの乱数のバイト数です（128bit。16バイトの乱数をhexにした値を仮パスワードにします）。
 	temporaryPasswordBytes = 16
 )
 
@@ -191,7 +191,7 @@ func newCredentials() (credentials, error) {
 	return credentials{encryptedPassword: hashed, jti: jti}, nil
 }
 
-// newUUIDv4 はUUID v4の文字列を生成します（Rails現行の SecureRandom.uuid 相当）。
+// newUUIDv4 はUUID v4の文字列を生成します。
 func newUUIDv4() (string, error) {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {

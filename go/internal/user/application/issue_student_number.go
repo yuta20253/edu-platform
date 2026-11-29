@@ -14,7 +14,7 @@ import (
 const (
 	// maxStudentNumberAttempts は生徒番号の発行の試行回数の上限です（実行計画書 U-7）。
 	maxStudentNumberAttempts = 10
-	// studentNumberCodeLength は学校コードに続くコード本体の桁数です（Rails現行と同じ8桁）。
+	// studentNumberCodeLength は学校コードに続くコード本体の桁数（8桁）です。
 	studentNumberCodeLength = 8
 	studentNumberDelimiter  = "-"
 	studentNumberAlphabet   = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"

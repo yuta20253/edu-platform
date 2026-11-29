@@ -1,6 +1,6 @@
 // Package password はパスワードのハッシュ化を提供します。
-// Rails（Devise）の設定（stretches = 12・pepperなし）と互換のbcryptハッシュを生成し、
-// Rails側・Go側のどちらで生成したハッシュも同じ方法で検証できるようにします。
+// 既存のパスワードハッシュ（bcrypt・コスト12・pepperなし）と互換のハッシュを生成し、
+// 既存のハッシュ・本パッケージで生成したハッシュのどちらも同じ方法で検証できるようにします。
 package password
 
 import (
@@ -9,7 +9,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-// cost はbcryptのコストです。Rails（Devise）の config.stretches = 12 と同じ値にします。
+// cost はbcryptのコストです。既存のパスワードハッシュと同じ値にします。
 const cost = 12
 
 // Hash は平文のパスワードをbcryptでハッシュ化します。同じ入力でも毎回異なるハッシュになります。

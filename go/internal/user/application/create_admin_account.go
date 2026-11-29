@@ -17,7 +17,7 @@ func (s *Service) CreateAdminAccount(
 ) (UserAttributes, error) {
 	name := in.Name
 	if strings.TrimSpace(name) == "" {
-		// Rails現行（Admin::CreateAdminService）と同じく、正規化前の入力値の @ より前を使う
+		// 正規化前の入力値の @ より前を使う
 		name, _, _ = strings.Cut(in.Email, "@")
 	}
 

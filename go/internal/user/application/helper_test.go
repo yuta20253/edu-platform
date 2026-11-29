@@ -25,7 +25,7 @@ import (
 // go test ./... はパッケージを並行に実行するため、jobqueue/worker のテストと同じ名前のロックを取得します。
 const testLockName = "edu_platform_jobs_users_test"
 
-// Railsのスキーマが無い（CIの空のDB）場合に、外部キーの参照先として使う最小限のテーブルです。
+// 既存のスキーマが無い（CIの空のDB）場合に、外部キーの参照先として使う最小限のテーブルです。
 var referenceTableDDL = []string{
 	"CREATE TABLE IF NOT EXISTS prefectures (id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, " +
 		"name varchar(255) NOT NULL, created_at datetime(6) NOT NULL, updated_at datetime(6) NOT NULL)",
@@ -339,7 +339,7 @@ func canceledContext(t *testing.T) context.Context {
 	return ctx
 }
 
-// mustInsertUnknownRole は Rails のenumに無い値（9）の役割を作成します。
+// mustInsertUnknownRole は user_roles.name の既定の値（0〜3）に無い値（9）の役割を作成します。
 func mustInsertUnknownRole(t *testing.T, db *gorm.DB) uint {
 	t.Helper()
 

@@ -41,7 +41,7 @@ func TestHash(t *testing.T) {
 }
 
 func TestHash_DeviseCompatible(t *testing.T) {
-	// Rails（Devise・bcrypt gem、stretches=12・pepperなし）で
+	// 既存のパスワードハッシュと同じ方式（bcrypt gem、コスト12・pepperなし）で
 	// BCrypt::Password.create("devise-compat-password", cost: 12) により生成したハッシュ
 	const deviseHash = "$2a$12$O9tOBT.EE1bl3Wu.Wh5wEOQlXMQ1RTmtWdVNVnPgS7yVTGkzOsOIa"
 
