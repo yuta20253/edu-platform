@@ -58,6 +58,11 @@ func main() {
 	workerCtx, stop := signalContext(context.Background())
 	defer stop()
 
+	// シグナルの登録中は、SIGINT・SIGTERM でプロセスが終了しない。router.Run は戻らないため、
+	// defer の stop では登録が外れない。ワーカーを止めた時点で stop を呼んで既定の扱いに戻し、
+	// 2回目のシグナルでプロセスが終了できるようにする
+	stopOnDone(workerCtx, stop)
+
 	jobWorker := worker.NewWorker(db, logger, newJobHandlers(userCtx))
 	go jobWorker.Run(workerCtx, workerInterval)
 
@@ -139,6 +144,21 @@ func newRouter(logger *slog.Logger) *gin.Engine {
 // 返した関数を呼ぶと、シグナルの受け取りをやめます。
 func signalContext(parent context.Context) (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
+}
+
+// stopOnDone は、ctx が取り消されたら stop を呼ぶ goroutine を起動します。
+// 返すチャネルは、stop を呼び終えた時点で閉じられます。
+func stopOnDone(ctx context.Context, stop func()) <-chan struct{} {
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		<-ctx.Done()
+		stop()
+	}()
+
+	return done
 }
 
 // newUserContext は user Context を組み立てます。TokenIssuer（authentication）・SchoolCodeReader

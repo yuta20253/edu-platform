@@ -2,20 +2,10 @@ package application
 
 import (
 	"context"
-	"regexp"
-	"strings"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
 	"github.com/yuta20253/edu-platform/go/internal/user/infrastructure"
 )
-
-// emailPattern はメールアドレスの形式です（@ の前後が空白と @ 以外の1文字以上）。
-var emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+$`)
-
-// normalizeEmail は前後の空白を除去し小文字化します。
-func normalizeEmail(email string) string {
-	return strings.ToLower(strings.TrimSpace(email))
-}
 
 // FindUserByEmail はメールアドレスに一致するユーザーを1件取得します。
 // 照合前に前後の空白を除去し小文字化します。該当しない場合、形式が不正な場合は found が false です。

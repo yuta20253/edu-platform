@@ -122,7 +122,7 @@ func FindUserByEmail(ctx context.Context, db *gorm.DB, email string) (UserRow, b
 
 // SearchUsers は条件に一致するユーザーをID昇順で返します。
 func SearchUsers(ctx context.Context, db *gorm.DB, f UserFilter) ([]UserRow, error) {
-	rows := []UserRow{}
+	var rows []UserRow
 
 	if err := applyFilter(usersQuery(ctx, db), f).Select(userColumns).
 		Order("users.id").Scan(&rows).Error; err != nil {
@@ -145,7 +145,7 @@ func CountUsers(ctx context.Context, db *gorm.DB, f UserFilter) (int64, error) {
 
 // CountUsersByRole は役割ごとの人数を返します。人数0の役割は含みません。
 func CountUsersByRole(ctx context.Context, db *gorm.DB, f UserFilter) ([]RoleCount, error) {
-	rows := []RoleCount{}
+	var rows []RoleCount
 
 	if err := applyFilter(usersQuery(ctx, db), f).
 		Select("user_roles.name AS role_name, COUNT(*) AS `count`").
@@ -172,7 +172,7 @@ func countByColumn(
 	f UserFilter,
 	column string,
 ) ([]IDCount, error) {
-	rows := []IDCount{}
+	var rows []IDCount
 
 	if err := applyFilter(usersQuery(ctx, db), f).
 		Select(column + " AS id, COUNT(*) AS `count`").

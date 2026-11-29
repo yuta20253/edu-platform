@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -209,5 +210,59 @@ func TestSignalContext(t *testing.T) {
 				t.Fatalf("%v を受けても ctx が取り消されませんでした", tt.sig)
 			}
 		})
+	}
+}
+
+func TestStopOnDone(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	var calls atomic.Int32
+
+	done := stopOnDone(ctx, func() { calls.Add(1) })
+
+	select {
+	case <-done:
+		t.Fatalf("ctx が取り消される前に stop が呼ばれました")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("ctx が取り消されても stop が呼ばれませんでした")
+	}
+
+	if got := calls.Load(); got != 1 {
+		t.Errorf("stop の呼び出し回数 = %d, want 1", got)
+	}
+}
+
+func TestStopOnDone_WithSignal(t *testing.T) {
+	ctx, stop := signalContext(context.Background())
+	defer stop()
+
+	var stopped atomic.Bool
+
+	done := stopOnDone(ctx, func() {
+		stop()
+		stopped.Store(true)
+	})
+
+	// 1回目のシグナルで ctx が取り消され、シグナルの登録が外れる（既定の動作に戻る）
+	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatalf("シグナルの送信に失敗しました: %v", err)
+	}
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("シグナルを受けても stop が呼ばれませんでした")
+	}
+
+	if !stopped.Load() || ctx.Err() == nil {
+		t.Errorf("stop の呼び出し = %v・ctx.Err() = %v, want 呼ばれた・取り消し済み",
+			stopped.Load(), ctx.Err())
 	}
 }
