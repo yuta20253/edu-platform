@@ -36,6 +36,11 @@ RSpec.describe Admin::AnnouncementForm do
         form.save
         expect(form.announcement).to eq(Announcement.last)
       end
+
+      it '保存後に再度saveしても、更新ではなく新規作成として扱われる' do
+        form.save
+        expect { form.save }.to change(Announcement, :count).by(1)
+      end
     end
 
     context 'status: scheduledでscheduled_atを指定した場合' do
