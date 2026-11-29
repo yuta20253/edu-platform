@@ -19,6 +19,16 @@ func sequenceCodes(calls *int, codes ...string) func() (string, error) {
 	}
 }
 
+// cycleCodes は codes を順に繰り返し返す生成関数です。
+func cycleCodes(calls *int, codes ...string) func() (string, error) {
+	return func() (string, error) {
+		code := codes[*calls%len(codes)]
+		*calls++
+
+		return code, nil
+	}
+}
+
 func assertInternalError(t *testing.T, err error) {
 	t.Helper()
 
@@ -80,19 +90,20 @@ func TestService_IssueStudentNumber_Reissue(t *testing.T) {
 
 func TestService_IssueStudentNumber_Exhausted(t *testing.T) {
 	db, refs := setupTestDB(t)
-	svc := newTestService(db, refs).svc
+	d := newTestService(db, refs)
 
 	mustInsertUser(t, db, userSeed{email: "s@example.com", roleID: refs.roleIDs[1],
 		studentNumber: ptr("SCHA-AAAAAAAA")})
 
 	var calls int
-	svc.studentNumberCode = sequenceCodes(&calls, "AAAAAAAA")
+	d.svc.studentNumberCode = sequenceCodes(&calls, "AAAAAAAA")
 
-	_, err := svc.IssueStudentNumber(t.Context(), refs.highSchoolA)
+	_, err := d.svc.IssueStudentNumber(t.Context(), refs.highSchoolA)
 	assertInternalError(t, err)
 
-	if calls != maxStudentNumberAttempts {
-		t.Errorf("発行の試行回数 = %d, want %d", calls, maxStudentNumberAttempts)
+	if calls != maxStudentNumberAttempts || d.schoolCodes.calls != 1 {
+		t.Errorf("発行の試行回数 = %d・学校コードの取得 = %d回, want %d・1回",
+			calls, d.schoolCodes.calls, maxStudentNumberAttempts)
 	}
 }
 

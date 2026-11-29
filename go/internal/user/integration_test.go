@@ -272,9 +272,10 @@ func TestIntegration_ImmediateResults(t *testing.T) {
 		t.Errorf("RequestInvitationEmail(無効化済み) = %v, %v, want InvitationSkipped", got, err)
 	}
 
-	tokens.err = errors.New("failed")
+	errToken := errors.New("failed")
+	tokens.err = errToken
 	got, err = c.RequestInvitationEmail(ctx, admin.ID, DeliveryImmediate)
-	if err != nil || got != InvitationFailed {
-		t.Errorf("RequestInvitationEmail(失敗) = %v, %v, want InvitationFailed・エラーなし", got, err)
+	if got != InvitationFailed || !errors.Is(err, errToken) {
+		t.Errorf("RequestInvitationEmail(失敗) = %v, %v, want InvitationFailed・原因の error", got, err)
 	}
 }

@@ -1,14 +1,17 @@
 package application
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"reflect"
 	"testing"
 
 	"gorm.io/gorm"
 
+	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue/worker"
 	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 )
 
@@ -64,21 +67,22 @@ type immediateCase struct {
 	tokenErr   error
 	mailErr    error
 	want       InvitationResult
+	wantErr    error // InvitationFailed のときに返る失敗の原因。nil なら error は nil
 	wantSentTo string
 }
 
-func immediateCases() []immediateCase {
-	errFail := errors.New("failed")
+var errDeliveryFail = errors.New("failed")
 
+func immediateCases() []immediateCase {
 	return []immediateCase{
 		{name: "送信に成功するとInvitationSent", userID: func(f invitationFixture) uint { return f.pending },
 			want: InvitationSent, wantSentTo: "pending@example.com"},
 		{name: "招待待ちでない教員にも送信する", userID: func(f invitationFixture) uint { return f.completed },
 			want: InvitationSent, wantSentTo: "completed@example.com"},
 		{name: "トークン発行の失敗はInvitationFailed", userID: func(f invitationFixture) uint { return f.pending },
-			tokenErr: errFail, want: InvitationFailed},
+			tokenErr: errDeliveryFail, want: InvitationFailed, wantErr: errDeliveryFail},
 		{name: "メール送信の失敗はInvitationFailed", userID: func(f invitationFixture) uint { return f.pending },
-			mailErr: errFail, want: InvitationFailed},
+			mailErr: errDeliveryFail, want: InvitationFailed, wantErr: errDeliveryFail},
 		{name: "存在しないユーザーはInvitationSkipped", userID: func(invitationFixture) uint { return 99999999 },
 			want: InvitationSkipped},
 		{name: "無効化済みのユーザーはInvitationSkipped",
@@ -94,8 +98,13 @@ func TestService_RequestInvitationEmail_Immediate(t *testing.T) {
 			d.mailer.err = tt.mailErr
 
 			got, err := d.svc.RequestInvitationEmail(t.Context(), tt.userID(f), DeliveryImmediate)
-			if err != nil || got != tt.want {
-				t.Fatalf("RequestInvitationEmail() = %v, %v, want %v, nil", got, err, tt.want)
+			if got != tt.want {
+				t.Fatalf("RequestInvitationEmail() = %v, %v, want %v", got, err, tt.want)
+			}
+
+			// 送信失敗は原因の error を添えて返す。成功・送信対象外は error を返さない
+			if (tt.wantErr == nil && err != nil) || (tt.wantErr != nil && !errors.Is(err, tt.wantErr)) {
+				t.Fatalf("RequestInvitationEmail() error = %v, want %v", err, tt.wantErr)
 			}
 
 			var want []sentMail
@@ -221,5 +230,25 @@ func TestService_HandleInvitationEmailJob_DBError(t *testing.T) {
 
 	if len(d.tokenIssuer.issued) != 0 || len(d.mailer.sent) != 0 {
 		t.Errorf("トークン発行・送信が行われました: tokens=%v mails=%v", d.tokenIssuer.issued, d.mailer.sent)
+	}
+}
+
+func TestService_RequestInvitationEmail_ImmediateFailureNotLogged(t *testing.T) {
+	db, d, f := setupInvitationFixture(t)
+
+	var buf bytes.Buffer
+
+	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	d.tokenIssuer.err = errDeliveryFail
+	svc := NewService(db, logger, worker.NewPublisher(db), d.tokenIssuer, d.schoolCodes, d.mailer)
+
+	got, err := svc.RequestInvitationEmail(t.Context(), f.pending, DeliveryImmediate)
+	if got != InvitationFailed || !errors.Is(err, errDeliveryFail) {
+		t.Fatalf("RequestInvitationEmail() = %v, %v, want InvitationFailed, 原因の error", got, err)
+	}
+
+	// ログは呼び出し元が出す。application はログを出さない
+	if buf.Len() != 0 {
+		t.Errorf("ログ出力 = %q, want 出力なし", buf.String())
 	}
 }

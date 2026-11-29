@@ -35,29 +35,29 @@ func TestHash(t *testing.T) {
 		}
 
 		if !strings.HasPrefix(h, "$2a$12$") {
-			t.Errorf("ハッシュの形式 = %q, want $2a$12$ で始まる（Devise互換）", h)
+			t.Errorf("ハッシュの形式 = %q, want $2a$12$ で始まる（既存のハッシュと互換）", h)
 		}
 	}
 }
 
-func TestHash_DeviseCompatible(t *testing.T) {
-	// 既存のパスワードハッシュと同じ方式（bcrypt gem、コスト12・pepperなし）で
-	// BCrypt::Password.create("devise-compat-password", cost: 12) により生成したハッシュ
-	const deviseHash = "$2a$12$O9tOBT.EE1bl3Wu.Wh5wEOQlXMQ1RTmtWdVNVnPgS7yVTGkzOsOIa"
+func TestHash_CompatibleWithExistingHash(t *testing.T) {
+	// 既存システムのパスワードハッシュ生成（bcrypt・コスト12・pepperなし）で、
+	// 平文 existing-compat-password から作成したもの。Go 側では生成していない
+	const existingHash = "$2a$12$BbS4fbICm6iNBNtaS1k0u.dsHrkvlf8uHqdwXu04v5eMPWyCY9gi6"
 
 	tests := []struct {
 		name    string
 		plain   string
 		wantErr bool
 	}{
-		{name: "Deviseが生成したハッシュを正しいパスワードで検証できる",
-			plain: "devise-compat-password"},
+		{name: "既存の方式で生成したハッシュを正しいパスワードで検証できる",
+			plain: "existing-compat-password"},
 		{name: "誤ったパスワードは検証に失敗する", plain: "wrong", wantErr: true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := bcrypt.CompareHashAndPassword([]byte(deviseHash), []byte(tt.plain))
+			err := bcrypt.CompareHashAndPassword([]byte(existingHash), []byte(tt.plain))
 			if (err != nil) != tt.wantErr {
 				t.Errorf("CompareHashAndPassword() error = %v, wantErr %v", err, tt.wantErr)
 			}

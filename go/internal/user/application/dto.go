@@ -4,7 +4,7 @@ package application
 
 //go:generate go run golang.org/x/tools/cmd/stringer@v0.39.0 -type=DeactivatedScope,AggregateUnit,DeliveryMode,InvitationResult -output=dto_string.go
 
-// Role はユーザーの役割です。値は user_roles.name のenum名と同じ文字列です
+// Role はユーザーの役割です。値は user_roles.name の整数に対応する役割名の文字列です
 // （user_roles.name の整数: admin=0 / student=1 / teacher=2 / guardian=3）。
 type Role string
 

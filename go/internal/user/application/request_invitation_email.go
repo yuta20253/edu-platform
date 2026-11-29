@@ -11,8 +11,12 @@ import (
 // RequestInvitationEmail は指定したユーザーへ、パスワード設定用のリンクを含む招待メールを送ります。
 // DeliveryEnqueue は jobs へ依頼を登録し（呼び出し側のトランザクションに参加します）、
 // 戻り値の InvitationResult は意味を持ちません。DeliveryImmediate はその場で送信し結果を返します。
-// 送信失敗はエラーではなく InvitationFailed として返します。
 // userID が0の場合は ErrUserIDRequired、mode が未指定の場合は ErrDeliveryModeRequired を返します。
+// DeliveryImmediate の戻り値の組み合わせ:
+//   - InvitationSent / InvitationSkipped: error は nil
+//   - InvitationFailed: error は失敗の原因（トークン発行またはメール送信のエラー）。障害ではなく業務結果であり、
+//     原因のログは呼び出し元が出します（本Contextはログを出しません）
+//   - 0（結果なし）: error は処理を中断すべき障害（ユーザーの取得の失敗等。内部エラー）
 func (s *Service) RequestInvitationEmail(
 	ctx context.Context,
 	userID uint,
@@ -30,16 +34,7 @@ func (s *Service) RequestInvitationEmail(
 
 		return 0, nil
 	case DeliveryImmediate:
-		result, err := s.deliverInvitation(ctx, userID)
-		if result == InvitationFailed {
-			// 失敗は結果として返すため、原因はここで1回だけログに残す（トークン・メールアドレスは出さない）
-			s.logger.WarnContext(ctx, "failed to send invitation email",
-				"user_id", userID, "error", err)
-
-			return InvitationFailed, nil
-		}
-
-		return result, err
+		return s.deliverInvitation(ctx, userID)
 	default:
 		return 0, ErrDeliveryModeRequired
 	}

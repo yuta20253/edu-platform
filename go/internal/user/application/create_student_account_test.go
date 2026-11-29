@@ -249,10 +249,10 @@ func TestService_CreateStudentAccount_EmailUniqueViolation(t *testing.T) {
 
 func TestService_CreateStudentAccount_StudentNumberUniqueViolation(t *testing.T) {
 	db, refs := setupTestDB(t)
-	svc := newTestService(db, refs).svc
+	d := newTestService(db, refs)
 
 	var calls int
-	svc.studentNumberCode = sequenceCodes(&calls, "AAAAAAAA", "BBBBBBBB")
+	d.svc.studentNumberCode = sequenceCodes(&calls, "AAAAAAAA", "BBBBBBBB")
 
 	var got UserAttributes
 
@@ -261,7 +261,7 @@ func TestService_CreateStudentAccount_StudentNumberUniqueViolation(t *testing.T)
 			roleID: refs.roleIDs[1], studentNumber: ptr("SCHA-AAAAAAAA")})
 
 		var err error
-		got, err = svc.CreateStudentAccount(ctx, validStudentInput(refs))
+		got, err = d.svc.CreateStudentAccount(ctx, validStudentInput(refs))
 
 		return err
 	})
@@ -271,6 +271,10 @@ func TestService_CreateStudentAccount_StudentNumberUniqueViolation(t *testing.T)
 
 	if got.StudentNumber == nil || *got.StudentNumber != "SCHA-BBBBBBBB" {
 		t.Errorf("StudentNumber = %v, want SCHA-BBBBBBBB", got.StudentNumber)
+	}
+
+	if d.schoolCodes.calls != 1 {
+		t.Errorf("学校コードの取得 = %d回, want 1回", d.schoolCodes.calls)
 	}
 }
 
@@ -312,26 +316,56 @@ func TestService_CreateStudentAccount_SchoolCodeError(t *testing.T) {
 	}
 }
 
+type studentNumberExhaustedCase struct {
+	name string
+	// visible は呼び出し側のトランザクションの開始前から存在する生徒番号（重複確認で見つかる）
+	visible *string
+	codes   []string
+}
+
 func TestService_CreateStudentAccount_StudentNumberExhausted(t *testing.T) {
+	tests := []studentNumberExhaustedCase{
+		{name: "保存時の衝突が上限まで続くと内部エラー", codes: []string{"AAAAAAAA"}},
+		{name: "重複確認での重複と保存時の衝突を合わせて上限に達すると内部エラー",
+			visible: ptr("SCHA-BBBBBBBB"), codes: []string{"BBBBBBBB", "AAAAAAAA"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertStudentNumberExhausted(t, tt)
+		})
+	}
+}
+
+func assertStudentNumberExhausted(t *testing.T, tt studentNumberExhaustedCase) {
+	t.Helper()
+
 	db, refs := setupTestDB(t)
-	svc := newTestService(db, refs).svc
+	d := newTestService(db, refs)
 
-	// 発行する番号が毎回、保存時に他の作成と衝突する
+	if tt.visible != nil {
+		mustInsertUser(t, db, userSeed{email: "visible@example.com", roleID: refs.roleIDs[1],
+			studentNumber: tt.visible})
+	}
+
 	var calls int
-	svc.studentNumberCode = sequenceCodes(&calls, "AAAAAAAA")
+	d.svc.studentNumberCode = cycleCodes(&calls, tt.codes...)
 
+	// SCHA-AAAAAAAA は、保存時に他の作成と衝突する番号
 	err := gormtx.RunInTx(t.Context(), db, func(ctx context.Context, tx *gorm.DB) error {
 		insertConcurrently(ctx, t, db, tx, userSeed{email: "other@example.com",
 			roleID: refs.roleIDs[1], studentNumber: ptr("SCHA-AAAAAAAA")})
 
-		_, err := svc.CreateStudentAccount(ctx, validStudentInput(refs))
+		_, err := d.svc.CreateStudentAccount(ctx, validStudentInput(refs))
 
 		return err
 	})
 	assertInternalError(t, err)
 
-	if calls != maxStudentNumberAttempts {
-		t.Errorf("生徒番号の発行回数 = %d, want %d（上限まで作り直す）", calls, maxStudentNumberAttempts)
+	// 番号の生成・重複確認・保存を合わせて、全体で上限回数までにする
+	if calls != maxStudentNumberAttempts || d.schoolCodes.calls != 1 {
+		t.Errorf("生徒番号の生成 = %d回・学校コードの取得 = %d回, want %d回・1回",
+			calls, d.schoolCodes.calls, maxStudentNumberAttempts)
 	}
 
 	n := countRows(t, db, "SELECT COUNT(*) FROM users WHERE email = ?", "taro@example.com")
@@ -363,5 +397,23 @@ func TestService_CreateStudentAccount_InternalError(t *testing.T) {
 
 		_, err := svc.CreateStudentAccount(canceledContext(t), validStudentInput(refs))
 		assertInternalError(t, err)
+	})
+
+	t.Run("生徒番号の生成に失敗すると内部エラー", func(t *testing.T) {
+		db, refs := setupTestDB(t)
+		svc := newTestService(db, refs).svc
+		errGenerate := errors.New("generate failed")
+		svc.studentNumberCode = func() (string, error) { return "", errGenerate }
+
+		_, err := svc.CreateStudentAccount(t.Context(), validStudentInput(refs))
+		assertInternalError(t, err)
+
+		if !errors.Is(err, errGenerate) {
+			t.Errorf("error = %v, want 原因に生成の失敗を含む", err)
+		}
+
+		if n := countRows(t, db, "SELECT COUNT(*) FROM users"); n != 0 {
+			t.Errorf("users = %d件, want 0件", n)
+		}
 	})
 }

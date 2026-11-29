@@ -189,6 +189,16 @@ func TestContext_Delegation(t *testing.T) {
 		t.Errorf("RequestInvitationEmail() = %v, %v, want InvitationSent", result, err)
 	}
 
+	errToken := errors.New("failed")
+	tokens.err = errToken
+
+	result, err = c.RequestInvitationEmail(ctx, teacher.ID, DeliveryImmediate)
+	if result != InvitationFailed || !errors.Is(err, errToken) {
+		t.Errorf("RequestInvitationEmail(失敗) = %v, %v, want InvitationFailed・原因の error", result, err)
+	}
+
+	tokens.err = nil
+
 	_, err = c.RequestInvitationEmail(ctx, 0, DeliveryEnqueue)
 	if !errors.Is(err, ErrUserIDRequired) {
 		t.Errorf("RequestInvitationEmail(0) error = %v, want %v", err, ErrUserIDRequired)

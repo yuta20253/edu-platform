@@ -255,12 +255,15 @@ func (s *stubTokenIssuer) IssueInvitationToken(_ context.Context, userID uint) (
 // stubSchoolCodeReader は高校IDごとの学校コードを返すスタブです。未登録の高校はエラーです。
 type stubSchoolCodeReader struct {
 	codes map[uint]string
+	calls int
 }
 
 func (s *stubSchoolCodeReader) FindSchoolCode(
 	_ context.Context,
 	highSchoolID uint,
 ) (string, error) {
+	s.calls++
+
 	code, ok := s.codes[highSchoolID]
 	if !ok {
 		return "", fmt.Errorf("高校(id=%d)の学校コードがありません", highSchoolID)

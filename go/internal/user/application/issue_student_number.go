@@ -24,8 +24,30 @@ var errStudentNumberExhausted = errors.New("生徒番号の発行が上限回数
 
 // IssueStudentNumber は生徒に一意の生徒番号を割り当てます。
 // 書式は「高校の学校コード-8桁の英数字大文字」で、既存の全ユーザー（論理削除済みを含む）と
-// 重複しなくなるまで再発行します。学校コードを取得できない場合・上限を超えた場合は内部エラーです。
+// 重複しなくなるまで、最大 maxStudentNumberAttempts 回まで発行し直します。
+// 学校コードを取得できない場合・上限を超えた場合は内部エラーです。
 func (s *Service) IssueStudentNumber(ctx context.Context, highSchoolID uint) (string, error) {
+	schoolCode, err := s.findSchoolCode(ctx, highSchoolID)
+	if err != nil {
+		return "", err
+	}
+
+	for range maxStudentNumberAttempts {
+		number, available, err := s.nextStudentNumber(ctx, schoolCode)
+		if err != nil {
+			return "", err
+		}
+
+		if available {
+			return number, nil
+		}
+	}
+
+	return "", apperror.NewInternal(errStudentNumberExhausted)
+}
+
+// findSchoolCode は生徒番号に使う高校の学校コードを取得します。取得できない・未設定の場合は内部エラーです。
+func (s *Service) findSchoolCode(ctx context.Context, highSchoolID uint) (string, error) {
 	schoolCode, err := s.schoolCodeReader.FindSchoolCode(ctx, highSchoolID)
 	if err != nil {
 		return "", apperror.NewInternal(
@@ -37,25 +59,25 @@ func (s *Service) IssueStudentNumber(ctx context.Context, highSchoolID uint) (st
 			fmt.Errorf("高校(id=%d)の学校コードが設定されていません", highSchoolID))
 	}
 
-	for range maxStudentNumberAttempts {
-		code, genErr := s.studentNumberCode()
-		if genErr != nil {
-			return "", apperror.NewInternal(genErr)
-		}
+	return schoolCode, nil
+}
 
-		number := schoolCode + studentNumberDelimiter + code
-
-		exists, existsErr := infrastructure.StudentNumberExists(ctx, s.db, number)
-		if existsErr != nil {
-			return "", apperror.NewInternal(existsErr)
-		}
-
-		if !exists {
-			return number, nil
-		}
+// nextStudentNumber は生徒番号を1つ生成し、既存の全ユーザー（論理削除済みを含む）で
+// 未使用かどうかを返します。
+func (s *Service) nextStudentNumber(ctx context.Context, schoolCode string) (string, bool, error) {
+	code, err := s.studentNumberCode()
+	if err != nil {
+		return "", false, apperror.NewInternal(err)
 	}
 
-	return "", apperror.NewInternal(errStudentNumberExhausted)
+	number := schoolCode + studentNumberDelimiter + code
+
+	exists, err := infrastructure.StudentNumberExists(ctx, s.db, number)
+	if err != nil {
+		return "", false, apperror.NewInternal(err)
+	}
+
+	return number, !exists, nil
 }
 
 // randomStudentNumberCode は8桁の英数字大文字を crypto/rand で生成します。
