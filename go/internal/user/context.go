@@ -64,17 +64,19 @@ type Context struct {
 	svc *application.Service
 }
 
-// NewContext は依存関係を組み立てます。JobPublisher は worker.NewPublisher(db) から、
-// Mailer は frontendURL と何も送らない NopSender から組み立てます（メールの実送信は行いません）。
+// NewContext は依存関係を組み立てます（規約14）。logger は規約14の NewContext(db, logger) の形に合わせて
+// 受け取りますが、本Contextはログを出さないため使いません（ログは呼び出し元が出します）。
+// JobPublisher は worker.NewPublisher(db) から、Mailer は frontendURL と何も送らない NopSender から
+// 組み立てます（メールの実送信は行いません）。
 // 他Contextへの依存（TokenIssuer・SchoolCodeReader）は、相手Contextの実装が未完のため引数で受け取ります。
 func NewContext(
 	db *gorm.DB,
-	logger *slog.Logger,
+	_ *slog.Logger,
 	tokenIssuer TokenIssuer,
 	schoolCodeReader SchoolCodeReader,
 	frontendURL string,
 ) *Context {
-	svc := application.NewService(db, logger, worker.NewPublisher(db),
+	svc := application.NewService(db, worker.NewPublisher(db),
 		tokenIssuer, schoolCodeReader, newMailer(frontendURL))
 
 	return &Context{svc: svc}

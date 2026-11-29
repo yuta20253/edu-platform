@@ -3,7 +3,6 @@ package user
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -54,7 +53,7 @@ func newRecordingContext(
 	codes SchoolCodeReader,
 ) (*Context, *recordingSender) {
 	sender := &recordingSender{}
-	svc := application.NewService(db, discardLogger(), worker.NewPublisher(db), tokens, codes,
+	svc := application.NewService(db, worker.NewPublisher(db), tokens, codes,
 		mail.NewInvitationMailer("https://front.example.com", sender))
 
 	return &Context{svc: svc}, sender
@@ -73,6 +72,8 @@ type consistencyCase struct {
 	fnErr     error
 	wantUsers int64
 	wantJobs  int64
+	// wantEmailTaken は、RunInTx の戻り値がメールアドレスの使用済み（email の taken）であることを期待します。
+	wantEmailTaken bool
 }
 
 func consistencyCases() []consistencyCase {
@@ -97,18 +98,15 @@ func consistencyCases() []consistencyCase {
 	}
 
 	return []consistencyCase{
-		{"生徒の作成をコミットするとアカウントと依頼が残る", student, nil, 2, 1},
-		{"生徒の作成をロールバックするとどちらも残らない", student, errBoom, 1, 0},
-		{"教員の作成をロールバックするとどちらも残らない", teacher, errBoom, 1, 0},
-		{"管理者の作成をコミットするとアカウントと依頼が残る", admin, nil, 2, 1},
+		{"生徒の作成をコミットするとアカウントと依頼が残る", student, nil, 2, 1, false},
+		{"生徒の作成をロールバックするとどちらも残らない", student, errBoom, 1, 0, false},
+		{"教員の作成をロールバックするとどちらも残らない", teacher, errBoom, 1, 0, false},
+		{"管理者の作成をコミットするとアカウントと依頼が残る", admin, nil, 2, 1, false},
 		{"メール重複で失敗するとどちらも残らない", func(ctx context.Context, c *Context, _ testRefs) error {
 			_, err := c.CreateAdminAccount(ctx, CreateAdminAccountInput{Email: "USED@example.com"})
-			if !IsEmailAlreadyUsed(err) {
-				return fmt.Errorf("want email の taken, got %w", err)
-			}
 
 			return err
-		}, nil, 1, 0},
+		}, nil, 1, 0, true},
 	}
 }
 
@@ -127,12 +125,19 @@ func TestIntegration_CreateAndEnqueueConsistency(t *testing.T) {
 
 				return tt.fnErr
 			})
-			if tt.fnErr != nil && !errors.Is(err, tt.fnErr) {
-				t.Fatalf("RunInTx() error = %v, want %v", err, tt.fnErr)
-			}
-
-			if tt.fnErr == nil && tt.wantJobs == 1 && err != nil {
-				t.Fatalf("RunInTx() error = %v, want nil", err)
+			switch {
+			case tt.wantEmailTaken:
+				if !IsEmailAlreadyUsed(err) {
+					t.Fatalf("RunInTx() error = %v, want email の taken", err)
+				}
+			case tt.fnErr != nil:
+				if !errors.Is(err, tt.fnErr) {
+					t.Fatalf("RunInTx() error = %v, want %v", err, tt.fnErr)
+				}
+			default:
+				if err != nil {
+					t.Fatalf("RunInTx() error = %v, want nil", err)
+				}
 			}
 
 			if users, jobs := usersAndJobs(t, db); users != tt.wantUsers || jobs != tt.wantJobs {
@@ -235,6 +240,30 @@ func TestIntegration_JobRetryUntilFailed(t *testing.T) {
 		t.Errorf("job = {Status:%q Attempts:%d MaxAttempts:%d} 発行回数=%d, "+
 			"want failed・試行回数が上限・試行ごとにトークンを発行", job.Status, job.Attempts,
 			job.MaxAttempts, tokens.issuedCount())
+	}
+}
+
+func TestIntegration_InvalidPayloadFailsWithoutRetry(t *testing.T) {
+	db, refs := setupTestDB(t)
+	tokens, codes := newStubs(refs)
+	c := NewContext(db, discardLogger(), tokens, codes, "https://front.example.com")
+
+	// 再試行しても結果が変わらない payload（user_id が0）の依頼
+	if err := worker.NewPublisher(db).Publish(t.Context(), InvitationEmailJobType,
+		map[string]uint{"user_id": 0}, time.Now()); err != nil {
+		t.Fatalf("Publish() error = %v", err)
+	}
+
+	runWorkerUntil(t, db, jobqueue.HandlerMap{InvitationEmailJobType: c.InvitationEmailHandler()})
+
+	var job worker.Job
+	if err := db.Where("type = ?", InvitationEmailJobType).First(&job).Error; err != nil {
+		t.Fatalf("ジョブの取得に失敗しました: %v", err)
+	}
+
+	if job.Status != worker.StatusFailed || job.Attempts != 1 || tokens.issuedCount() != 0 {
+		t.Errorf("job = {Status:%q Attempts:%d} 発行回数=%d, want failed・1回で再試行しない・発行なし",
+			job.Status, job.Attempts, tokens.issuedCount())
 	}
 }
 

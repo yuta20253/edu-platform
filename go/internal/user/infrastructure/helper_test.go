@@ -62,6 +62,13 @@ func openTestDB(t *testing.T, translateError bool) *gorm.DB {
 		t.Fatalf("テスト用DBへの接続に失敗しました: %v", err)
 	}
 
+	// 接続はテストの終了時（他の後始末の後）に閉じる
+	t.Cleanup(func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
+
 	return db
 }
 

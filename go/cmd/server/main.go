@@ -8,6 +8,8 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -52,8 +54,12 @@ func main() {
 
 	userCtx := newUserContext(db, logger, cfg)
 
+	// ワーカーは SIGINT・SIGTERM で取り消される ctx で動かし、停止できるようにする
+	workerCtx, stop := signalContext(context.Background())
+	defer stop()
+
 	jobWorker := worker.NewWorker(db, logger, newJobHandlers(userCtx))
-	go jobWorker.Run(context.Background(), workerInterval)
+	go jobWorker.Run(workerCtx, workerInterval)
 
 	router := newRouter(logger)
 
@@ -127,6 +133,12 @@ func newRouter(logger *slog.Logger) *gin.Engine {
 	)
 
 	return router
+}
+
+// signalContext は、SIGINT・SIGTERM を受けると取り消される ctx を返します。
+// 返した関数を呼ぶと、シグナルの受け取りをやめます。
+func signalContext(parent context.Context) (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 }
 
 // newUserContext は user Context を組み立てます。TokenIssuer（authentication）・SchoolCodeReader

@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
-	"log/slog"
 	"os"
 	"strings"
 	"sync"
@@ -64,6 +62,13 @@ func setupTestDB(t *testing.T) (*gorm.DB, testRefs) {
 	if err != nil {
 		t.Fatalf("テスト用DBへの接続に失敗しました: %v", err)
 	}
+
+	// 接続はテストの終了時（他の後始末の後）に閉じる
+	t.Cleanup(func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
 
 	lockTestDB(t, db)
 
@@ -231,10 +236,6 @@ func mustInsertUser(t *testing.T, db *gorm.DB, s userSeed) uint {
 
 func ptr[T any](v T) *T { return &v }
 
-func discardLogger() *slog.Logger {
-	return slog.New(slog.NewTextHandler(io.Discard, nil))
-}
-
 // stubTokenIssuer は固定のトークンを発行するスタブです。
 type stubTokenIssuer struct {
 	mu     sync.Mutex
@@ -312,7 +313,7 @@ func newTestService(db *gorm.DB, refs testRefs) testDeps {
 		}},
 		mailer: &stubMailer{},
 	}
-	d.svc = NewService(db, discardLogger(), worker.NewPublisher(db),
+	d.svc = NewService(db, worker.NewPublisher(db),
 		d.tokenIssuer, d.schoolCodes, d.mailer)
 
 	return d
@@ -327,7 +328,7 @@ func (failingPublisher) Publish(context.Context, string, any, time.Time) error {
 
 // withFailingPublisher は jobs への登録が常に失敗する Service に差し替えます。
 func withFailingPublisher(db *gorm.DB, d testDeps) testDeps {
-	d.svc = NewService(db, discardLogger(), failingPublisher{}, d.tokenIssuer, d.schoolCodes, d.mailer)
+	d.svc = NewService(db, failingPublisher{}, d.tokenIssuer, d.schoolCodes, d.mailer)
 
 	return d
 }

@@ -64,6 +64,13 @@ func setupTestDB(t *testing.T) (*gorm.DB, testRefs) {
 		t.Fatalf("テスト用DBへの接続に失敗しました: %v", err)
 	}
 
+	// 接続はテストの終了時（他の後始末の後）に閉じる
+	t.Cleanup(func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
+
 	lockTestDB(t, db)
 
 	if err := infrastructure.MigrateForTest(db); err != nil {

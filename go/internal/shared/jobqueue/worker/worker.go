@@ -2,10 +2,12 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -79,29 +81,13 @@ func (w *Worker) runOnce(ctx context.Context) {
 func (w *Worker) fetch(ctx context.Context, limit int) ([]Job, error) {
 	var jobs []Job
 
-	err := w.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
-			Where("status = ? AND run_after <= ?", StatusPending, time.Now()).
-			Order("run_after").
-			Limit(limit).
-			Find(&jobs).Error; err != nil {
+	err := retryOnDeadlock(func() error {
+		return w.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			var err error
+			jobs, err = lockAndStartJobs(tx, limit)
+
 			return err
-		}
-
-		if len(jobs) == 0 {
-			return nil
-		}
-
-		ids := make([]uint, 0, len(jobs))
-		for _, j := range jobs {
-			ids = append(ids, j.ID)
-		}
-
-		return tx.Model(&Job{}).Where("id IN ?", ids).
-			Updates(map[string]any{
-				"status":   StatusProcessing,
-				"attempts": gorm.Expr("attempts + 1"),
-			}).Error
+		})
 	})
 	if err != nil {
 		return nil, fmt.Errorf("ジョブの取得に失敗しました: %w", err)
@@ -113,6 +99,71 @@ func (w *Worker) fetch(ctx context.Context, limit int) ([]Job, error) {
 	}
 
 	return jobs, nil
+}
+
+// lockAndStartJobs は実行可能なジョブを SKIP LOCKED で排他的に取得し、同じトランザクションで
+// processing へ遷移させます（attempts を加算します）。
+func lockAndStartJobs(tx *gorm.DB, limit int) ([]Job, error) {
+	var jobs []Job
+
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
+		Where("status = ? AND run_after <= ?", StatusPending, time.Now()).
+		Order("run_after").
+		Limit(limit).
+		Find(&jobs).Error; err != nil {
+		return nil, err
+	}
+
+	if len(jobs) == 0 {
+		return nil, nil
+	}
+
+	ids := make([]uint, 0, len(jobs))
+	for _, j := range jobs {
+		ids = append(ids, j.ID)
+	}
+
+	if err := tx.Model(&Job{}).Where("id IN ?", ids).
+		Updates(map[string]any{
+			"status":   StatusProcessing,
+			"attempts": gorm.Expr("attempts + 1"),
+		}).Error; err != nil {
+		return nil, err
+	}
+
+	return jobs, nil
+}
+
+// fetchDeadlockAttempts は、ジョブの取得がデッドロックで失敗したときに、取得を試みる回数の上限です。
+// 複数のワーカーが同時に取得すると、REPEATABLE READ の SELECT ... FOR UPDATE SKIP LOCKED が
+// (status, run_after) のインデックスの末尾を含む next-key ロックを互いに持ち、続く UPDATE
+// （status の変更によるインデックスへの差し込み）が互いの挿入待ちになってデッドロックになることがある。
+// MySQL はデッドロックで取り消されたトランザクションを再実行することを推奨しているため、少数回やり直す。
+const fetchDeadlockAttempts = 3
+
+// mysqlDeadlock はMySQLのデッドロックのエラー番号です。
+const mysqlDeadlock = 1213
+
+// isDeadlock は err がMySQLのデッドロック（エラー番号1213）かどうかを返します。
+func isDeadlock(err error) bool {
+	var myErr *mysql.MySQLError
+
+	return errors.As(err, &myErr) && myErr.Number == mysqlDeadlock
+}
+
+// retryOnDeadlock は fn を実行し、デッドロックで失敗した場合に限り fetchDeadlockAttempts 回まで
+// やり直します。デッドロック以外のエラーはすぐに返し、やり直しても失敗した場合は最後のエラーを返します。
+func retryOnDeadlock(fn func() error) error {
+	var err error
+
+	for range fetchDeadlockAttempts {
+		err = fn()
+		if !isDeadlock(err) {
+			return err
+		}
+	}
+
+	return err
 }
 
 // reclaim は updated_at が reclaimAfter を超えて更新されていない processing のジョブを回収します。
@@ -150,7 +201,7 @@ func (w *Worker) process(ctx context.Context, job Job) {
 	}
 
 	if err != nil {
-		w.logger.LogAttrs(ctx, failureLevel(job), "job failed",
+		w.logger.LogAttrs(ctx, failureLevel(job, err), "job failed",
 			slog.Uint64("job_id", uint64(job.ID)),
 			slog.String("job_type", job.Type),
 			slog.Int("attempts", job.Attempts),
@@ -159,8 +210,9 @@ func (w *Worker) process(ctx context.Context, job Job) {
 	}
 }
 
-func failureLevel(job Job) slog.Level {
-	if job.Attempts >= job.MaxAttempts {
+// failureLevel は失敗のログレベルです。これ以上再試行しない失敗（上限到達・Permanent）は Error です。
+func failureLevel(job Job, err error) slog.Level {
+	if job.Attempts >= job.MaxAttempts || errors.Is(err, jobqueue.ErrPermanent) {
 		return slog.LevelError
 	}
 
@@ -223,7 +275,8 @@ func (w *Worker) record(ctx context.Context, job Job, handlerErr error) error {
 
 	switch {
 	case handlerErr == nil:
-	case job.Attempts >= job.MaxAttempts:
+	case job.Attempts >= job.MaxAttempts, errors.Is(handlerErr, jobqueue.ErrPermanent):
+		// 試行回数が上限に達した、または再試行しても結果が変わらない（Permanent）
 		next = StatusFailed
 	default:
 		next = StatusPending

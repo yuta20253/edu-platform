@@ -9,7 +9,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -176,5 +178,36 @@ func TestNewJobHandlers(t *testing.T) {
 		if err := handler(t.Context(), []byte(payload)); err == nil {
 			t.Errorf("handler(%s) error = nil, want error", payload)
 		}
+	}
+}
+
+func TestSignalContext(t *testing.T) {
+	tests := []struct {
+		name string
+		sig  syscall.Signal
+	}{
+		{name: "SIGINTで取り消される", sig: syscall.SIGINT},
+		{name: "SIGTERMで取り消される", sig: syscall.SIGTERM},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, stop := signalContext(context.Background())
+			defer stop()
+
+			if err := ctx.Err(); err != nil {
+				t.Fatalf("シグナルの前に取り消されています: %v", err)
+			}
+
+			if err := syscall.Kill(os.Getpid(), tt.sig); err != nil {
+				t.Fatalf("シグナルの送信に失敗しました: %v", err)
+			}
+
+			select {
+			case <-ctx.Done():
+			case <-time.After(5 * time.Second):
+				t.Fatalf("%v を受けても ctx が取り消されませんでした", tt.sig)
+			}
+		})
 	}
 }

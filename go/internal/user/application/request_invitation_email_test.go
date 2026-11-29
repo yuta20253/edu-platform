@@ -1,17 +1,15 @@
 package application
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"reflect"
 	"testing"
 
 	"gorm.io/gorm"
 
-	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue/worker"
+	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue"
 	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 )
 
@@ -160,28 +158,39 @@ func TestService_RequestInvitationEmail_EnqueueRollback(t *testing.T) {
 	}
 }
 
-func TestService_HandleInvitationEmailJob(t *testing.T) {
-	tests := []struct {
-		name     string
-		payload  func(f invitationFixture) string
-		tokenErr error
-		wantErr  bool
-		wantSent int
-	}{
-		{name: "送信成功は完了（nil）", payload: func(f invitationFixture) string {
-			return fmt.Sprintf(`{"user_id":%d}`, f.pending)
-		}, wantSent: 1},
-		{name: "送信対象外は完了（nil。再試行しない）", payload: func(f invitationFixture) string {
-			return fmt.Sprintf(`{"user_id":%d}`, f.deactivated)
-		}},
-		{name: "送信失敗はエラー（再試行する）", payload: func(f invitationFixture) string {
-			return fmt.Sprintf(`{"user_id":%d}`, f.pending)
-		}, tokenErr: errors.New("failed"), wantErr: true},
-		{name: "payloadが不正ならエラー", payload: func(invitationFixture) string { return `{` },
-			wantErr: true},
-	}
+type handleJobCase struct {
+	name          string
+	payload       func(f invitationFixture) string
+	tokenErr      error
+	wantErr       bool
+	wantPermanent bool // 再試行しない失敗（jobqueue.Permanent）として返すか
+	wantSent      int
+}
 
-	for _, tt := range tests {
+func handleJobCases() []handleJobCase {
+	userPayload := func(id func(f invitationFixture) uint) func(f invitationFixture) string {
+		return func(f invitationFixture) string { return fmt.Sprintf(`{"user_id":%d}`, id(f)) }
+	}
+	pending := func(f invitationFixture) uint { return f.pending }
+
+	return []handleJobCase{
+		{name: "送信成功は完了（nil）", payload: userPayload(pending), wantSent: 1},
+		{name: "送信対象外は完了（nil。再試行しない）",
+			payload: userPayload(func(f invitationFixture) uint { return f.deactivated })},
+		{name: "送信失敗はエラー（Permanentではなく再試行する）", payload: userPayload(pending),
+			tokenErr: errors.New("failed"), wantErr: true},
+		{name: "payloadが復号できなければPermanentのエラー",
+			payload: func(invitationFixture) string { return `{` }, wantErr: true, wantPermanent: true},
+		{name: "user_idが無ければPermanentのエラー",
+			payload: func(invitationFixture) string { return `{}` }, wantErr: true, wantPermanent: true},
+		{name: "user_idが0ならPermanentのエラー",
+			payload: func(invitationFixture) string { return `{"user_id":0}` }, wantErr: true,
+			wantPermanent: true},
+	}
+}
+
+func TestService_HandleInvitationEmailJob(t *testing.T) {
+	for _, tt := range handleJobCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			_, d, f := setupInvitationFixture(t)
 			d.tokenIssuer.err = tt.tokenErr
@@ -189,6 +198,11 @@ func TestService_HandleInvitationEmailJob(t *testing.T) {
 			err := d.svc.HandleInvitationEmailJob(t.Context(), []byte(tt.payload(f)))
 			if (err != nil) != tt.wantErr {
 				t.Errorf("HandleInvitationEmailJob() error = %v, wantErr %v", err, tt.wantErr)
+			}
+
+			if got := errors.Is(err, jobqueue.ErrPermanent); got != tt.wantPermanent {
+				t.Errorf("errors.Is(err, jobqueue.ErrPermanent) = %v, want %v (err=%v)",
+					got, tt.wantPermanent, err)
 			}
 
 			if len(d.mailer.sent) != tt.wantSent {
@@ -230,25 +244,5 @@ func TestService_HandleInvitationEmailJob_DBError(t *testing.T) {
 
 	if len(d.tokenIssuer.issued) != 0 || len(d.mailer.sent) != 0 {
 		t.Errorf("トークン発行・送信が行われました: tokens=%v mails=%v", d.tokenIssuer.issued, d.mailer.sent)
-	}
-}
-
-func TestService_RequestInvitationEmail_ImmediateFailureNotLogged(t *testing.T) {
-	db, d, f := setupInvitationFixture(t)
-
-	var buf bytes.Buffer
-
-	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	d.tokenIssuer.err = errDeliveryFail
-	svc := NewService(db, logger, worker.NewPublisher(db), d.tokenIssuer, d.schoolCodes, d.mailer)
-
-	got, err := svc.RequestInvitationEmail(t.Context(), f.pending, DeliveryImmediate)
-	if got != InvitationFailed || !errors.Is(err, errDeliveryFail) {
-		t.Fatalf("RequestInvitationEmail() = %v, %v, want InvitationFailed, 原因の error", got, err)
-	}
-
-	// ログは呼び出し元が出す。application はログを出さない
-	if buf.Len() != 0 {
-		t.Errorf("ログ出力 = %q, want 出力なし", buf.String())
 	}
 }

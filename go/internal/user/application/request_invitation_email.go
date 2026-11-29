@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
+	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue"
 	"github.com/yuta20253/edu-platform/go/internal/user/infrastructure"
 )
 
@@ -43,10 +44,12 @@ func (s *Service) RequestInvitationEmail(
 // HandleInvitationEmailJob は招待メール送信ジョブ（user_invitation_email）のハンドラです。
 // 送信成功・送信対象外は nil（完了）、送信失敗はエラー（ワーカーによる再試行）を返します。
 // トークンは実行のたびに発行し直すため、再試行されても結果が変わりません。
+// payload が不正な場合は jobqueue.Permanent で包んだエラーを返し、再試行させません。
 func (s *Service) HandleInvitationEmailJob(ctx context.Context, payload []byte) error {
 	userID, err := infrastructure.DecodeInvitationEmailPayload(payload)
 	if err != nil {
-		return err
+		// payload が復号できない・user_id が無い・0 の場合は、再試行しても結果が変わらない
+		return jobqueue.Permanent(err)
 	}
 
 	result, err := s.deliverInvitation(ctx, userID)
