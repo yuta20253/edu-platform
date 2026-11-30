@@ -23,6 +23,7 @@ module Admin
       super(attributes)
       @publisher = publisher
       @announcement = announcement
+      @updating = announcement.present?
       @provided_attribute_names = attributes.keys
     end
 
@@ -34,12 +35,13 @@ module Admin
 
     private
 
+    # 作成後は @announcement に作成したお知らせが入るので、更新かどうかは初期化時の値で判定する
     def updating?
-      announcement.present?
+      @updating
     end
 
     def create_announcement
-      ::Admin::CreateAnnouncementService.new(
+      @announcement = ::Admin::CreateAnnouncementService.new(
         publisher: publisher,
         title: title,
         content: content,

@@ -171,6 +171,14 @@ RSpec.describe 'Api::V1::Admin::Announcements', type: :request do
         expect(response).to have_http_status(:created)
       end
 
+      it 'レスポンスに作成したお知らせの announcement_id と message が含まれる' do
+        post '/api/v1/admin/announcements', params: valid_params.to_json, headers: auth_headers
+        expect(response.parsed_body).to eq(
+          'message' => 'お知らせを作成しました。',
+          'announcement_id' => Announcement.last.id
+        )
+      end
+
       it 'announcementが作成される' do
         expect do
           post '/api/v1/admin/announcements', params: valid_params.to_json, headers: auth_headers
