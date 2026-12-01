@@ -1,6 +1,7 @@
 package infrastructure_test
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -164,5 +165,37 @@ func TestFindHighSchoolsByIDs(t *testing.T) {
 	wo := byID[withoutCode]
 	if wo.SchoolCode != nil || wo.CSVManaged {
 		t.Errorf("学校コードなしの高校 = %+v, want school_code=nil csv_managed=false", wo)
+	}
+}
+
+func TestHighSchoolQueries_DBError(t *testing.T) {
+	prefectureID := uint(1)
+	tests := []struct {
+		name string
+		call func(db *gorm.DB) ([]infrastructure.HighSchoolRow, error)
+	}{
+		{
+			name: "SearchHighSchools",
+			call: func(db *gorm.DB) ([]infrastructure.HighSchoolRow, error) {
+				return infrastructure.SearchHighSchools(t.Context(), db, &prefectureID, "高校", 20)
+			},
+		},
+		{
+			name: "FindHighSchoolsByIDs",
+			call: func(db *gorm.DB) ([]infrastructure.HighSchoolRow, error) {
+				return infrastructure.FindHighSchoolsByIDs(t.Context(), db, []uint{1})
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db, want := mustClosedDB(t)
+
+			got, err := tt.call(db)
+			if got != nil || !errors.Is(err, want) {
+				t.Errorf("%s() = %v, %v, want nil, %v", tt.name, got, err, want)
+			}
+		})
 	}
 }

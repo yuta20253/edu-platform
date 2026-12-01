@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -173,4 +174,22 @@ func TestService_FindGradeIDsByYear(t *testing.T) {
 			t.Errorf("FindGradeIDsByYear(987654) = %#v, %v, want 空スライス（非nil）, nil", got, err)
 		}
 	})
+}
+
+func TestService_FindGrades_DBError(t *testing.T) {
+	db, want := mustClosedDB(t)
+
+	_, err := NewService(db).FindGrades(t.Context(), []uint{1})
+	if !errors.Is(err, want) {
+		t.Errorf("FindGrades() error = %v, want %v（包み直さない）", err, want)
+	}
+}
+
+func TestService_FindGradesByHighSchoolID_DBError(t *testing.T) {
+	db, want := mustClosedDB(t)
+
+	_, err := NewService(db).FindGradesByHighSchoolID(t.Context(), 1)
+	if !errors.Is(err, want) {
+		t.Errorf("FindGradesByHighSchoolID() error = %v, want %v（包み直さない）", err, want)
+	}
 }

@@ -1,6 +1,7 @@
 package infrastructure_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -136,5 +137,45 @@ func TestFindGradeIDsByYear(t *testing.T) {
 		if slices.Contains(got, id) {
 			t.Errorf("FindGradeIDsByYear(2) = %v, want 年次の異なる%dを含まない", got, id)
 		}
+	}
+}
+
+func TestGradeQueries_DBError(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(db *gorm.DB) (any, bool, error)
+	}{
+		{
+			name: "FindGradesByHighSchoolID",
+			call: func(db *gorm.DB) (any, bool, error) {
+				got, err := infrastructure.FindGradesByHighSchoolID(t.Context(), db, 1)
+				return got, got == nil, err
+			},
+		},
+		{
+			name: "FindGradesByIDs",
+			call: func(db *gorm.DB) (any, bool, error) {
+				got, err := infrastructure.FindGradesByIDs(t.Context(), db, []uint{1})
+				return got, got == nil, err
+			},
+		},
+		{
+			name: "FindGradeIDsByYear",
+			call: func(db *gorm.DB) (any, bool, error) {
+				got, err := infrastructure.FindGradeIDsByYear(t.Context(), db, 1)
+				return got, got == nil, err
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db, want := mustClosedDB(t)
+
+			got, isNil, err := tt.call(db)
+			if !isNil || !errors.Is(err, want) {
+				t.Errorf("%s() = %v, %v, want nil, %v", tt.name, got, err, want)
+			}
+		})
 	}
 }

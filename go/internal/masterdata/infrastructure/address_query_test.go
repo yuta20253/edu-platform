@@ -1,6 +1,7 @@
 package infrastructure_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -177,5 +178,38 @@ func TestFindAddressesByIDs(t *testing.T) {
 	// id IN で絞られ（sapporo2 等は含まれない）、論理削除済み（deleted）も返る
 	if !slices.Equal(gotIDs, ids) {
 		t.Errorf("FindAddressesByIDs() ids = %v, want %v", gotIDs, ids)
+	}
+}
+
+func TestAddressQueries_DBError(t *testing.T) {
+	tests := []struct {
+		name string
+		call func(db *gorm.DB) (any, bool, error)
+	}{
+		{
+			name: "SearchAddresses",
+			call: func(db *gorm.DB) (any, bool, error) {
+				got, err := infrastructure.SearchAddresses(t.Context(), db, 1, "札幌", "北")
+				return got, got == nil, err
+			},
+		},
+		{
+			name: "FindAddressesByIDs",
+			call: func(db *gorm.DB) (any, bool, error) {
+				got, err := infrastructure.FindAddressesByIDs(t.Context(), db, []uint{1})
+				return got, got == nil, err
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db, want := mustClosedDB(t)
+
+			got, isNil, err := tt.call(db)
+			if !isNil || !errors.Is(err, want) {
+				t.Errorf("%s() = %v, %v, want nil, %v", tt.name, got, err, want)
+			}
+		})
 	}
 }

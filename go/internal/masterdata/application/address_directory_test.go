@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -178,4 +179,22 @@ func TestService_SearchAddressCandidates(t *testing.T) {
 			t.Errorf("SearchAddressCandidates() = %#v, %v, want 空スライス（非nil）, nil", got, err)
 		}
 	})
+}
+
+func TestService_FindAddresses_DBError(t *testing.T) {
+	db, want := mustClosedDB(t)
+
+	_, err := NewService(db).FindAddresses(t.Context(), []uint{1})
+	if !errors.Is(err, want) {
+		t.Errorf("FindAddresses() error = %v, want %v（包み直さない）", err, want)
+	}
+}
+
+func TestService_SearchAddressCandidates_DBError(t *testing.T) {
+	db, want := mustClosedDB(t)
+
+	_, err := NewService(db).SearchAddressCandidates(t.Context(), 1, "札幌", "北")
+	if !errors.Is(err, want) {
+		t.Errorf("SearchAddressCandidates() error = %v, want %v（包み直さない）", err, want)
+	}
 }
