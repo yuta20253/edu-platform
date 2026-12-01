@@ -66,7 +66,7 @@ func TestFindAllPrefectures_DBError(t *testing.T) {
 	db, want := mustClosedDB(t)
 
 	got, err := infrastructure.FindAllPrefectures(t.Context(), db)
-	if got != nil || !errors.Is(err, want) {
-		t.Errorf("FindAllPrefectures() = %v, %v, want nil, %v", got, err, want)
+	if got != nil || !errors.Is(err, want) || err == want {
+		t.Errorf("FindAllPrefectures() = %v, %v, want nil, %%wで包んだ%v", got, err, want)
 	}
 }

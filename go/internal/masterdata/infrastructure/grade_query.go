@@ -2,6 +2,7 @@ package infrastructure
 
 import (
 	"context"
+	"fmt"
 
 	"gorm.io/gorm"
 
@@ -21,7 +22,7 @@ func FindGradesByHighSchoolID(
 		Order("year ASC").
 		Find(&rows).Error
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("高校に属する学年の取得に失敗しました: %w", err)
 	}
 
 	return rows, nil
@@ -35,7 +36,7 @@ func FindGradesByIDs(ctx context.Context, db *gorm.DB, ids []uint) ([]GradeRow, 
 		Where("id IN ?", ids).
 		Find(&rows).Error
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("学年の取得に失敗しました: %w", err)
 	}
 
 	return rows, nil
@@ -43,13 +44,14 @@ func FindGradesByIDs(ctx context.Context, db *gorm.DB, ids []uint) ([]GradeRow, 
 
 // FindGradeIDsByYear は、指定された年次を持つ学年の識別子を返します。学校で絞り込みません。
 func FindGradeIDsByYear(ctx context.Context, db *gorm.DB, year int) ([]uint, error) {
-	var ids []uint
+	// 0件でも nil ではなく空スライスを返す
+	ids := []uint{}
 	err := gormtx.DBFromContext(ctx, db).
 		Model(&gradeModel{}).
 		Where("year = ?", year).
 		Pluck("id", &ids).Error
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("年次による学年の識別子の取得に失敗しました: %w", err)
 	}
 
 	return ids, nil

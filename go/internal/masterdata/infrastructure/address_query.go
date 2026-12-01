@@ -2,6 +2,8 @@ package infrastructure
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -10,7 +12,8 @@ import (
 )
 
 // SearchAddresses は、都道府県で絞り込んだ論理削除されていない住所を、都道府県名とともに返します。
-// city・town が空でなければ、それぞれ部分一致で絞り込みます。並び替えを行いません。
+// city・town が空白のみでなければ、それぞれ部分一致で絞り込みます（前後の空白は除かずに使う）。
+// 並び替えを行いません。
 func SearchAddresses(
 	ctx context.Context,
 	db *gorm.DB,
@@ -26,16 +29,16 @@ func SearchAddresses(
 		Where("addresses.prefecture_id = ?", prefectureID).
 		Where("addresses.deleted_at IS NULL")
 
-	if city != "" {
+	if strings.TrimSpace(city) != "" {
 		query = query.Where("addresses.city LIKE ?", "%"+likeescape.Escape(city)+"%")
 	}
-	if town != "" {
+	if strings.TrimSpace(town) != "" {
 		query = query.Where("addresses.town LIKE ?", "%"+likeescape.Escape(town)+"%")
 	}
 
 	var rows []AddressWithPrefectureRow
 	if err := query.Find(&rows).Error; err != nil {
-		return nil, err
+		return nil, fmt.Errorf("住所の検索に失敗しました: %w", err)
 	}
 
 	return rows, nil
@@ -49,7 +52,7 @@ func FindAddressesByIDs(ctx context.Context, db *gorm.DB, ids []uint) ([]Address
 		Where("id IN ?", ids).
 		Find(&rows).Error
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("住所の取得に失敗しました: %w", err)
 	}
 
 	return rows, nil

@@ -2,6 +2,8 @@ package infrastructure
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -12,7 +14,7 @@ import (
 // SearchHighSchools は、都道府県で絞り込んだ高校を name 昇順で limit 件まで返します。
 // prefectureID が nil の場合も prefecture_id IS NULL として条件を適用します
 // （high_schools.prefecture_id は NOT NULL のため0件になる）。
-// keyword が空でなければ name の部分一致で絞り込みます。
+// keyword が空白のみでなければ name の部分一致で絞り込みます（前後の空白は除かずに使う）。
 func SearchHighSchools(
 	ctx context.Context,
 	db *gorm.DB,
@@ -27,13 +29,13 @@ func SearchHighSchools(
 	} else {
 		query = query.Where("prefecture_id = ?", *prefectureID)
 	}
-	if keyword != "" {
+	if strings.TrimSpace(keyword) != "" {
 		query = query.Where("name LIKE ?", "%"+likeescape.Escape(keyword)+"%")
 	}
 
 	var rows []HighSchoolRow
 	if err := query.Order("name ASC").Limit(limit).Find(&rows).Error; err != nil {
-		return nil, err
+		return nil, fmt.Errorf("高校の検索に失敗しました: %w", err)
 	}
 
 	return rows, nil
@@ -47,7 +49,7 @@ func FindHighSchoolsByIDs(ctx context.Context, db *gorm.DB, ids []uint) ([]HighS
 		Where("id IN ?", ids).
 		Find(&rows).Error
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("高校の取得に失敗しました: %w", err)
 	}
 
 	return rows, nil

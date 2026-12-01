@@ -1,6 +1,7 @@
 package infrastructure_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -64,6 +65,8 @@ func TestSearchHighSchools(t *testing.T) {
 		{name: "prefectureIDがnilのとき0件", prefecture: nil, keyword: u, want: []string{}},
 		{name: "keywordが部分一致（前方一致でない）", prefecture: &prefA, keyword: "第一", want: []string{"札幌第一高校"}},
 		{name: "空文字のkeywordで絞り込まれない", prefecture: &prefA, want: allA},
+		{name: "半角空白のみのkeywordで絞り込まれない", prefecture: &prefA, keyword: "  ", want: allA},
+		{name: "全角空白のみのkeywordで絞り込まれない", prefecture: &prefA, keyword: "　 ", want: allA},
 		{name: "検索語の%が文字どおりに検索される", prefecture: &prefA, keyword: "50%", want: []string{"50%高校"}},
 		{name: "検索語の_が文字どおりに検索される", prefecture: &prefA, keyword: "a_b", want: []string{"a_b高校"}},
 		{name: `検索語の\が文字どおりに検索される`, prefecture: &prefA, keyword: `a\b`, want: []string{`a\b高校`}},
@@ -172,18 +175,18 @@ func TestHighSchoolQueries_DBError(t *testing.T) {
 	prefectureID := uint(1)
 	tests := []struct {
 		name string
-		call func(db *gorm.DB) ([]infrastructure.HighSchoolRow, error)
+		call func(ctx context.Context, db *gorm.DB) ([]infrastructure.HighSchoolRow, error)
 	}{
 		{
 			name: "SearchHighSchools",
-			call: func(db *gorm.DB) ([]infrastructure.HighSchoolRow, error) {
-				return infrastructure.SearchHighSchools(t.Context(), db, &prefectureID, "高校", 20)
+			call: func(ctx context.Context, db *gorm.DB) ([]infrastructure.HighSchoolRow, error) {
+				return infrastructure.SearchHighSchools(ctx, db, &prefectureID, "高校", 20)
 			},
 		},
 		{
 			name: "FindHighSchoolsByIDs",
-			call: func(db *gorm.DB) ([]infrastructure.HighSchoolRow, error) {
-				return infrastructure.FindHighSchoolsByIDs(t.Context(), db, []uint{1})
+			call: func(ctx context.Context, db *gorm.DB) ([]infrastructure.HighSchoolRow, error) {
+				return infrastructure.FindHighSchoolsByIDs(ctx, db, []uint{1})
 			},
 		},
 	}
@@ -192,9 +195,9 @@ func TestHighSchoolQueries_DBError(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, want := mustClosedDB(t)
 
-			got, err := tt.call(db)
-			if got != nil || !errors.Is(err, want) {
-				t.Errorf("%s() = %v, %v, want nil, %v", tt.name, got, err, want)
+			got, err := tt.call(t.Context(), db)
+			if got != nil || !errors.Is(err, want) || err == want {
+				t.Errorf("%s() = %v, %v, want nil, %%wで包んだ%v", tt.name, got, err, want)
 			}
 		})
 	}

@@ -118,19 +118,16 @@ func sorted(ids ...uint) []uint {
 	return ids
 }
 
-func TestService_SearchAddressCandidates(t *testing.T) {
-	db := testdb.Open(t)
-	testdb.CreateTables(t, db, testdb.Addresses)
-	tx := testdb.Begin(t, db)
-	f := setupAddresses(t, tx)
-	svc := NewService(tx)
+// candidateCase は、SearchAddressCandidates の絞り込みのテストケースです。
+type candidateCase struct {
+	name       string
+	prefecture uint
+	city, town string
+	want       []uint
+}
 
-	tests := []struct {
-		name       string
-		prefecture uint
-		city, town string
-		want       []uint
-	}{
+func candidateCases(f addressFixture) []candidateCase {
+	return []candidateCase{
 		{
 			name: "都道府県・市区町村・町域で絞り込まれる", prefecture: f.pref, city: "中央", town: "一条",
 			want: []uint{f.chuo},
@@ -143,8 +140,22 @@ func TestService_SearchAddressCandidates(t *testing.T) {
 			name: "city・townが空文字のとき絞り込まれない", prefecture: f.pref,
 			want: sorted(f.chuo, f.kita),
 		},
+		{
+			name: "city・townが空白のみ（全角スペースを含む）のとき絞り込まれない", prefecture: f.pref,
+			city: " 　", town: "　", want: sorted(f.chuo, f.kita),
+		},
 		{name: "prefectureIDが0でもエラーにせず0件", prefecture: 0, want: []uint{}},
 	}
+}
+
+func TestService_SearchAddressCandidates(t *testing.T) {
+	db := testdb.Open(t)
+	testdb.CreateTables(t, db, testdb.Addresses)
+	tx := testdb.Begin(t, db)
+	f := setupAddresses(t, tx)
+	svc := NewService(tx)
+
+	tests := candidateCases(f)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

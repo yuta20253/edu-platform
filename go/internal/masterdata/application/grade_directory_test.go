@@ -75,8 +75,9 @@ func TestService_FindGrades(t *testing.T) {
 	})
 
 	t.Run("該当しない識別子が結果に含まれない", func(t *testing.T) {
-		if _, ok := byID[0]; ok {
-			t.Error("FindGrades()に該当しない識別子0が含まれます")
+		// 3つの識別子のうち、実在する2件だけが返る
+		if ids, want := keys(byID), sortedIDs(f.a1, f.b2); len(got) != 2 || !slices.Equal(ids, want) {
+			t.Errorf("FindGrades([%d %d 0]) ids = %v, want %v", f.a1, f.b2, ids, want)
 		}
 	})
 }
@@ -192,4 +193,10 @@ func TestService_FindGradesByHighSchoolID_DBError(t *testing.T) {
 	if !errors.Is(err, want) {
 		t.Errorf("FindGradesByHighSchoolID() error = %v, want %v（包み直さない）", err, want)
 	}
+}
+
+func sortedIDs(ids ...uint) []uint {
+	slices.Sort(ids)
+
+	return ids
 }

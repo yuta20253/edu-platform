@@ -2,6 +2,7 @@ package infrastructure
 
 import (
 	"context"
+	"fmt"
 
 	"gorm.io/gorm"
 
@@ -15,7 +16,7 @@ func FindAllPrefectures(ctx context.Context, db *gorm.DB) ([]PrefectureRow, erro
 		Model(&prefectureModel{}).
 		Find(&rows).Error
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("都道府県の取得に失敗しました: %w", err)
 	}
 
 	return rows, nil

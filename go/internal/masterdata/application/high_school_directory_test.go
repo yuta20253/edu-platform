@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"gorm.io/gorm"
@@ -107,10 +108,24 @@ func TestService_FindHighSchools(t *testing.T) {
 	})
 
 	t.Run("該当しない識別子が結果に含まれない", func(t *testing.T) {
-		if _, ok := byID[0]; ok {
-			t.Error("FindHighSchools()に該当しない識別子0が含まれます")
+		// 3つの識別子のうち、実在する2件だけが返る
+		_, hasWithCode := byID[withCode]
+		_, hasWithoutCode := byID[withoutCode]
+		if len(got) != 2 || !hasWithCode || !hasWithoutCode {
+			t.Errorf("FindHighSchools([%d %d 0]) ids = %v, want 実在する%d・%dの2件のみ",
+				withCode, withoutCode, keys(byID), withCode, withoutCode)
 		}
 	})
+}
+
+func keys[V any](m map[uint]V) []uint {
+	ids := make([]uint, 0, len(m))
+	for id := range m {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+
+	return ids
 }
 
 func TestService_FindHighSchools_EmptyIDs(t *testing.T) {

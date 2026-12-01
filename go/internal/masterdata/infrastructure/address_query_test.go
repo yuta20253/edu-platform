@@ -1,6 +1,7 @@
 package infrastructure_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -52,6 +53,8 @@ func setupAddresses(t *testing.T, tx *gorm.DB) addressFixture {
 		{"usx", f.prefA, "axb市", nil},
 		{"bs", f.prefA, `a\b市`, nil},
 		{"bsx", f.prefA, "ab市", nil},
+		{"spaced", f.prefA, "旭川市 東光", nil},
+		{"unspaced", f.prefA, "旭川市東光", nil},
 		{"other", f.prefB, "札幌市中央区", "北一条西"},
 	}
 	for _, r := range rows {
@@ -93,7 +96,9 @@ func TestSearchAddresses(t *testing.T) {
 	tx := testdb.Begin(t, db)
 	f := setupAddresses(t, tx)
 
-	allA := []string{"sapporo1", "sapporo2", "chuo2", "pct", "pctx", "us", "usx", "bs", "bsx"}
+	allA := []string{
+		"sapporo1", "sapporo2", "chuo2", "pct", "pctx", "us", "usx", "bs", "bsx", "spaced", "unspaced",
+	}
 	tests := []struct {
 		name       string
 		prefecture uint
@@ -108,6 +113,12 @@ func TestSearchAddresses(t *testing.T) {
 		{name: "townが部分一致", prefecture: f.prefA, town: "一条", want: []string{"sapporo1", "chuo2"}},
 		{name: "cityとtownが同時に効く", prefecture: f.prefA, city: "中央", town: "北", want: []string{"sapporo1"}},
 		{name: "空文字のcity・townで絞り込まれない", prefecture: f.prefA, want: allA},
+		{name: "半角空白のみのcity・townで絞り込まれない", prefecture: f.prefA, city: " ", town: "  ", want: allA},
+		{name: "全角空白のみのcity・townで絞り込まれない", prefecture: f.prefA, city: "　", town: " 　", want: allA},
+		{
+			name: "前後に空白を含む検索語は空白を除かずに使われる", prefecture: f.prefA, city: " 東光",
+			want: []string{"spaced"},
+		},
 		{
 			name: "論理削除済みの住所が返らない", prefecture: f.prefA, city: "札幌市中央区", town: "北一条西",
 			want: []string{"sapporo1"},
@@ -184,19 +195,19 @@ func TestFindAddressesByIDs(t *testing.T) {
 func TestAddressQueries_DBError(t *testing.T) {
 	tests := []struct {
 		name string
-		call func(db *gorm.DB) (any, bool, error)
+		call func(ctx context.Context, db *gorm.DB) (any, bool, error)
 	}{
 		{
 			name: "SearchAddresses",
-			call: func(db *gorm.DB) (any, bool, error) {
-				got, err := infrastructure.SearchAddresses(t.Context(), db, 1, "札幌", "北")
+			call: func(ctx context.Context, db *gorm.DB) (any, bool, error) {
+				got, err := infrastructure.SearchAddresses(ctx, db, 1, "札幌", "北")
 				return got, got == nil, err
 			},
 		},
 		{
 			name: "FindAddressesByIDs",
-			call: func(db *gorm.DB) (any, bool, error) {
-				got, err := infrastructure.FindAddressesByIDs(t.Context(), db, []uint{1})
+			call: func(ctx context.Context, db *gorm.DB) (any, bool, error) {
+				got, err := infrastructure.FindAddressesByIDs(ctx, db, []uint{1})
 				return got, got == nil, err
 			},
 		},
@@ -206,9 +217,9 @@ func TestAddressQueries_DBError(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db, want := mustClosedDB(t)
 
-			got, isNil, err := tt.call(db)
-			if !isNil || !errors.Is(err, want) {
-				t.Errorf("%s() = %v, %v, want nil, %v", tt.name, got, err, want)
+			got, isNil, err := tt.call(t.Context(), db)
+			if !isNil || !errors.Is(err, want) || err == want {
+				t.Errorf("%s() = %v, %v, want nil, %%wで包んだ%v", tt.name, got, err, want)
 			}
 		})
 	}

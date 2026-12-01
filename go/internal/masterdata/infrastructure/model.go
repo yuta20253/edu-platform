@@ -4,7 +4,7 @@ package infrastructure
 
 import "time"
 
-// GORMモデルは非公開の型名（xxxModel）のため、既定の命名規則では xxx_models となりテーブル名と一致しない。
+// GORMモデルは型名の末尾に Model が付くため、既定の命名規則では xxx_models となりテーブル名と一致しない。
 // 各モデルに TableName を定義してテーブル名を指定する。
 
 // prefectureModel は prefectures テーブルとの対応を表します。

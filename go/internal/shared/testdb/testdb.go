@@ -189,6 +189,10 @@ func Begin(t testing.TB, db *gorm.DB) *gorm.DB {
 
 // Insert は、table に1行を挿入し、採番された id を返します。
 // values に created_at・updated_at が無ければ現在時刻（UTC）を補います。失敗したら t.Fatalf します。
+//
+// tx には Begin 等で開始したトランザクションを渡します。採番値を SELECT LAST_INSERT_ID() で取るため、
+// 接続プール（トランザクションでない *gorm.DB）を渡すと、別の接続の値を読むおそれがあります。
+// 列名・テーブル名は検証せずに SQL へ連結するため、テストのリテラルだけを渡します。
 func Insert(t testing.TB, tx *gorm.DB, table Table, values map[string]any) uint {
 	t.Helper()
 
