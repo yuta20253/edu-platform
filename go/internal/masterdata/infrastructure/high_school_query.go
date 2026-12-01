@@ -1,0 +1,54 @@
+package infrastructure
+
+import (
+	"context"
+
+	"gorm.io/gorm"
+
+	"github.com/yuta20253/edu-platform/go/internal/shared/likeescape"
+	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
+)
+
+// SearchHighSchools は、都道府県で絞り込んだ高校を name 昇順で limit 件まで返します。
+// prefectureID が nil の場合も prefecture_id IS NULL として条件を適用します
+// （high_schools.prefecture_id は NOT NULL のため0件になる）。
+// keyword が空でなければ name の部分一致で絞り込みます。
+func SearchHighSchools(
+	ctx context.Context,
+	db *gorm.DB,
+	prefectureID *uint,
+	keyword string,
+	limit int,
+) ([]HighSchoolRow, error) {
+	query := gormtx.DBFromContext(ctx, db).Model(&highSchoolModel{})
+
+	if prefectureID == nil {
+		query = query.Where("prefecture_id IS NULL")
+	} else {
+		query = query.Where("prefecture_id = ?", *prefectureID)
+	}
+	if keyword != "" {
+		query = query.Where("name LIKE ?", "%"+likeescape.Escape(keyword)+"%")
+	}
+
+	var rows []HighSchoolRow
+	if err := query.Order("name ASC").Limit(limit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+
+	return rows, nil
+}
+
+// FindHighSchoolsByIDs は、識別子の集合に一致する高校を返します。
+func FindHighSchoolsByIDs(ctx context.Context, db *gorm.DB, ids []uint) ([]HighSchoolRow, error) {
+	var rows []HighSchoolRow
+	err := gormtx.DBFromContext(ctx, db).
+		Model(&highSchoolModel{}).
+		Where("id IN ?", ids).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	return rows, nil
+}

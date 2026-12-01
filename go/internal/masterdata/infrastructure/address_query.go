@@ -1,0 +1,56 @@
+package infrastructure
+
+import (
+	"context"
+
+	"gorm.io/gorm"
+
+	"github.com/yuta20253/edu-platform/go/internal/shared/likeescape"
+	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
+)
+
+// SearchAddresses は、都道府県で絞り込んだ論理削除されていない住所を、都道府県名とともに返します。
+// city・town が空でなければ、それぞれ部分一致で絞り込みます。並び替えを行いません。
+func SearchAddresses(
+	ctx context.Context,
+	db *gorm.DB,
+	prefectureID uint,
+	city, town string,
+) ([]AddressWithPrefectureRow, error) {
+	query := gormtx.DBFromContext(ctx, db).
+		Model(&addressModel{}).
+		Select("addresses.id, addresses.postal_code, addresses.city, addresses.town, "+
+			"addresses.prefecture_id, prefectures.name AS prefecture_name").
+		// prefecture_id は NULL を許すため、内部結合で行が落ちないよう LEFT JOIN とする
+		Joins("LEFT JOIN prefectures ON prefectures.id = addresses.prefecture_id").
+		Where("addresses.prefecture_id = ?", prefectureID).
+		Where("addresses.deleted_at IS NULL")
+
+	if city != "" {
+		query = query.Where("addresses.city LIKE ?", "%"+likeescape.Escape(city)+"%")
+	}
+	if town != "" {
+		query = query.Where("addresses.town LIKE ?", "%"+likeescape.Escape(town)+"%")
+	}
+
+	var rows []AddressWithPrefectureRow
+	if err := query.Find(&rows).Error; err != nil {
+		return nil, err
+	}
+
+	return rows, nil
+}
+
+// FindAddressesByIDs は、識別子の集合に一致する住所を返します。論理削除済みも返します。
+func FindAddressesByIDs(ctx context.Context, db *gorm.DB, ids []uint) ([]AddressRow, error) {
+	var rows []AddressRow
+	err := gormtx.DBFromContext(ctx, db).
+		Model(&addressModel{}).
+		Where("id IN ?", ids).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	return rows, nil
+}

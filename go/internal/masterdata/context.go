@@ -1,0 +1,69 @@
+// Package masterdata は、共通マスタ（都道府県・住所・高校・学年）を参照する master-data Context です。
+// 他Contextへ、高校・学年・住所の実在確認や属性の取得に使う参照操作を公開します。
+package masterdata
+
+import (
+	"context"
+	"log/slog"
+
+	"gorm.io/gorm"
+
+	"github.com/yuta20253/edu-platform/go/internal/masterdata/application"
+)
+
+// 他Contextへ渡す型です。application の型を再公開します。
+type (
+	HighSchoolRef    = application.HighSchoolRef
+	GradeRef         = application.GradeRef
+	AddressRef       = application.AddressRef
+	AddressCandidate = application.AddressCandidate
+	PrefectureRef    = application.PrefectureRef
+)
+
+// Context は、master-data Context の依存関係と公開操作を持ちます。
+type Context struct {
+	svc *application.Service
+}
+
+// NewContext は、master-data Context を組み立てます。
+// logger は他Contextと同じ形で受け取りますが、本Contextはログを出さないため使いません。
+func NewContext(db *gorm.DB, _ *slog.Logger) *Context {
+	return &Context{svc: application.NewService(db)}
+}
+
+// FindHighSchools は、識別子の集合に一致する高校の属性を返します。
+func (c *Context) FindHighSchools(ctx context.Context, ids []uint) ([]HighSchoolRef, error) {
+	return c.svc.FindHighSchools(ctx, ids)
+}
+
+// FindGrades は、識別子の集合に一致する学年の属性を返します。
+func (c *Context) FindGrades(ctx context.Context, ids []uint) ([]GradeRef, error) {
+	return c.svc.FindGrades(ctx, ids)
+}
+
+// FindGradesByHighSchoolID は、指定された高校に属する学年を年次の昇順で返します。
+func (c *Context) FindGradesByHighSchoolID(
+	ctx context.Context,
+	highSchoolID uint,
+) ([]GradeRef, error) {
+	return c.svc.FindGradesByHighSchoolID(ctx, highSchoolID)
+}
+
+// FindGradeIDsByYear は、指定された年次を持つ学年の識別子を返します。学校で絞り込みません。
+func (c *Context) FindGradeIDsByYear(ctx context.Context, year int) ([]uint, error) {
+	return c.svc.FindGradeIDsByYear(ctx, year)
+}
+
+// FindAddresses は、識別子の集合に一致する住所の属性を返します。論理削除済みも返します。
+func (c *Context) FindAddresses(ctx context.Context, ids []uint) ([]AddressRef, error) {
+	return c.svc.FindAddresses(ctx, ids)
+}
+
+// SearchAddressCandidates は、都道府県・市区町村・町域で絞り込んだ住所の候補を返します。
+func (c *Context) SearchAddressCandidates(
+	ctx context.Context,
+	prefectureID uint,
+	city, town string,
+) ([]AddressCandidate, error) {
+	return c.svc.SearchAddressCandidates(ctx, prefectureID, city, town)
+}
