@@ -1,13 +1,17 @@
 package infrastructure_test
 
 import (
+	"context"
 	"errors"
+	"reflect"
+	"slices"
 	"testing"
 
 	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/masterdata/infrastructure"
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
+	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 )
 
 func TestFindAllPrefectures(t *testing.T) {
@@ -68,5 +72,51 @@ func TestFindAllPrefectures_DBError(t *testing.T) {
 	got, err := infrastructure.FindAllPrefectures(t.Context(), db)
 	if got != nil || !errors.Is(err, want) || err == want {
 		t.Errorf("FindAllPrefectures() = %v, %v, want nil, %%wで包んだ%v", got, err, want)
+	}
+}
+
+// mustFailWithWrappedError は、閉じた接続を call に渡し、結果が nil で、
+// 元のエラーを %w で包んだエラー（元のエラーそのものではない）が返ることを確かめるサブテストを実行します。
+func mustFailWithWrappedError[T any](
+	t *testing.T,
+	name string,
+	call func(ctx context.Context, db *gorm.DB) (T, error),
+) {
+	t.Helper()
+
+	t.Run(name, func(t *testing.T) {
+		db, want := mustClosedDB(t)
+
+		got, err := call(t.Context(), db)
+		if !reflect.ValueOf(got).IsNil() || !errors.Is(err, want) || err == want {
+			t.Errorf("%s() = %v, %v, want nil, %%wで包んだ%v", name, got, err, want)
+		}
+	})
+}
+
+func TestFindAllPrefectures_InCallerTransaction(t *testing.T) {
+	db := testdb.Open(t)
+	testdb.CreateTables(t, db, testdb.Prefectures)
+	errRollback := errors.New("rollback") // fn から返してロールバックさせる
+
+	err := gormtx.RunInTx(t.Context(), db, func(ctx context.Context, tx *gorm.DB) error {
+		name := "県" + testdb.Unique(t)
+		id := testdb.Insert(t, tx, testdb.Prefectures, map[string]any{"name": name})
+
+		// 通常の接続 db を渡しても、ctx のトランザクションを使うため未コミットの行が見える
+		got, err := infrastructure.FindAllPrefectures(ctx, db)
+		if err != nil {
+			t.Fatalf("FindAllPrefectures() error = %v, want nil", err)
+		}
+		if !slices.ContainsFunc(got, func(p infrastructure.PrefectureRow) bool {
+			return p.ID == id && p.Name == name
+		}) {
+			t.Errorf("FindAllPrefectures()にトランザクション内で作成した未コミットの行(id=%d)が含まれません", id)
+		}
+
+		return errRollback
+	})
+	if !errors.Is(err, errRollback) {
+		t.Fatalf("RunInTx() error = %v, want %v", err, errRollback)
 	}
 }

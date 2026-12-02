@@ -144,6 +144,6 @@ func TestService_FindHighSchools_DBError(t *testing.T) {
 
 	_, err := NewService(db).FindHighSchools(t.Context(), []uint{1})
 	if !errors.Is(err, want) {
-		t.Errorf("FindHighSchools() error = %v, want %v（包み直さない）", err, want)
+		t.Errorf("FindHighSchools() error = %v, want errors.Isで%vを辿れるエラー", err, want)
 	}
 }

@@ -76,7 +76,7 @@ func TestService_FindGrades(t *testing.T) {
 
 	t.Run("該当しない識別子が結果に含まれない", func(t *testing.T) {
 		// 3つの識別子のうち、実在する2件だけが返る
-		if ids, want := keys(byID), sortedIDs(f.a1, f.b2); len(got) != 2 || !slices.Equal(ids, want) {
+		if ids, want := keys(byID), sorted(f.a1, f.b2); len(got) != 2 || !slices.Equal(ids, want) {
 			t.Errorf("FindGrades([%d %d 0]) ids = %v, want %v", f.a1, f.b2, ids, want)
 		}
 	})
@@ -182,7 +182,7 @@ func TestService_FindGrades_DBError(t *testing.T) {
 
 	_, err := NewService(db).FindGrades(t.Context(), []uint{1})
 	if !errors.Is(err, want) {
-		t.Errorf("FindGrades() error = %v, want %v（包み直さない）", err, want)
+		t.Errorf("FindGrades() error = %v, want errors.Isで%vを辿れるエラー", err, want)
 	}
 }
 
@@ -191,12 +191,6 @@ func TestService_FindGradesByHighSchoolID_DBError(t *testing.T) {
 
 	_, err := NewService(db).FindGradesByHighSchoolID(t.Context(), 1)
 	if !errors.Is(err, want) {
-		t.Errorf("FindGradesByHighSchoolID() error = %v, want %v（包み直さない）", err, want)
+		t.Errorf("FindGradesByHighSchoolID() error = %v, want errors.Isで%vを辿れるエラー", err, want)
 	}
-}
-
-func sortedIDs(ids ...uint) []uint {
-	slices.Sort(ids)
-
-	return ids
 }

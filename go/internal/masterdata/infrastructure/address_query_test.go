@@ -2,7 +2,6 @@ package infrastructure_test
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -193,34 +192,12 @@ func TestFindAddressesByIDs(t *testing.T) {
 }
 
 func TestAddressQueries_DBError(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(ctx context.Context, db *gorm.DB) (any, bool, error)
-	}{
-		{
-			name: "SearchAddresses",
-			call: func(ctx context.Context, db *gorm.DB) (any, bool, error) {
-				got, err := infrastructure.SearchAddresses(ctx, db, 1, "札幌", "北")
-				return got, got == nil, err
-			},
-		},
-		{
-			name: "FindAddressesByIDs",
-			call: func(ctx context.Context, db *gorm.DB) (any, bool, error) {
-				got, err := infrastructure.FindAddressesByIDs(ctx, db, []uint{1})
-				return got, got == nil, err
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			db, want := mustClosedDB(t)
-
-			got, isNil, err := tt.call(t.Context(), db)
-			if !isNil || !errors.Is(err, want) || err == want {
-				t.Errorf("%s() = %v, %v, want nil, %%wで包んだ%v", tt.name, got, err, want)
-			}
+	mustFailWithWrappedError(t, "SearchAddresses",
+		func(ctx context.Context, db *gorm.DB) ([]infrastructure.AddressWithPrefectureRow, error) {
+			return infrastructure.SearchAddresses(ctx, db, 1, "札幌", "北")
 		})
-	}
+	mustFailWithWrappedError(t, "FindAddressesByIDs",
+		func(ctx context.Context, db *gorm.DB) ([]infrastructure.AddressRow, error) {
+			return infrastructure.FindAddressesByIDs(ctx, db, []uint{1})
+		})
 }

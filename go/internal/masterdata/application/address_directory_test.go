@@ -197,7 +197,7 @@ func TestService_FindAddresses_DBError(t *testing.T) {
 
 	_, err := NewService(db).FindAddresses(t.Context(), []uint{1})
 	if !errors.Is(err, want) {
-		t.Errorf("FindAddresses() error = %v, want %v（包み直さない）", err, want)
+		t.Errorf("FindAddresses() error = %v, want errors.Isで%vを辿れるエラー", err, want)
 	}
 }
 
@@ -206,6 +206,6 @@ func TestService_SearchAddressCandidates_DBError(t *testing.T) {
 
 	_, err := NewService(db).SearchAddressCandidates(t.Context(), 1, "札幌", "北")
 	if !errors.Is(err, want) {
-		t.Errorf("SearchAddressCandidates() error = %v, want %v（包み直さない）", err, want)
+		t.Errorf("SearchAddressCandidates() error = %v, want errors.Isで%vを辿れるエラー", err, want)
 	}
 }

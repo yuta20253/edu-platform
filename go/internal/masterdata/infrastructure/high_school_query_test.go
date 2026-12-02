@@ -11,6 +11,7 @@ import (
 
 	"github.com/yuta20253/edu-platform/go/internal/masterdata/infrastructure"
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
+	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 )
 
 func mustInsertPrefecture(t *testing.T, tx *gorm.DB) uint {
@@ -200,5 +201,30 @@ func TestHighSchoolQueries_DBError(t *testing.T) {
 				t.Errorf("%s() = %v, %v, want nil, %%wで包んだ%v", tt.name, got, err, want)
 			}
 		})
+	}
+}
+
+func TestSearchHighSchools_InCallerTransaction(t *testing.T) {
+	db := testdb.Open(t)
+	testdb.CreateTables(t, db, testdb.HighSchools)
+	errRollback := errors.New("rollback") // fn から返してロールバックさせる
+
+	err := gormtx.RunInTx(t.Context(), db, func(ctx context.Context, tx *gorm.DB) error {
+		pref := mustInsertPrefecture(t, tx)
+		id := mustInsertHighSchool(t, tx, pref, "高校"+testdb.Unique(t))
+
+		// 通常の接続 db を渡しても、ctx のトランザクションを使うため未コミットの行が見える
+		got, err := infrastructure.SearchHighSchools(ctx, db, &pref, "", 20)
+		if err != nil {
+			t.Fatalf("SearchHighSchools() error = %v, want nil", err)
+		}
+		if ids := highSchoolIDs(got); !slices.Equal(ids, []uint{id}) {
+			t.Errorf("SearchHighSchools() ids = %v, want トランザクション内で作成した未コミットの行 [%d]", ids, id)
+		}
+
+		return errRollback
+	})
+	if !errors.Is(err, errRollback) {
+		t.Fatalf("RunInTx() error = %v, want %v", err, errRollback)
 	}
 }
