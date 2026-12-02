@@ -98,6 +98,16 @@ RSpec.describe 'Api::V1::Teacher::Permissions', type: :request do
       expect(json['current_user']['id']).to eq(login_teacher.id)
       expect(json['meta']).to be_present
     end
+
+    it '論理削除済みの教員は含まれないこと' do
+      same_school_teacher.update!(deleted_at: Time.current)
+
+      subject
+
+      json = response.parsed_body
+      expect(json['teachers'].pluck('id')).to contain_exactly(login_teacher.id)
+      expect(json['meta']['total_count']).to eq(1)
+    end
   end
 
   describe 'GET /api/v1/teacher/permissions/:id' do
