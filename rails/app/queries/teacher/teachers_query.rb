@@ -26,7 +26,7 @@ module Teacher
     private
 
     def teacher_scope
-      @relation.joins(:user_role).where(user_roles: { name: :teacher })
+      @relation.active.joins(:user_role).where(user_roles: { name: :teacher })
     end
   end
 end
