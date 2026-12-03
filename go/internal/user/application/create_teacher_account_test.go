@@ -58,8 +58,8 @@ func TestService_CreateTeacherAccount_Combinations(t *testing.T) {
 		send    bool
 	}{
 		{"教師経路（招待待ち・送信なし）", true, false},
-		{"管理者経路（招待待ちなし・送信あり）", false, true},
-		{"招待待ち・送信あり", true, true},
+		{"管理者経路（招待待ち・送信あり）", true, true},
+		{"招待待ちなし・送信あり", false, true},
 		{"招待待ちなし・送信なし", false, false},
 	}
 

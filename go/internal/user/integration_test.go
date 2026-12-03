@@ -181,10 +181,10 @@ func TestIntegration_JobExecution(t *testing.T) {
 	c, sender := newRecordingContext(db, tokens, codes)
 	ctx := t.Context()
 
-	// 管理者経路の教員（招待待ちでない・送信あり）
+	// 管理者経路の教員（招待待ち・送信あり）
 	teacher, err := c.CreateTeacherAccount(ctx, CreateTeacherAccountInput{
 		Name: "教員", NameKana: "キョウイン", Email: "t@example.com", HighSchoolID: refs.highSchoolA,
-		PendingInvitation: ptr(false), SendInvitationEmail: ptr(true)})
+		PendingInvitation: ptr(true), SendInvitationEmail: ptr(true)})
 	if err != nil {
 		t.Fatalf("CreateTeacherAccount() error = %v", err)
 	}
@@ -205,11 +205,11 @@ func TestIntegration_JobExecution(t *testing.T) {
 	}
 
 	mails := sender.sent()
-	wantLink := "https://front.example.com/password/reset/raw-token?email=t@example.com"
+	wantLink := "https://front.example.com/password/reset/raw-token?email=t%40example.com"
 
 	if len(mails) != 1 || mails[0].to != "t@example.com" || mails[0].subject != "edu platform へのご招待" ||
 		!strings.Contains(mails[0].body, wantLink) {
-		t.Errorf("送信したメール = %+v, want 招待待ちでない教員への招待メール1件（無効化済みは送らない）", mails)
+		t.Errorf("送信したメール = %+v, want 管理者経路の教員への招待メール1件（無効化済みは送らない）", mails)
 	}
 
 	if tokens.issuedCount() != 1 || tokens.issued[0] != teacher.ID {

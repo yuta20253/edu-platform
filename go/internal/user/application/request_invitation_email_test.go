@@ -16,7 +16,7 @@ import (
 // invitationFixture は招待メールのテストで使うユーザーです。
 type invitationFixture struct {
 	pending     uint // 招待待ちの教員
-	completed   uint // 招待待ちでない教員（管理者経路）
+	completed   uint // 招待待ちでない教員
 	deactivated uint // 無効化済みの教員
 }
 
