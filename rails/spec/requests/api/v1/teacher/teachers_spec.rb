@@ -135,6 +135,16 @@ RSpec.describe 'Api::V1::Teacher::Teachers', type: :request do
 
       expect(teacher['invitation_status']).to eq('sent')
     end
+
+    it '論理削除済みの教員は含まれないこと' do
+      same_school_teacher.update!(deleted_at: Time.current)
+
+      subject
+
+      json = response.parsed_body
+      expect(json['teachers'].pluck('id')).not_to include(same_school_teacher.id)
+      expect(json['meta']['total_count']).to eq(1)
+    end
   end
 
   describe 'GET /api/v1/teacher/colleagues/:id' do
@@ -152,6 +162,21 @@ RSpec.describe 'Api::V1::Teacher::Teachers', type: :request do
         json = response.parsed_body
 
         expect(json['name']).to eq('同校 教員')
+      end
+    end
+
+    context '論理削除済みの教員の場合' do
+      subject do
+        get "/api/v1/teacher/colleagues/#{same_school_teacher.id}",
+            headers: headers.merge('Cookie' => cookie)
+      end
+
+      before { same_school_teacher.update!(deleted_at: Time.current) }
+
+      it '404になること' do
+        subject
+
+        expect(response).to have_http_status(:not_found)
       end
     end
 

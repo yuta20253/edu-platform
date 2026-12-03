@@ -31,6 +31,16 @@ RSpec.describe Admin::AnnouncementForm do
         form.save
         expect(Announcement.last.announcement_targets.first.target_type).to eq('all_users')
       end
+
+      it '保存後、announcementが作成したお知らせを返す' do
+        form.save
+        expect(form.announcement).to eq(Announcement.last)
+      end
+
+      it '保存後に再度saveしても、更新ではなく新規作成として扱われる' do
+        form.save
+        expect { form.save }.to change(Announcement, :count).by(1)
+      end
     end
 
     context 'status: scheduledでscheduled_atを指定した場合' do

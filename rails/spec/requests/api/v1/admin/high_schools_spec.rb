@@ -75,6 +75,14 @@ RSpec.describe 'Api::V1::Admin::HighSchools', type: :request do
         expect(school_data['teacher_count']).to eq(1)
       end
 
+      it 'teacher_count に論理削除済みの教員は含まれない' do
+        create(:user, :teacher, high_school: school, deleted_at: Time.current)
+
+        subject
+        school_data = response.parsed_body['schools'].find { |s| s['id'] == school.id }
+        expect(school_data['teacher_count']).to eq(1)
+      end
+
       context 'prefecture_id パラメータ指定時' do
         let!(:other_school) { create(:high_school) }
 
@@ -123,19 +131,33 @@ RSpec.describe 'Api::V1::Admin::HighSchools', type: :request do
         expect(response).to have_http_status(:ok)
       end
 
+      it '最上位が school キーだけである' do
+        subject
+        expect(response.parsed_body.keys).to eq(['school'])
+      end
+
       it '必要なフィールドが含まれる' do
         subject
-        expect(response.parsed_body.keys).to include('id', 'name', 'prefecture_name', 'student_count', 'teacher_count')
+        expect(response.parsed_body['school'].keys).to include(
+          'id', 'name', 'prefecture_name', 'student_count', 'teacher_count'
+        )
       end
 
       it 'student_count が正しい' do
         subject
-        expect(response.parsed_body['student_count']).to eq(3)
+        expect(response.parsed_body['school']['student_count']).to eq(3)
       end
 
       it 'teacher_count が正しい' do
         subject
-        expect(response.parsed_body['teacher_count']).to eq(2)
+        expect(response.parsed_body['school']['teacher_count']).to eq(2)
+      end
+
+      it 'teacher_count に論理削除済みの教員は含まれない' do
+        create(:user, :teacher, high_school: school, deleted_at: Time.current)
+
+        subject
+        expect(response.parsed_body['school']['teacher_count']).to eq(2)
       end
     end
 

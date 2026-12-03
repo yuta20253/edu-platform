@@ -5,6 +5,7 @@ package mail
 import (
 	"context"
 	"fmt"
+	"net/url"
 )
 
 const invitationSubject = "edu platform へのご招待"
@@ -33,12 +34,14 @@ func NewInvitationMailer(frontendURL string, sender Sender) *InvitationMailer {
 
 // SendInvitationEmail は件名「edu platform へのご招待」、
 // リンク {frontendURL}/password/reset/{rawToken}?email={to} を含む本文を組み立て、Sender へ渡します。
+// rawToken と to は URL エンコードします。
 func (m *InvitationMailer) SendInvitationEmail(
 	ctx context.Context,
 	to string,
 	rawToken string,
 ) error {
-	link := m.frontendURL + "/password/reset/" + rawToken + "?email=" + to
+	link := m.frontendURL + "/password/reset/" + url.PathEscape(rawToken) +
+		"?email=" + url.QueryEscape(to)
 	body := "edu platform に招待されました。\n" +
 		"以下のリンクからパスワードを設定してください。\n\n" + link
 
