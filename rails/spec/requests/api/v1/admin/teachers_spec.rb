@@ -227,6 +227,14 @@ RSpec.describe 'Api::V1::Admin::Teachers', type: :request do
         expect(User.find_by(email: 'tanaka@example.com').name_kana).to eq('タナカ タロウ')
       end
 
+      it 'レスポンスの teacher のキーが過不足なく固定されている' do
+        subject
+        expect(response.parsed_body['teacher'].keys).to contain_exactly(
+          'id', 'name', 'name_kana', 'email', 'grade_scope', 'manage_other_teachers', 'grades',
+          'permission_lock_version'
+        )
+      end
+
       it '招待メールが送信される' do
         allow(AuthMailer).to receive(:invite_user).and_call_original
         subject
