@@ -22,7 +22,8 @@ module Admin
         user_role: role,
         high_school: @school,
         password: password,
-        password_confirmation: password
+        password_confirmation: password,
+        password_reset_required: true
       )
       # User#validates :name・:name_kana の presence は on: :update のみのため、作成時にも
       # 明示的にチェックする(フォームの必須入力を素通しでAPIを叩かれた場合の防御)
