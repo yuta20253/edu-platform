@@ -11,13 +11,6 @@ RSpec.describe '管理者による教員追加と招待待ち', type: :request d
     }
   end
 
-  def login_and_get_cookie(email, password = 'password')
-    post '/api/v1/user/login',
-         params: { email: email, password: password }.to_json,
-         headers: headers
-    response.headers['Set-Cookie']&.split(';')&.first
-  end
-
   let!(:admin_user) { create(:user, :admin, high_school: nil) }
   let!(:school)     { create(:high_school) }
   let!(:grade)      { create(:grade, high_school: school, year: 1) }
@@ -38,6 +31,13 @@ RSpec.describe '管理者による教員追加と招待待ち', type: :request d
       manage_other_teachers: false,
       grade_ids: [grade.id]
     }.to_json
+  end
+
+  def login_and_get_cookie(email, password = 'password')
+    post '/api/v1/user/login',
+         params: { email: email, password: password }.to_json,
+         headers: headers
+    response.headers['Set-Cookie']&.split(';')&.first
   end
 
   def add_teacher_as_admin
