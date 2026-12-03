@@ -227,6 +227,11 @@ RSpec.describe 'Api::V1::Admin::Teachers', type: :request do
         expect(User.find_by(email: 'tanaka@example.com').name_kana).to eq('タナカ タロウ')
       end
 
+      it 'レスポンスの teacher に password_reset_required などの内部状態は含まれない' do
+        subject
+        expect(response.parsed_body['teacher']).not_to have_key('password_reset_required')
+      end
+
       it '招待メールが送信される' do
         allow(AuthMailer).to receive(:invite_user).and_call_original
         subject
