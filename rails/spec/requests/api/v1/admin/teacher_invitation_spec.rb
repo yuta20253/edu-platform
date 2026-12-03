@@ -78,4 +78,35 @@ RSpec.describe '管理者による教員追加と招待待ち', type: :request d
       expect(after_stats['teacher_count']).to eq(before_stats['teacher_count'])
     end
   end
+
+  describe '追加された教員が招待を受諾したとき' do
+    let(:new_password) { 'new-password-123' }
+
+    def accept_invitation(user)
+      # メール本文からはトークンを取れないため、再発行したトークンを使う
+      token = user.send(:set_reset_password_token)
+      patch '/api/v1/password/reset',
+            params: { password_reset: { reset_password_token: token,
+                                        password: new_password,
+                                        password_confirmation: new_password } }.to_json,
+            headers: headers
+    end
+
+    it 'password_reset_required が false になり、新しいパスワードでログインでき、teacher_count へ移る' do
+      add_teacher_as_admin
+      user = User.find_by!(email: new_email)
+      before_stats = fetch_dashboard_stats
+
+      accept_invitation(user)
+      expect(response).to have_http_status(:ok)
+      expect(user.reload.password_reset_required).to be(false)
+
+      post '/api/v1/user/login', params: { email: new_email, password: new_password }.to_json, headers: headers
+      expect(response).to have_http_status(:ok)
+
+      after_stats = fetch_dashboard_stats
+      expect(after_stats['teacher_count']).to eq(before_stats['teacher_count'] + 1)
+      expect(after_stats['pending_teacher_count']).to eq(before_stats['pending_teacher_count'] - 1)
+    end
+  end
 end
