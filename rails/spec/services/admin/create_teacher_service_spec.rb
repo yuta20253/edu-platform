@@ -31,6 +31,11 @@ RSpec.describe Admin::CreateTeacherService, type: :service do
       expect { service.call }.to change(User, :count).by(1)
     end
 
+    it 'password_reset_required が true で作成される（招待待ちの初期状態）' do
+      service.call
+      expect(User.find_by(email: email).password_reset_required).to be(true)
+    end
+
     it '指定した name が設定される' do
       service.call
       expect(User.find_by(email: email).name).to eq('田中太郎')
