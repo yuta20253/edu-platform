@@ -6,9 +6,12 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/masterdata/application"
+	"github.com/yuta20253/edu-platform/go/internal/masterdata/presentation"
+	"github.com/yuta20253/edu-platform/go/internal/masterdata/presentation/handler"
 )
 
 // 他Contextへ渡す型です。application の型を再公開します。
@@ -27,13 +30,29 @@ type (
 
 // Context は、master-data Context の依存関係と公開操作を持ちます。
 type Context struct {
-	svc *application.Service
+	svc               *application.Service
+	prefectureHandler *handler.PrefectureHandler
+	addressHandler    *handler.AddressHandler
+	highSchoolHandler *handler.HighSchoolHandler
 }
 
 // NewContext は、master-data Context を組み立てます。
 // logger は他Contextと同じ形で受け取りますが、本Contextはログを出さないため使いません。
 func NewContext(db *gorm.DB, _ *slog.Logger) *Context {
-	return &Context{svc: application.NewService(db)}
+	svc := application.NewService(db)
+
+	return &Context{
+		svc:               svc,
+		prefectureHandler: handler.NewPrefectureHandler(svc),
+		addressHandler:    handler.NewAddressHandler(svc),
+		highSchoolHandler: handler.NewHighSchoolHandler(svc),
+	}
+}
+
+// RegisterRoutes は、4つのエンドポイントを rg（/api/v1のグループ）へ登録します。
+// auth は、住所検索にのみ適用する認証ミドルウェアです。
+func (c *Context) RegisterRoutes(rg *gin.RouterGroup, auth gin.HandlerFunc) {
+	presentation.RegisterRoutes(rg, auth, c.prefectureHandler, c.addressHandler, c.highSchoolHandler)
 }
 
 // FindHighSchools は、識別子の集合に一致する高校の属性を返します。
