@@ -191,13 +191,48 @@ func TestFindAddressesByIDs(t *testing.T) {
 	}
 }
 
+func TestFindAddressesByIDs_PrefectureName(t *testing.T) {
+	db := testdb.Open(t)
+	testdb.CreateTables(t, db, testdb.Addresses)
+	tx := testdb.Begin(t, db)
+	f := setupAddresses(t, tx)
+	noPref := mustInsertAddress(t, tx, map[string]any{"city": "所属なし市"})
+
+	got, err := infrastructure.FindAddressesByIDs(t.Context(), tx, []uint{f.addr["sapporo1"], noPref})
+	if err != nil {
+		t.Fatalf("FindAddressesByIDs() error = %v, want nil", err)
+	}
+
+	byID := map[uint]infrastructure.AddressWithPrefectureRow{}
+	for _, r := range got {
+		byID[r.ID] = r
+	}
+
+	t.Run("都道府県の識別子と名称が返る", func(t *testing.T) {
+		r := byID[f.addr["sapporo1"]]
+		if r.PrefectureID == nil || *r.PrefectureID != f.prefA ||
+			r.PrefectureName == nil || *r.PrefectureName != f.prefAName {
+			t.Errorf("FindAddressesByIDs()[sapporo1] = %+v, want PrefectureID=%d PrefectureName=%q",
+				r, f.prefA, f.prefAName)
+		}
+	})
+
+	t.Run("都道府県が未設定の住所も返り、識別子も名称もnilになる", func(t *testing.T) {
+		r, ok := byID[noPref]
+		if !ok || r.PrefectureID != nil || r.PrefectureName != nil {
+			t.Errorf("FindAddressesByIDs()[noPref] = %+v (found=%v), want PrefectureID=nil PrefectureName=nil",
+				r, ok)
+		}
+	})
+}
+
 func TestAddressQueries_DBError(t *testing.T) {
 	mustFailWithWrappedError(t, "SearchAddresses",
 		func(ctx context.Context, db *gorm.DB) ([]infrastructure.AddressWithPrefectureRow, error) {
 			return infrastructure.SearchAddresses(ctx, db, 1, "札幌", "北")
 		})
 	mustFailWithWrappedError(t, "FindAddressesByIDs",
-		func(ctx context.Context, db *gorm.DB) ([]infrastructure.AddressRow, error) {
+		func(ctx context.Context, db *gorm.DB) ([]infrastructure.AddressWithPrefectureRow, error) {
 			return infrastructure.FindAddressesByIDs(ctx, db, []uint{1})
 		})
 }
