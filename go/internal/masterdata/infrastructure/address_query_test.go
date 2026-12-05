@@ -220,7 +220,8 @@ func TestFindAddressesByIDs_PrefectureName(t *testing.T) {
 	t.Run("都道府県が未設定の住所も返り、識別子も名称もnilになる", func(t *testing.T) {
 		r, ok := byID[noPref]
 		if !ok || r.PrefectureID != nil || r.PrefectureName != nil {
-			t.Errorf("FindAddressesByIDs()[noPref] = %+v (found=%v), want PrefectureID=nil PrefectureName=nil",
+			t.Errorf(
+				"FindAddressesByIDs()[noPref] = %+v (found=%v), want PrefectureID=nil PrefectureName=nil",
 				r, ok)
 		}
 	})

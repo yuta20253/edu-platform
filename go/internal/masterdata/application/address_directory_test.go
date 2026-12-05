@@ -80,7 +80,8 @@ func TestService_FindAddresses(t *testing.T) {
 	t.Run("都道府県の名称が返る", func(t *testing.T) {
 		c := byID[f.chuo]
 		if c.PrefectureName == nil || *c.PrefectureName != f.prefName {
-			t.Errorf("FindAddresses()[%d].PrefectureName = %v, want %q", f.chuo, c.PrefectureName, f.prefName)
+			t.Errorf("FindAddresses()[%d].PrefectureName = %v, want %q",
+				f.chuo, c.PrefectureName, f.prefName)
 		}
 	})
 
