@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -81,12 +83,50 @@ func TestBuildDSN(t *testing.T) {
 	}
 }
 
-func TestNewRouter_NoRoutes(t *testing.T) {
+func TestNewRouter_Routes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	// ルート登録の検証はDBを使わないため、dbにnilを渡す
+	router := newRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
+
+	var got []string
+	for _, r := range router.Routes() {
+		got = append(got, r.Method+" "+r.Path)
+	}
+	slices.Sort(got)
+
+	want := []string{
+		"GET /api/v1/addresses",
+		"GET /api/v1/high_schools",
+		"GET /api/v1/high_schools/:id/grades",
+		"GET /api/v1/prefectures",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("routes = %v, want %v", got, want)
+	}
+}
+
+func TestNewRouter_AddressesRejectsAllRequests(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	router := newRouter(slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/addresses?prefecture_id=1", nil))
+
+	const wantBody = `{"errors":["ログインしてください"]}`
+	if w.Code != http.StatusUnauthorized || w.Body.String() != wantBody {
+		t.Errorf("status = %d, body = %q, want %d, %q",
+			w.Code, w.Body.String(), http.StatusUnauthorized, wantBody)
+	}
+}
+
+func TestNewRouter_AccessLog(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	var buf bytes.Buffer
 
-	router := newRouter(slog.New(slog.NewTextHandler(&buf, nil)))
+	router := newRouter(slog.New(slog.NewTextHandler(&buf, nil)), nil)
 
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
@@ -97,10 +137,6 @@ func TestNewRouter_NoRoutes(t *testing.T) {
 
 	if !strings.Contains(buf.String(), "msg=request") {
 		t.Errorf("アクセスログが出力されていません: %q", buf.String())
-	}
-
-	if routes := router.Routes(); len(routes) != 0 {
-		t.Errorf("len(routes) = %d, want 0", len(routes))
 	}
 }
 
