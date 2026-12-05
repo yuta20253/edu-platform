@@ -3,10 +3,13 @@ package worker
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue"
@@ -106,8 +109,40 @@ func runOnceCases() []runOnceCase {
 	}
 }
 
+// permanentRunOnceCases は、再試行しない失敗（jobqueue.Permanent）と一時的な失敗の扱いのケースです。
+func permanentRunOnceCases() []runOnceCase {
+	return []runOnceCase{
+		{
+			name:         "Permanentで包んだエラーは上限未満でも1回でfailedになる",
+			job:          pendingJob("t"),
+			handler:      func(context.Context, []byte) error { return jobqueue.Permanent(errHandler) },
+			wantStatus:   StatusFailed,
+			wantAttempts: 1,
+			wantCalled:   true,
+		},
+		{
+			name: "ラップされたPermanentのエラーも1回でfailedになる",
+			job:  pendingJob("t"),
+			handler: func(context.Context, []byte) error {
+				return fmt.Errorf("handler: %w", jobqueue.Permanent(errHandler))
+			},
+			wantStatus:   StatusFailed,
+			wantAttempts: 1,
+			wantCalled:   true,
+		},
+		{
+			name:         "Permanentでないエラーは従来どおり再試行のためpendingに戻る",
+			job:          jobWithAttempts(1),
+			handler:      func(context.Context, []byte) error { return errHandler },
+			wantStatus:   StatusPending,
+			wantAttempts: 2,
+			wantCalled:   true,
+		},
+	}
+}
+
 func TestWorker_RunOnce(t *testing.T) {
-	for _, tt := range runOnceCases() {
+	for _, tt := range append(runOnceCases(), permanentRunOnceCases()...) {
 		t.Run(tt.name, func(t *testing.T) {
 			db := setupTestDB(t)
 			job := mustCreateJob(t, db, tt.job)
@@ -360,5 +395,89 @@ func waitOrFail(t *testing.T, ch <-chan struct{}, what string) {
 	case <-ch:
 	case <-time.After(testTimeout):
 		t.Fatalf("%sがタイムアウトしました", what)
+	}
+}
+
+func TestFailureLevel(t *testing.T) {
+	tests := []struct {
+		name     string
+		attempts int
+		err      error
+		want     slog.Level
+	}{
+		{"上限未満の一時的な失敗はWarn", 1, errHandler, slog.LevelWarn},
+		{"上限に達した失敗はError", 3, errHandler, slog.LevelError},
+		{"Permanentの失敗は上限未満でもError", 1, jobqueue.Permanent(errHandler), slog.LevelError},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			j := jobWithAttempts(tt.attempts)
+			if got := failureLevel(j, tt.err); got != tt.want {
+				t.Errorf("failureLevel() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsDeadlock(t *testing.T) {
+	deadlock := &mysql.MySQLError{Number: 1213, Message: "Deadlock found when trying to get lock"}
+
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"デッドロック（1213）は真", deadlock, true},
+		{"ラップされたデッドロックも真", fmt.Errorf("fetch: %w", deadlock), true},
+		{"一意制約違反（1062）は偽", &mysql.MySQLError{Number: 1062}, false},
+		{"MySQL以外のエラーは偽", errors.New("boom"), false},
+		{"nilは偽", nil, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isDeadlock(tt.err); got != tt.want {
+				t.Errorf("isDeadlock(%v) = %v, want %v", tt.err, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRetryOnDeadlock(t *testing.T) {
+	deadlock := &mysql.MySQLError{Number: 1213}
+	errOther := errors.New("other")
+
+	tests := []struct {
+		name      string
+		results   []error // 呼び出しごとの戻り値。足りない分は最後の値を返す
+		wantErr   error
+		wantCalls int
+	}{
+		{"1回目がデッドロックでも2回目に成功すれば成功する", []error{deadlock, nil}, nil, 2},
+		{"デッドロックが続くと上限回数で最後のエラーを返す", []error{deadlock}, deadlock,
+			fetchDeadlockAttempts},
+		{"デッドロック以外のエラーはやり直さない", []error{errOther}, errOther, 1},
+		{"成功したらやり直さない", []error{nil}, nil, 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var calls int
+
+			err := retryOnDeadlock(func() error {
+				res := tt.results[min(calls, len(tt.results)-1)]
+				calls++
+
+				return res
+			})
+			if !errors.Is(err, tt.wantErr) || (tt.wantErr == nil && err != nil) {
+				t.Errorf("retryOnDeadlock() error = %v, want %v", err, tt.wantErr)
+			}
+
+			if calls != tt.wantCalls {
+				t.Errorf("呼び出し回数 = %d, want %d", calls, tt.wantCalls)
+			}
+		})
 	}
 }

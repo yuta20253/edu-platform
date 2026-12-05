@@ -67,7 +67,8 @@ services:
       - ./go:/app
       - go_mod_cache:/go/pkg/mod
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
       DB_HOST: db
       DB_PORT: 3306
