@@ -6,7 +6,7 @@ module Api
       class TeachersController < BaseController
         def index
           school = HighSchool.find(params.expect(:high_school_id))
-          teachers = school.users.teachers.includes(:teacher_permission, :grades)
+          teachers = school.users.teachers.active.includes(:teacher_permission, :grades)
                            .order(:name_kana, :id)
                            .page(sanitized_page).per(sanitized_per_page)
 
@@ -32,7 +32,7 @@ module Api
 
         def update
           school = HighSchool.find(params.expect(:high_school_id))
-          user = school.users.teachers.find(params.expect(:id))
+          user = school.users.teachers.active.find(params.expect(:id))
           require_lock_version!
           return if performed?
 

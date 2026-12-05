@@ -4,6 +4,8 @@ package jobqueue
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 )
 
@@ -19,3 +21,12 @@ type Handler func(ctx context.Context, payload []byte) error
 
 // HandlerMap はジョブの種別(type)ごとのハンドラです。
 type HandlerMap map[string]Handler
+
+// ErrPermanent は、再試行しても結果が変わらない失敗を表します。
+var ErrPermanent = errors.New("permanent job failure")
+
+// Permanent は err を、再試行しない失敗として包みます。
+// ワーカーは errors.Is(err, ErrPermanent) で判別し、再試行せずに failed にします。
+func Permanent(err error) error {
+	return fmt.Errorf("%w: %w", ErrPermanent, err)
+}

@@ -80,6 +80,14 @@ RSpec.describe 'Api::V1::Admin::Teachers', type: :request do
         expect(ids).to include(teacher.id)
         expect(ids.length).to eq(1)
       end
+
+      it '論理削除済みの教師は返されない' do
+        deleted = create(:user, :teacher, high_school: school, grade: nil, deleted_at: Time.current)
+        subject
+        ids = response.parsed_body['teachers'].pluck('id')
+        expect(ids).to eq([teacher.id])
+        expect(ids).not_to include(deleted.id)
+      end
     end
 
     context '正常系 - 並び順とページネーション' do
@@ -217,6 +225,14 @@ RSpec.describe 'Api::V1::Admin::Teachers', type: :request do
         subject
         expect(response.parsed_body['teacher']['name_kana']).to eq('タナカ タロウ')
         expect(User.find_by(email: 'tanaka@example.com').name_kana).to eq('タナカ タロウ')
+      end
+
+      it 'レスポンスの teacher のキーが過不足なく固定されている' do
+        subject
+        expect(response.parsed_body['teacher'].keys).to contain_exactly(
+          'id', 'name', 'name_kana', 'email', 'grade_scope', 'manage_other_teachers', 'grades',
+          'permission_lock_version'
+        )
       end
 
       it '招待メールが送信される' do
@@ -546,6 +562,18 @@ RSpec.describe 'Api::V1::Admin::Teachers', type: :request do
           expect(response.parsed_body['errors']).to eq(['権限情報が見つかりません'])
           expect(teacher.reload.name).to eq(original_name)
         end
+      end
+    end
+
+    context '異常系 - 論理削除済みの教師' do
+      before { teacher.update_columns(deleted_at: Time.current) }
+
+      it '404が返され、更新されない' do
+        patch "/api/v1/admin/high_schools/#{school.id}/teachers/#{teacher.id}",
+              params: valid_params,
+              headers: headers.merge('Cookie' => cookie)
+        expect(response).to have_http_status(:not_found)
+        expect(teacher.reload.name).not_to eq('更新太郎')
       end
     end
 

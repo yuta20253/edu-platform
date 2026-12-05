@@ -12,7 +12,7 @@ module Api
 
           school_ids = schools.pluck(:id)
           student_counts = User.students.active.by_high_school(school_ids).group(:high_school_id).count
-          teacher_counts = User.teachers.by_high_school(school_ids).group(:high_school_id).count
+          teacher_counts = User.teachers.active.by_high_school(school_ids).group(:high_school_id).count
 
           render json: {
             schools: ActiveModelSerializers::SerializableResource.new(
@@ -33,7 +33,7 @@ module Api
         def show
           school = HighSchool.includes(:prefecture).find(params.expect(:id))
           student_count = User.students.active.by_high_school(school.id).count
-          teacher_count = User.teachers.by_high_school(school.id).count
+          teacher_count = User.teachers.active.by_high_school(school.id).count
 
           render json: {
             school: ::Admin::HighSchoolSerializer.new(
