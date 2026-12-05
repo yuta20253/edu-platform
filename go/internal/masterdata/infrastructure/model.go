@@ -59,16 +59,7 @@ type PrefectureRow struct {
 	Name string
 }
 
-// AddressRow は、住所の属性の取得が返す行です。
-type AddressRow struct {
-	ID           uint
-	PostalCode   string
-	City         string
-	Town         *string
-	PrefectureID *uint
-}
-
-// AddressWithPrefectureRow は、住所の検索が返す、都道府県名を含む行です。
+// AddressWithPrefectureRow は、住所の検索・取得が返す、都道府県名を含む行です。
 // 都道府県が無い住所では PrefectureName が nil になります。
 type AddressWithPrefectureRow struct {
 	ID             uint

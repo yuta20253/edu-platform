@@ -77,6 +77,19 @@ func TestService_FindAddresses(t *testing.T) {
 		}
 	})
 
+	t.Run("都道府県の名称が返る", func(t *testing.T) {
+		c := byID[f.chuo]
+		if c.PrefectureName == nil || *c.PrefectureName != f.prefName {
+			t.Errorf("FindAddresses()[%d].PrefectureName = %v, want %q", f.chuo, c.PrefectureName, f.prefName)
+		}
+	})
+
+	t.Run("PrefectureNameが未設定の住所でnilになる", func(t *testing.T) {
+		if r := byID[f.noPref]; r.PrefectureName != nil {
+			t.Errorf("FindAddresses()[%d].PrefectureName = %v, want nil", f.noPref, r.PrefectureName)
+		}
+	})
+
 	t.Run("論理削除済みの住所も返る", func(t *testing.T) {
 		if _, ok := byID[f.deleted]; !ok {
 			t.Errorf("FindAddresses()に論理削除済みの住所%dが含まれません", f.deleted)

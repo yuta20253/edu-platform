@@ -44,12 +44,21 @@ func SearchAddresses(
 	return rows, nil
 }
 
-// FindAddressesByIDs は、識別子の集合に一致する住所を返します。論理削除済みも返します。
-func FindAddressesByIDs(ctx context.Context, db *gorm.DB, ids []uint) ([]AddressRow, error) {
-	var rows []AddressRow
+// FindAddressesByIDs は、識別子の集合に一致する住所を、都道府県名とともに返します。論理削除済みも返します。
+// 都道府県が無い住所も返し、その行では PrefectureID・PrefectureName が nil になります。
+func FindAddressesByIDs(
+	ctx context.Context,
+	db *gorm.DB,
+	ids []uint,
+) ([]AddressWithPrefectureRow, error) {
+	var rows []AddressWithPrefectureRow
 	err := gormtx.DBFromContext(ctx, db).
 		Model(&addressModel{}).
-		Where("id IN ?", ids).
+		Select("addresses.id, addresses.postal_code, addresses.city, addresses.town, "+
+			"addresses.prefecture_id, prefectures.name AS prefecture_name").
+		// prefecture_id は NULL を許すため、内部結合で行が落ちないよう LEFT JOIN とする
+		Joins("LEFT JOIN prefectures ON prefectures.id = addresses.prefecture_id").
+		Where("addresses.id IN ?", ids).
 		Find(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("住所の取得に失敗しました: %w", err)

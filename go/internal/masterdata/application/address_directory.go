@@ -22,11 +22,12 @@ func (s *Service) FindAddresses(ctx context.Context, ids []uint) ([]AddressRef, 
 	refs := make([]AddressRef, 0, len(rows))
 	for _, r := range rows {
 		refs = append(refs, AddressRef{
-			ID:           r.ID,
-			PostalCode:   r.PostalCode,
-			City:         r.City,
-			Town:         r.Town,
-			PrefectureID: r.PrefectureID,
+			ID:             r.ID,
+			PostalCode:     r.PostalCode,
+			City:           r.City,
+			Town:           r.Town,
+			PrefectureID:   r.PrefectureID,
+			PrefectureName: r.PrefectureName,
 		})
 	}
 

@@ -17,7 +17,7 @@ type (
 	HighSchoolRef = application.HighSchoolRef
 	// GradeRef は、他Contextへ渡す学年の属性です。表示名を含みます。
 	GradeRef = application.GradeRef
-	// AddressRef は、他Contextへ渡す住所の属性です。都道府県は識別子までを含みます。
+	// AddressRef は、他Contextへ渡す住所の属性です。都道府県は識別子と名称を含みます。
 	AddressRef = application.AddressRef
 	// AddressCandidate は、他Contextへ渡す住所の候補です。都道府県の名称を含みます。
 	AddressCandidate = application.AddressCandidate
