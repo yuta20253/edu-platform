@@ -75,6 +75,14 @@ RSpec.describe 'Api::V1::Admin::HighSchools', type: :request do
         expect(school_data['teacher_count']).to eq(1)
       end
 
+      it 'teacher_count に論理削除済みの教員は含まれない' do
+        create(:user, :teacher, high_school: school, deleted_at: Time.current)
+
+        subject
+        school_data = response.parsed_body['schools'].find { |s| s['id'] == school.id }
+        expect(school_data['teacher_count']).to eq(1)
+      end
+
       context 'prefecture_id パラメータ指定時' do
         let!(:other_school) { create(:high_school) }
 
@@ -141,6 +149,13 @@ RSpec.describe 'Api::V1::Admin::HighSchools', type: :request do
       end
 
       it 'teacher_count が正しい' do
+        subject
+        expect(response.parsed_body['school']['teacher_count']).to eq(2)
+      end
+
+      it 'teacher_count に論理削除済みの教員は含まれない' do
+        create(:user, :teacher, high_school: school, deleted_at: Time.current)
+
         subject
         expect(response.parsed_body['school']['teacher_count']).to eq(2)
       end

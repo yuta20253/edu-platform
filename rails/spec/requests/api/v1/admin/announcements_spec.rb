@@ -55,6 +55,16 @@ RSpec.describe 'Api::V1::Admin::Announcements', type: :request do
         expect(ids).to contain_exactly(admin_announcement.id)
       end
 
+      it '同じcreated_atのお知らせはid降順で並ぶ' do
+        same_time = admin_announcement.created_at
+        second = create(:announcement, publisher: admin_user, created_at: same_time)
+        third = create(:announcement, publisher: admin_user, created_at: same_time)
+
+        subject
+        ids = response.parsed_body['announcements'].pluck('id')
+        expect(ids).to eq([third.id, second.id, admin_announcement.id])
+      end
+
       it '一覧の各要素にcontentを含まない' do
         subject
         expect(response.parsed_body['announcements'].first.keys).not_to include('content')
