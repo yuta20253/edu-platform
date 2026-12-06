@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Config はアプリケーション全体で共有する設定値です。
@@ -46,4 +47,25 @@ func Load() (*Config, error) {
 		JWTSecretKey:  os.Getenv("DEVISE_JWT_SECRET_KEY"),
 		SecretKeyBase: os.Getenv("SECRET_KEY_BASE"),
 	}, nil
+}
+
+// ValidateAuthKeys は認証用の鍵（JWTSecretKey・SecretKeyBase）が空でないことを検証します。
+// 空白のみの値も空とみなし、空の項目の環境変数名をすべてエラーに含めます（鍵の値は含めません）。
+// 認証を配線する起動処理（main）が起動時に呼びます。Load では必須にしません。
+func (c *Config) ValidateAuthKeys() error {
+	var missing []string
+
+	if strings.TrimSpace(c.JWTSecretKey) == "" {
+		missing = append(missing, "DEVISE_JWT_SECRET_KEY")
+	}
+
+	if strings.TrimSpace(c.SecretKeyBase) == "" {
+		missing = append(missing, "SECRET_KEY_BASE")
+	}
+
+	if len(missing) > 0 {
+		return fmt.Errorf("認証用の鍵が設定されていません: %s", strings.Join(missing, ", "))
+	}
+
+	return nil
 }
