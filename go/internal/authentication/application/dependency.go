@@ -1,8 +1,9 @@
-// Package authentication は認証機能の Bounded Context です。
+// Package application は authentication Context のアプリケーション層です。
 //
 // 本ファイルは authentication Context が他Contextから受け取る参照手段のインターフェースと、
-// 受け渡し用の型を宣言します。
-package authentication
+// 受け渡し用の型を宣言します。ルート直下に置くと、ルートが application/ を import し、
+// application/dto が型のためにルートを import する循環になるため、application/ に置きます。
+package application
 
 import (
 	"context"

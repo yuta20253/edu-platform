@@ -20,6 +20,11 @@ func TestNewEmail(t *testing.T) {
 		{name: "空白のみはエラーになる", raw: "   ", wantErr: true},
 		{name: "@を含まないとエラーになる", raw: "user.example.com", wantErr: true},
 		{name: "途中に空白を含むとエラーになる", raw: "us er@example.com", wantErr: true},
+		{name: "@のみはエラーになる", raw: "@", wantErr: true},
+		{name: "@の前が空だとエラーになる", raw: "@example.com", wantErr: true},
+		{name: "@の後ろが空だとエラーになる", raw: "user@", wantErr: true},
+		{name: "@が連続するとエラーになる", raw: "user@@example.com", wantErr: true},
+		{name: "@が複数あるとエラーになる", raw: "user@example@com", wantErr: true},
 	}
 
 	for _, tt := range tests {

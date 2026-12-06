@@ -29,45 +29,49 @@ type Account struct {
 	ResetToken *PasswordResetToken
 }
 
+// NewAccountInput は NewAccount の入力です。ResetToken は含みません（生成後に設定します）。
+type NewAccountInput struct {
+	ID                    uint
+	Email                 valueobject.Email
+	PasswordHash          string
+	UserRoleID            uint
+	JTI                   string
+	HighSchoolID          *uint
+	GradeID               *uint
+	StudentNumber         *valueobject.StudentNumber
+	PasswordResetRequired bool
+	ActivatedAt           *time.Time
+	DeletedAt             *time.Time
+}
+
 // NewAccount は不変条件を満たした Account を生成します。
 // PasswordHash が空、UserRoleID が0、PasswordResetRequired が真かつ ActivatedAt が非nilの
 // いずれかの場合はエラーを返します。
-func NewAccount(
-	id uint,
-	email valueobject.Email,
-	passwordHash string,
-	userRoleID uint,
-	jti string,
-	highSchoolID, gradeID *uint,
-	studentNumber *valueobject.StudentNumber,
-	passwordResetRequired bool,
-	activatedAt *time.Time,
-	deletedAt *time.Time,
-) (*Account, error) {
-	if passwordHash == "" {
+func NewAccount(in NewAccountInput) (*Account, error) {
+	if in.PasswordHash == "" {
 		return nil, errors.New("パスワードハッシュが空です")
 	}
 
-	if userRoleID == 0 {
+	if in.UserRoleID == 0 {
 		return nil, errors.New("ロールIDが0です")
 	}
 
-	if passwordResetRequired && activatedAt != nil {
+	if in.PasswordResetRequired && in.ActivatedAt != nil {
 		return nil, errors.New("有効化済みのアカウントに招待待ちのフラグが残っています")
 	}
 
 	return &Account{
-		ID:                    id,
-		Email:                 email,
-		PasswordHash:          passwordHash,
-		UserRoleID:            userRoleID,
-		JTI:                   jti,
-		HighSchoolID:          highSchoolID,
-		GradeID:               gradeID,
-		StudentNumber:         studentNumber,
-		PasswordResetRequired: passwordResetRequired,
-		ActivatedAt:           activatedAt,
-		DeletedAt:             deletedAt,
+		ID:                    in.ID,
+		Email:                 in.Email,
+		PasswordHash:          in.PasswordHash,
+		UserRoleID:            in.UserRoleID,
+		JTI:                   in.JTI,
+		HighSchoolID:          in.HighSchoolID,
+		GradeID:               in.GradeID,
+		StudentNumber:         in.StudentNumber,
+		PasswordResetRequired: in.PasswordResetRequired,
+		ActivatedAt:           in.ActivatedAt,
+		DeletedAt:             in.DeletedAt,
 	}, nil
 }
 
