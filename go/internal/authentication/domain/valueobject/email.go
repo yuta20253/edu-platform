@@ -12,11 +12,14 @@ type Email struct {
 	value string
 }
 
-// NewEmail は前後の空白を取り除き、小文字に統一したうえで形式（@を含み空白を含まない）を検証します。
+// NewEmail は前後の空白を取り除き、小文字に統一したうえで形式を検証します。
+// 形式は、@をちょうど1つ含み、@の前後がともに空でなく、空白を含まないことです
+// （Rails現行の Devise の email_regexp /\A[^@\s]+@[^@\s]+\z/ と同じ）。
 func NewEmail(raw string) (Email, error) {
 	normalized := strings.ToLower(strings.TrimSpace(raw))
 
-	if !strings.Contains(normalized, "@") {
+	local, domain, found := strings.Cut(normalized, "@")
+	if !found || local == "" || domain == "" || strings.Contains(domain, "@") {
 		return Email{}, errors.New("メールアドレスの形式が正しくありません")
 	}
 
