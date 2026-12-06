@@ -22,6 +22,9 @@ func validEnv() map[string]string {
 		"LOG_LEVEL":    "debug",
 		"APP_ENV":      "development",
 		"FRONTEND_URL": "http://localhost:3000",
+
+		"DEVISE_JWT_SECRET_KEY": "jwt-secret",
+		"SECRET_KEY_BASE":       "secret-key-base",
 	}
 }
 
@@ -31,15 +34,17 @@ func loadCases() []loadCase {
 			name: "すべての環境変数が設定されていると読み込める",
 			env:  validEnv(),
 			want: Config{
-				DBHost:      "db",
-				DBPort:      3306,
-				DBUser:      "root",
-				DBPassword:  "password",
-				DBName:      "myapp_development",
-				Port:        "8080",
-				LogLevel:    "debug",
-				AppEnv:      "development",
-				FrontendURL: "http://localhost:3000",
+				DBHost:        "db",
+				DBPort:        3306,
+				DBUser:        "root",
+				DBPassword:    "password",
+				DBName:        "myapp_development",
+				Port:          "8080",
+				LogLevel:      "debug",
+				AppEnv:        "development",
+				FrontendURL:   "http://localhost:3000",
+				JWTSecretKey:  "jwt-secret",
+				SecretKeyBase: "secret-key-base",
 			},
 		},
 		{
