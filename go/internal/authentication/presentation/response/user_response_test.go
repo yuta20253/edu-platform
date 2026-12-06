@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yuta20253/edu-platform/go/internal/authentication"
+	"github.com/yuta20253/edu-platform/go/internal/authentication/application"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/application/dto"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/presentation/response"
 )
@@ -36,17 +36,17 @@ func fullDetail() dto.UserDetail {
 	return dto.UserDetail{
 		AccountID: 1, Email: "taro@example.com", RoleID: 2, RoleName: "teacher",
 		AccountLinked: &linked,
-		HighSchool:    &authentication.HighSchoolSummary{ID: 3, Name: "高校", CSVManaged: true},
-		Grade:         &authentication.GradeSummary{ID: 4, Year: 1, DisplayName: "1年"},
-		Profile: authentication.ProfileSummary{
+		HighSchool:    &application.HighSchoolSummary{ID: 3, Name: "高校", CSVManaged: true},
+		Grade:         &application.GradeSummary{ID: 4, Year: 1, DisplayName: "1年"},
+		Profile: application.ProfileSummary{
 			Name: "太郎", NameKana: "タロウ", ProfileCompleted: true,
 			PersonalInfoID: &personalID, PhoneNumber: &phone, Birthday: &birthday, Gender: &gender,
-			Address: &authentication.AddressView{
+			Address: &application.AddressView{
 				ID: 6, PostalCode: "1000001", City: "千代田区", Town: &town,
 				PrefectureID: &prefID, PrefectureName: &prefName,
 			},
 		},
-		TeacherPermission: &authentication.TeacherPermissionSummary{
+		TeacherPermission: &application.TeacherPermissionSummary{
 			ID: 7, GradeScope: "all_grades", ManageOtherTeachers: true,
 		},
 	}
@@ -124,8 +124,8 @@ func TestNewUserResponse_Minimal(t *testing.T) {
 }
 
 func TestNewUserResponse_AddressWithoutPrefecture(t *testing.T) {
-	d := dto.UserDetail{Profile: authentication.ProfileSummary{
-		Address: &authentication.AddressView{ID: 1, PostalCode: "1", City: "c"},
+	d := dto.UserDetail{Profile: application.ProfileSummary{
+		Address: &application.AddressView{ID: 1, PostalCode: "1", City: "c"},
 	}}
 	addr := toMap(t, response.NewUserResponse(d))["address"].(map[string]any)
 

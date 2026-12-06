@@ -1,7 +1,7 @@
 package response
 
 import (
-	"github.com/yuta20253/edu-platform/go/internal/authentication"
+	"github.com/yuta20253/edu-platform/go/internal/authentication/application"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/application/dto"
 )
 
@@ -114,7 +114,7 @@ func NewUserEnvelope(d dto.UserDetail) UserEnvelope {
 	return UserEnvelope{User: NewUserResponse(d)}
 }
 
-func newPersonalInfo(p authentication.ProfileSummary) *UserPersonalInfoResponse {
+func newPersonalInfo(p application.ProfileSummary) *UserPersonalInfoResponse {
 	if p.PersonalInfoID == nil {
 		return nil
 	}
@@ -131,7 +131,7 @@ func newPersonalInfo(p authentication.ProfileSummary) *UserPersonalInfoResponse 
 	return info
 }
 
-func newAddress(a *authentication.AddressView) *AddressResponse {
+func newAddress(a *application.AddressView) *AddressResponse {
 	if a == nil {
 		return nil
 	}

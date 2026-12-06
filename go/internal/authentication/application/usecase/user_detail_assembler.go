@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/yuta20253/edu-platform/go/internal/authentication"
+	"github.com/yuta20253/edu-platform/go/internal/authentication/application"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/application/dto"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/entity"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/valueobject"
@@ -13,18 +13,18 @@ import (
 // UserDetailAssembler はログイン・登録・GET /api/v1/me が返すユーザー情報一式を合成します。
 // 読み取りのみで、トランザクションは使いません。
 type UserDetailAssembler struct {
-	highSchools        authentication.HighSchoolDirectory
-	grades             authentication.GradeDirectory
-	profiles           authentication.ProfileReader
-	teacherPermissions authentication.TeacherPermissionReader
+	highSchools        application.HighSchoolDirectory
+	grades             application.GradeDirectory
+	profiles           application.ProfileReader
+	teacherPermissions application.TeacherPermissionReader
 }
 
 // NewUserDetailAssembler は UserDetailAssembler を返します。
 func NewUserDetailAssembler(
-	highSchools authentication.HighSchoolDirectory,
-	grades authentication.GradeDirectory,
-	profiles authentication.ProfileReader,
-	teacherPermissions authentication.TeacherPermissionReader,
+	highSchools application.HighSchoolDirectory,
+	grades application.GradeDirectory,
+	profiles application.ProfileReader,
+	teacherPermissions application.TeacherPermissionReader,
 ) *UserDetailAssembler {
 	return &UserDetailAssembler{
 		highSchools:        highSchools,

@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/yuta20253/edu-platform/go/internal/authentication"
+	"github.com/yuta20253/edu-platform/go/internal/authentication/application"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/entity"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/valueobject"
 )
@@ -12,7 +12,7 @@ import (
 // UseCaseのテストで共有する手書きのフェイクです。
 
 type fakeHighSchoolDirectory struct {
-	summary authentication.HighSchoolSummary
+	summary application.HighSchoolSummary
 	found   bool
 	exists  bool
 	err     error
@@ -28,14 +28,14 @@ func (f *fakeHighSchoolDirectory) ExistsHighSchool(_ context.Context, id uint) (
 func (f *fakeHighSchoolDirectory) FindHighSchoolByID(
 	_ context.Context,
 	id uint,
-) (authentication.HighSchoolSummary, bool, error) {
+) (application.HighSchoolSummary, bool, error) {
 	f.calls = append(f.calls, id)
 
 	return f.summary, f.found, f.err
 }
 
 type fakeGradeDirectory struct {
-	summary authentication.GradeSummary
+	summary application.GradeSummary
 	found   bool
 	exists  bool
 	err     error
@@ -56,14 +56,14 @@ func (f *fakeGradeDirectory) ExistsGradeInHighSchool(
 func (f *fakeGradeDirectory) FindGradeByID(
 	_ context.Context,
 	id uint,
-) (authentication.GradeSummary, bool, error) {
+) (application.GradeSummary, bool, error) {
 	f.calls = append(f.calls, id)
 
 	return f.summary, f.found, f.err
 }
 
 type fakeProfileReader struct {
-	summary authentication.ProfileSummary
+	summary application.ProfileSummary
 	err     error
 	calls   []uint
 }
@@ -71,14 +71,14 @@ type fakeProfileReader struct {
 func (f *fakeProfileReader) FindProfileSummary(
 	_ context.Context,
 	userID uint,
-) (authentication.ProfileSummary, error) {
+) (application.ProfileSummary, error) {
 	f.calls = append(f.calls, userID)
 
 	return f.summary, f.err
 }
 
 type fakeTeacherPermissionReader struct {
-	summary *authentication.TeacherPermissionSummary
+	summary *application.TeacherPermissionSummary
 	err     error
 	calls   []uint
 }
@@ -86,7 +86,7 @@ type fakeTeacherPermissionReader struct {
 func (f *fakeTeacherPermissionReader) FindTeacherPermission(
 	_ context.Context,
 	teacherID uint,
-) (*authentication.TeacherPermissionSummary, error) {
+) (*application.TeacherPermissionSummary, error) {
 	f.calls = append(f.calls, teacherID)
 
 	return f.summary, f.err
@@ -120,8 +120,10 @@ type accountOption func(*entity.Account)
 func newAccount(t *testing.T, id, roleID uint, opts ...accountOption) *entity.Account {
 	t.Helper()
 
-	a, err := entity.NewAccount(id, mustEmail(t, "user@example.com"), "hash", roleID, "jti-current",
-		nil, nil, nil, false, nil, nil)
+	a, err := entity.NewAccount(entity.NewAccountInput{
+		ID: id, Email: mustEmail(t, "user@example.com"), PasswordHash: "hash",
+		UserRoleID: roleID, JTI: "jti-current",
+	})
 	if err != nil {
 		t.Fatalf("NewAccount() error = %v", err)
 	}

@@ -100,8 +100,12 @@ func toEntity(m UserModel) (*entity.Account, error) {
 		roleID = *m.UserRoleID
 	}
 
-	account, err := entity.NewAccount(m.ID, email, m.EncryptedPassword, roleID, m.JTI,
-		m.HighSchoolID, m.GradeID, studentNumber, m.PasswordResetRequired, m.ActivatedAt, m.DeletedAt)
+	account, err := entity.NewAccount(entity.NewAccountInput{
+		ID: m.ID, Email: email, PasswordHash: m.EncryptedPassword, UserRoleID: roleID,
+		JTI: m.JTI, HighSchoolID: m.HighSchoolID, GradeID: m.GradeID,
+		StudentNumber: studentNumber, PasswordResetRequired: m.PasswordResetRequired,
+		ActivatedAt: m.ActivatedAt, DeletedAt: m.DeletedAt,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("users の行が不正です(id=%d): %w", m.ID, err)
 	}

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/yuta20253/edu-platform/go/internal/authentication"
+	"github.com/yuta20253/edu-platform/go/internal/authentication/application"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/application/dto"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/entity"
 )
@@ -38,10 +38,10 @@ func accountLinkedCases(t *testing.T) []assemblerCase {
 }
 
 func lookupCases(t *testing.T) []assemblerCase {
-	perm := &authentication.TeacherPermissionSummary{ID: 3, GradeScope: "all_grades"}
-	hs := authentication.HighSchoolSummary{ID: 10, Name: "A高校", SchoolCode: "ABC", CSVManaged: true}
-	grade := authentication.GradeSummary{ID: 20, Year: 1, DisplayName: "1年"}
-	profile := authentication.ProfileSummary{Name: "山田", NameKana: "ヤマダ", ProfileCompleted: true}
+	perm := &application.TeacherPermissionSummary{ID: 3, GradeScope: "all_grades"}
+	hs := application.HighSchoolSummary{ID: 10, Name: "A高校", SchoolCode: "ABC", CSVManaged: true}
+	grade := application.GradeSummary{ID: 20, Year: 1, DisplayName: "1年"}
+	profile := application.ProfileSummary{Name: "山田", NameKana: "ヤマダ", ProfileCompleted: true}
 
 	teacherPerm := newAssemblerCase("教員のみTeacherPermissionReaderが呼ばれ設定が返る", "teacher")
 	teacherPerm.teacher.summary = perm
