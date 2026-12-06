@@ -29,8 +29,10 @@ func newTestAccount(
 ) *entity.Account {
 	t.Helper()
 
-	account, err := entity.NewAccount(1, mustEmail(t), "hash", 2, "jti-1", nil, nil, nil,
-		passwordResetRequired, activatedAt, nil)
+	account, err := entity.NewAccount(entity.NewAccountInput{
+		ID: 1, Email: mustEmail(t), PasswordHash: "hash", UserRoleID: 2, JTI: "jti-1",
+		PasswordResetRequired: passwordResetRequired, ActivatedAt: activatedAt,
+	})
 	if err != nil {
 		t.Fatalf("NewAccount() error = %v", err)
 	}
@@ -62,8 +64,11 @@ func TestNewAccount(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := entity.NewAccount(7, mustEmail(t), tt.passwordHash, tt.userRoleID, "jti",
-				nil, nil, nil, tt.passwordResetRequired, tt.activatedAt, nil)
+			got, err := entity.NewAccount(entity.NewAccountInput{
+				ID: 7, Email: mustEmail(t), PasswordHash: tt.passwordHash, UserRoleID: tt.userRoleID,
+				JTI: "jti", PasswordResetRequired: tt.passwordResetRequired,
+				ActivatedAt: tt.activatedAt,
+			})
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("NewAccount() error = %v, wantErr %v", err, tt.wantErr)
 			}

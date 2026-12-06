@@ -33,7 +33,9 @@ func newAccountWithHash(t *testing.T, hash string) *entity.Account {
 		t.Fatalf("NewEmail() error = %v", err)
 	}
 
-	account, err := entity.NewAccount(1, email, hash, 1, "jti", nil, nil, nil, false, nil, nil)
+	account, err := entity.NewAccount(entity.NewAccountInput{
+		ID: 1, Email: email, PasswordHash: hash, UserRoleID: 1, JTI: "jti",
+	})
 	if err != nil {
 		t.Fatalf("NewAccount() error = %v", err)
 	}
