@@ -19,9 +19,25 @@ func NewBcryptPasswordHasher() *BcryptPasswordHasher {
 	return &BcryptPasswordHasher{}
 }
 
-// Hash は internal/shared/password.Hash へ委譲します。
+// maxBcryptBytes は bcrypt が扱う平文の最大バイト数です。
+// Rails（bcrypt-ruby）は72バイトを超える平文を先頭72バイトで扱う（エラーにしない）ため、
+// 既存ユーザーのハッシュと互換にするよう Hash・Verify とも同じ切り詰めをします。
+// なお、この切り詰めは③に記述がない補足判断です。
+const maxBcryptBytes = 72
+
+// truncate は平文をバイト列として先頭72バイトに切り詰めます（文字の途中で切れても構いません）。
+func truncate(raw string) []byte {
+	b := []byte(raw)
+	if len(b) > maxBcryptBytes {
+		return b[:maxBcryptBytes]
+	}
+
+	return b
+}
+
+// Hash は先頭72バイトに切り詰めた平文を internal/shared/password.Hash へ委譲します。
 func (*BcryptPasswordHasher) Hash(raw string) (string, error) {
-	hashed, err := password.Hash(raw)
+	hashed, err := password.Hash(string(truncate(raw)))
 	if err != nil {
 		return "", fmt.Errorf("パスワードのハッシュ化に失敗しました: %w", err)
 	}
@@ -31,7 +47,7 @@ func (*BcryptPasswordHasher) Hash(raw string) (string, error) {
 
 // Verify は hash と平文を照合します。不一致は (false, nil)、ハッシュの形式不正などは error です。
 func (*BcryptPasswordHasher) Verify(hash, raw string) (bool, error) {
-	err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(raw))
+	err := bcrypt.CompareHashAndPassword([]byte(hash), truncate(raw))
 	if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
 		return false, nil
 	}
