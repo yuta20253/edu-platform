@@ -3,16 +3,21 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
+	"github.com/yuta20253/edu-platform/go/internal/user"
 )
 
 func TestNewLogger(t *testing.T) {
@@ -139,5 +144,125 @@ func TestConnectDB(t *testing.T) {
 				t.Fatalf("connectDB() = nil, want *gorm.DB")
 			}
 		})
+	}
+}
+
+func TestUnimplementedDependencies(t *testing.T) {
+	_, err := unimplementedTokenIssuer{}.IssueInvitationToken(t.Context(), 1)
+	if !errors.Is(err, errNotImplemented) {
+		t.Errorf("IssueInvitationToken() error = %v, want %v", err, errNotImplemented)
+	}
+
+	_, err = unimplementedSchoolCodeReader{}.FindSchoolCode(t.Context(), 1)
+	if !errors.Is(err, errNotImplemented) {
+		t.Errorf("FindSchoolCode() error = %v, want %v", err, errNotImplemented)
+	}
+}
+
+func TestNewJobHandlers(t *testing.T) {
+	logger := slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))
+	// ハンドラの登録のみを確認するため、DBに接続しない（payloadの解析はDBより前に行われる）
+	cfg := &config.Config{FrontendURL: "http://front"}
+	handlers := newJobHandlers(newUserContext(nil, logger, cfg))
+
+	if len(handlers) != 1 {
+		t.Fatalf("len(handlers) = %d, want 1", len(handlers))
+	}
+
+	handler, ok := handlers["user_invitation_email"]
+	if !ok || handler == nil {
+		t.Fatalf("handlers[%q] が登録されていません", user.InvitationEmailJobType)
+	}
+
+	// user の招待メール送信ハンドラであれば、payload の解析に失敗した時点でエラーを返す
+	for _, payload := range []string{`{`, `{"user_id":0}`} {
+		if err := handler(t.Context(), []byte(payload)); err == nil {
+			t.Errorf("handler(%s) error = nil, want error", payload)
+		}
+	}
+}
+
+func TestSignalContext(t *testing.T) {
+	tests := []struct {
+		name string
+		sig  syscall.Signal
+	}{
+		{name: "SIGINTで取り消される", sig: syscall.SIGINT},
+		{name: "SIGTERMで取り消される", sig: syscall.SIGTERM},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, stop := signalContext(context.Background())
+			defer stop()
+
+			if err := ctx.Err(); err != nil {
+				t.Fatalf("シグナルの前に取り消されています: %v", err)
+			}
+
+			if err := syscall.Kill(os.Getpid(), tt.sig); err != nil {
+				t.Fatalf("シグナルの送信に失敗しました: %v", err)
+			}
+
+			select {
+			case <-ctx.Done():
+			case <-time.After(5 * time.Second):
+				t.Fatalf("%v を受けても ctx が取り消されませんでした", tt.sig)
+			}
+		})
+	}
+}
+
+func TestStopOnDone(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	var calls atomic.Int32
+
+	done := stopOnDone(ctx, func() { calls.Add(1) })
+
+	select {
+	case <-done:
+		t.Fatalf("ctx が取り消される前に stop が呼ばれました")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("ctx が取り消されても stop が呼ばれませんでした")
+	}
+
+	if got := calls.Load(); got != 1 {
+		t.Errorf("stop の呼び出し回数 = %d, want 1", got)
+	}
+}
+
+func TestStopOnDone_WithSignal(t *testing.T) {
+	ctx, stop := signalContext(context.Background())
+	defer stop()
+
+	var stopped atomic.Bool
+
+	done := stopOnDone(ctx, func() {
+		stop()
+		stopped.Store(true)
+	})
+
+	// 1回目のシグナルで ctx が取り消され、シグナルの登録が外れる（既定の動作に戻る）
+	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatalf("シグナルの送信に失敗しました: %v", err)
+	}
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("シグナルを受けても stop が呼ばれませんでした")
+	}
+
+	if !stopped.Load() || ctx.Err() == nil {
+		t.Errorf("stop の呼び出し = %v・ctx.Err() = %v, want 呼ばれた・取り消し済み",
+			stopped.Load(), ctx.Err())
 	}
 }

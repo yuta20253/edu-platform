@@ -2,10 +2,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -14,10 +18,20 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
+	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue"
+	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue/worker"
 	"github.com/yuta20253/edu-platform/go/internal/shared/middleware"
+	"github.com/yuta20253/edu-platform/go/internal/user"
 )
 
-const productionEnv = "production"
+const (
+	productionEnv = "production"
+	// workerInterval はジョブのワーカーのポーリング間隔です。
+	workerInterval = 5 * time.Second
+)
+
+// errNotImplemented は相手Contextが未実装の依存を呼んだときのエラーです。
+var errNotImplemented = errors.New("相手Contextが未実装のため利用できません")
 
 func main() {
 	cfg, err := config.Load()
@@ -32,10 +46,25 @@ func main() {
 		os.Exit(1)
 	}
 
-	if _, err := connectDB(buildDSN(cfg)); err != nil {
+	db, err := connectDB(buildDSN(cfg))
+	if err != nil {
 		logger.Error("failed to connect to database", "error", err)
 		os.Exit(1)
 	}
+
+	userCtx := newUserContext(db, logger, cfg)
+
+	// ワーカーは SIGINT・SIGTERM で取り消される ctx で動かし、停止できるようにする
+	workerCtx, stop := signalContext(context.Background())
+	defer stop()
+
+	// シグナルの登録中は、SIGINT・SIGTERM でプロセスが終了しない。router.Run は戻らないため、
+	// defer の stop では登録が外れない。ワーカーを止めた時点で stop を呼んで既定の扱いに戻し、
+	// 2回目のシグナルでプロセスが終了できるようにする
+	stopOnDone(workerCtx, stop)
+
+	jobWorker := worker.NewWorker(db, logger, newJobHandlers(userCtx))
+	go jobWorker.Run(workerCtx, workerInterval)
 
 	router := newRouter(logger)
 
@@ -109,4 +138,60 @@ func newRouter(logger *slog.Logger) *gin.Engine {
 	)
 
 	return router
+}
+
+// signalContext は、SIGINT・SIGTERM を受けると取り消される ctx を返します。
+// 返した関数を呼ぶと、シグナルの受け取りをやめます。
+func signalContext(parent context.Context) (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
+}
+
+// stopOnDone は、ctx が取り消されたら stop を呼ぶ goroutine を起動します。
+// 返すチャネルは、stop を呼び終えた時点で閉じられます。
+func stopOnDone(ctx context.Context, stop func()) <-chan struct{} {
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		<-ctx.Done()
+		stop()
+	}()
+
+	return done
+}
+
+// newUserContext は user Context を組み立てます。TokenIssuer（authentication）・SchoolCodeReader
+// （master-data）は相手Contextが未実装のため、「未実装」エラーを返す実装を渡します。
+// 相手Contextの実装後に infrastructure/contextadapter/ の実装へ差し替えます。
+func newUserContext(db *gorm.DB, logger *slog.Logger, cfg *config.Config) *user.Context {
+	return user.NewContext(db, logger,
+		unimplementedTokenIssuer{}, unimplementedSchoolCodeReader{}, cfg.FrontendURL)
+}
+
+// newJobHandlers は各Contextのジョブのハンドラを、ジョブ種別ごとにまとめます。
+func newJobHandlers(userCtx *user.Context) jobqueue.HandlerMap {
+	return jobqueue.HandlerMap{
+		user.InvitationEmailJobType: userCtx.InvitationEmailHandler(),
+	}
+}
+
+// unimplementedTokenIssuer は authentication が未実装の間に user へ渡す TokenIssuer です。
+type unimplementedTokenIssuer struct{}
+
+var _ user.TokenIssuer = unimplementedTokenIssuer{}
+
+// IssueInvitationToken は常に errNotImplemented を返します。
+func (unimplementedTokenIssuer) IssueInvitationToken(context.Context, uint) (string, error) {
+	return "", fmt.Errorf("招待トークンの発行: %w", errNotImplemented)
+}
+
+// unimplementedSchoolCodeReader は master-data が未実装の間に user へ渡す SchoolCodeReader です。
+type unimplementedSchoolCodeReader struct{}
+
+var _ user.SchoolCodeReader = unimplementedSchoolCodeReader{}
+
+// FindSchoolCode は常に errNotImplemented を返します。
+func (unimplementedSchoolCodeReader) FindSchoolCode(context.Context, uint) (string, error) {
+	return "", fmt.Errorf("学校コードの取得: %w", errNotImplemented)
 }
