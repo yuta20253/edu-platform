@@ -11,7 +11,8 @@ class AuthMailer < Devise::Mailer
   end
 
   def invite_user(user, token)
-    url = "#{ENV.fetch('FRONTEND_URL', nil)}/password/reset/#{token}?email=#{user.email}"
+    url = "#{ENV.fetch('FRONTEND_URL', nil)}/password/reset/#{ERB::Util.url_encode(token)}" \
+          "?email=#{ERB::Util.url_encode(user.email)}"
 
     mail(
       to: user.email,
