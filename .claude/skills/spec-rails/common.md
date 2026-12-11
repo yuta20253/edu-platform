@@ -15,6 +15,8 @@ Go 移行の設計書は Private の `projects_kanri` にあり、`kanri doc` �
 - 作成プロンプトと規約のパスはこのファイルや SKILL.md に固定せず、`kanri doc list go-migration/作成プロンプト` と `kanri doc list go-migration/規約` で調べて `kanri doc show <パス>` で読む。
 - **作成プロンプトが指示の正本**。SKILL.md と食い違う内容を見つけたら、勝手にどちらかを選ばず、利用者に伝える。
 - 規約は全文を一度に読まない。まず節の見出しを確認し、作成プロンプトが指す節と、対象機能に関係する節を読む。文書には、根拠にした規約の文書名と節名を書く。
+- 長い文書は `kanri doc show <パス> > .claude/go-work/<機能名>/ref_<名前>.md` で書き出してから、必要な節を読む。
+- 既存の Go のコードを確かめるときは、作業中のブランチではなく `origin/main` を読む（`git show origin/main:go/<パス>`）。
 - `規約/未定事項.md` は必ず読む（R-nn の登録手順は作成プロンプトにある）。
 
 ## 3. 作業と保存
