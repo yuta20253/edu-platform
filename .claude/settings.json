@@ -6,9 +6,13 @@
       "Bash(kanri task list:*)",
       "Bash(kanri task show:*)",
       "Bash(kanri doc search:*)",
+      "Bash(kanri doc list:*)",
       "Bash(kanri doc show:*)",
       "Bash(kanri review show:*)",
       "Bash(kanri mention list:*)",
+      "Bash(git fetch origin main)",
+      "Bash(git show origin/main:*)",
+      "Bash(git ls-tree -r --name-only origin/main:*)",
       "Bash(kanri sync)",
       "Bash(kanri sync --json)"
     ]

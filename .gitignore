@@ -5,3 +5,5 @@ config/master.key
 .claude/screenshots/
 # /draft-ticket と /ticket の作業ファイル。記録は projects_kanri の data/reviews/ に保存する
 .claude/reviews-work/
+# /spec-* と /go の作業ファイル。正本は projects_kanri
+.claude/go-work/
