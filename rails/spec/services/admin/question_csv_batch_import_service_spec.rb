@@ -9,7 +9,7 @@ RSpec.describe Admin::QuestionCsvBatchImportService, type: :service do
 
   # attachはlet!で即評価する
   let!(:import_history) do
-    ih = create(:import_history, user: user, unit: unit)
+    ih = create(:import_history, user: user, unit: unit, status: :processing)
     ih.file.attach(io: StringIO.new(csv_content), filename: 'questions.csv', content_type: 'text/csv')
     ih
   end
@@ -112,7 +112,7 @@ RSpec.describe Admin::QuestionCsvBatchImportService, type: :service do
 
     context 'overwriteモード', db_clean: :truncation do
       let!(:import_history) do
-        ih = create(:import_history, :overwrite, user: user, unit: unit)
+        ih = create(:import_history, :overwrite, user: user, unit: unit, status: :processing)
         ih.file.attach(io: StringIO.new(csv_content), filename: 'questions.csv', content_type: 'text/csv')
         ih
       end

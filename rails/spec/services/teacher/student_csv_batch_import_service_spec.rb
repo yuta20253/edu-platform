@@ -10,7 +10,7 @@ RSpec.describe Teacher::StudentCsvBatchImportService, type: :service do
   let!(:school_class) { create(:school_class, grade: grade, name: 'A組') }
 
   let!(:import_history) do
-    ih = create(:import_history, user: teacher, unit: nil, import_type: :student)
+    ih = create(:import_history, user: teacher, unit: nil, import_type: :student, status: :processing)
     ih.file.attach(io: StringIO.new(csv_content), filename: 'students.csv', content_type: 'text/csv')
     ih
   end
@@ -55,7 +55,7 @@ RSpec.describe Teacher::StudentCsvBatchImportService, type: :service do
       it '2回目はUserが増えない' do
         described_class.new(import_history).call
 
-        second_import_history = create(:import_history, user: teacher, unit: nil, import_type: :student)
+        second_import_history = create(:import_history, user: teacher, unit: nil, import_type: :student, status: :processing)
         second_import_history.file.attach(io: StringIO.new(csv_content), filename: 'students.csv',
                                           content_type: 'text/csv')
 
@@ -65,7 +65,7 @@ RSpec.describe Teacher::StudentCsvBatchImportService, type: :service do
       it '2回目は招待メールが再送信されない' do
         described_class.new(import_history).call
 
-        second_import_history = create(:import_history, user: teacher, unit: nil, import_type: :student)
+        second_import_history = create(:import_history, user: teacher, unit: nil, import_type: :student, status: :processing)
         second_import_history.file.attach(io: StringIO.new(csv_content), filename: 'students.csv',
                                           content_type: 'text/csv')
 
