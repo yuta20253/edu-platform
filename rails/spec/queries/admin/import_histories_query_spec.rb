@@ -23,10 +23,12 @@ RSpec.describe Admin::ImportHistoriesQuery, type: :model do
     # 処理中のまま STALE_AFTER を超えた履歴は、表示上 failed として扱う(DBの status は processing のまま)
     context '処理中のまま固まった履歴がある場合' do
       let!(:stale) do
-        create(:import_history, unit: unit_a, status: :processing, created_at: ImportHistory::STALE_AFTER.ago - 1.minute)
+        create(:import_history, unit: unit_a, status: :processing,
+                                created_at: ImportHistory::STALE_AFTER.ago - 1.minute)
       end
       let!(:running) do
-        create(:import_history, unit: unit_a, status: :processing, created_at: ImportHistory::STALE_AFTER.ago + 1.minute)
+        create(:import_history, unit: unit_a, status: :processing,
+                                created_at: ImportHistory::STALE_AFTER.ago + 1.minute)
       end
 
       it 'status: failed で絞ると、固まった履歴が含まれる' do

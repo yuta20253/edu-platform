@@ -38,6 +38,7 @@ module Csv
           end
 
           raise CsvImportError if @errors.any?
+
           complete_import!
         end
       rescue CsvImportError
@@ -84,7 +85,9 @@ module Csv
     end
 
     def start_import!
-      updated = ImportHistory.where(id: @import_history.id, status: :processing, started_at: nil).update_all(started_at: Time.current, updated_at: Time.current)
+      updated = ImportHistory.where(id: @import_history.id, status: :processing, started_at: nil).update_all(
+        started_at: Time.current, updated_at: Time.current
+      )
       updated == 1
     end
 
