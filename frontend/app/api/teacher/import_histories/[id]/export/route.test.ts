@@ -13,7 +13,7 @@ const get = (id: string) =>
   );
 
 const csvResponse = () =>
-  new Response("﻿氏名,氏名カナ\n山田太郎,ヤマダタロウ\n", {
+  new Response("\uFEFF氏名,氏名カナ\n山田太郎,ヤマダタロウ\n", {
     status: 200,
     headers: {
       "content-type": "text/csv; charset=UTF-8",
@@ -54,7 +54,12 @@ describe("GET /api/teacher/import_histories/[id]/export", () => {
     expect(res.headers.get("content-disposition")).toBe(
       'attachment; filename="import_history_7.csv"',
     );
-    expect(await res.text()).toBe("﻿氏名,氏名カナ\n山田太郎,ヤマダタロウ\n");
+    // text() は BOM を取り除いて読むため、バイト列で BOM ごと通っていることを確かめる
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    expect(new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes)).toBe(
+      "\uFEFF氏名,氏名カナ\n山田太郎,ヤマダタロウ\n",
+    );
   });
 
   it.each(["abc", "1abc", "1/2", "-1", ""])(
