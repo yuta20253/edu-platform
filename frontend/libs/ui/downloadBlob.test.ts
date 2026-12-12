@@ -8,9 +8,9 @@ describe("extractFileName", () => {
   });
 
   it("素の filename を取り出す", () => {
-    expect(
-      extractFileName('attachment; filename="import_history_7.csv"'),
-    ).toBe("import_history_7.csv");
+    expect(extractFileName('attachment; filename="import_history_7.csv"')).toBe(
+      "import_history_7.csv",
+    );
     expect(extractFileName("attachment; filename=import_history_7.csv")).toBe(
       "import_history_7.csv",
     );
