@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/ToastProvider";
 import { useApiQuery } from "@/hooks/useApiQuery";
@@ -17,6 +17,8 @@ export const useGetImportHistoryDetail = (historyId: number) => {
   // 利用者が選んだタブ。選ぶまでは結果に応じた既定のタブを開く
   const [selectedTab, setSelectedTab] = useState<DetailTabValue | null>(null);
   const [exporting, setExporting] = useState(false);
+  // 再描画の前に続けて呼ばれても止められるよう、同期的に更新できる ref でも持つ
+  const exportingRef = useRef(false);
   const router = useRouter();
   const toast = useToast();
 
@@ -28,7 +30,8 @@ export const useGetImportHistoryDetail = (historyId: number) => {
   const activeTab = selectedTab ?? defaultTab;
 
   const onExport = async () => {
-    if (exporting) return;
+    if (exportingRef.current) return;
+    exportingRef.current = true;
     setExporting(true);
 
     try {
@@ -51,6 +54,7 @@ export const useGetImportHistoryDetail = (historyId: number) => {
         severity: "error",
       });
     } finally {
+      exportingRef.current = false;
       setExporting(false);
     }
   };

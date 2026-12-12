@@ -195,6 +195,24 @@ describe("useGetImportHistoryDetail", () => {
       expect(result.current.exporting).toBe(false);
     });
 
+    it("再描画の前に続けて呼ばれても、取得は1回だけにする", async () => {
+      const { result } = renderHook(() => useGetImportHistoryDetail(7));
+      await waitFor(() => expect(result.current.data).not.toBeNull());
+
+      await act(async () => {
+        await Promise.all([
+          result.current.onExport(),
+          result.current.onExport(),
+        ]);
+      });
+
+      const exportCalls = vi
+        .mocked(apiClient.get)
+        .mock.calls.filter(([url]) => url === EXPORT_URL).length;
+      expect(exportCalls).toBe(1);
+      expect(saveBlob).toHaveBeenCalledTimes(1);
+    });
+
     it("失敗したときはトーストで知らせ、保存しない", async () => {
       vi.mocked(apiClient.get).mockImplementation(async (url) => {
         if (url === DETAIL_URL) return { data: detail() };
