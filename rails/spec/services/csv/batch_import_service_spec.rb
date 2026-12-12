@@ -197,6 +197,30 @@ RSpec.describe Csv::BatchImportService, type: :service do
       end
     end
 
+    # 取り込みとcompletedへの確定を同じトランザクションにする:
+    # 行のコミットとcompletedへの更新の間で落ちると「データは入っているのにprocessingのまま」になるため
+    context '全行validだが、completedへの確定で例外が出た場合' do
+      let(:csv_content) { "name\nAlice\nBob\n" }
+
+      before do
+        allow(import_history).to receive(:update!).and_wrap_original do |original, *args, **kwargs|
+          raise StandardError, 'complete failed' if kwargs[:status] == :completed
+
+          original.call(*args, **kwargs)
+        end
+      end
+
+      it '取り込んだ行は残らず、履歴もcompletedにならない' do
+        row_importer = ->(form) { HighSchool.create!(name: form.name, prefecture: prefecture) }
+
+        expect do
+          expect { runner(row_importer: row_importer).call }.to raise_error(StandardError, 'complete failed')
+        end.not_to change(HighSchool, :count)
+
+        expect(import_history.reload.status).to eq('failed')
+      end
+    end
+
     context 'ヘッダーに必須列(name)が含まれない場合' do
       let(:csv_content) { "other\nAlice\n" }
 
