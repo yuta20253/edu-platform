@@ -1,6 +1,7 @@
 "use client";
 
-import { Box, Typography } from "@mui/material";
+import Link from "next/link";
+import { Box, Button, Typography } from "@mui/material";
 import { colors } from "@/app/theme/colors";
 import { Step1FileSelect } from "./steps/Step1FileSelect";
 import { Step2Preview } from "./steps/Step2Preview";
@@ -80,17 +81,35 @@ export const Presenter = ({
   return (
     <Box sx={{ p: 3 }}>
       <Box sx={{ maxWidth: 720, mx: "auto" }}>
-        <Box sx={{ mb: 3 }}>
-          <Typography
-            variant="h5"
-            fontWeight={700}
-            sx={{ color: colors.text.primary }}
+        <Box
+          sx={{
+            mb: 3,
+            display: "flex",
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+            gap: 2,
+          }}
+        >
+          <Box>
+            <Typography
+              variant="h5"
+              fontWeight={700}
+              sx={{ color: colors.text.primary }}
+            >
+              生徒CSVインポート
+            </Typography>
+            <Typography variant="body2" sx={{ color: colors.text.muted }}>
+              {STEP_LABELS[state.step]}
+            </Typography>
+          </Box>
+          <Button
+            component={Link}
+            href="/teacher/csv-import/history"
+            size="small"
+            sx={{ textTransform: "none", whiteSpace: "nowrap" }}
           >
-            生徒CSVインポート
-          </Typography>
-          <Typography variant="body2" sx={{ color: colors.text.muted }}>
-            {STEP_LABELS[state.step]}
-          </Typography>
+            インポート履歴
+          </Button>
         </Box>
         {renderStepContent()}
       </Box>

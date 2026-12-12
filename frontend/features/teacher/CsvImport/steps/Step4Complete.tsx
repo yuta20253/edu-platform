@@ -36,6 +36,13 @@ export const Step4Complete = ({
         <Button component={Link} href="/teacher/students" variant="contained">
           生徒管理に戻る
         </Button>
+        <Button
+          component={Link}
+          href="/teacher/csv-import/history"
+          variant="outlined"
+        >
+          インポート履歴を見る
+        </Button>
         <Button onClick={onReset} variant="outlined">
           続けてインポートする
         </Button>
