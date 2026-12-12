@@ -237,14 +237,17 @@ describe("teacher/ImportHistory Presenter", () => {
       ["成功数", "success_count"],
       ["エラー数", "error_count"],
       ["ステータス", "status"],
-    ] as const)("%s ヘッダーのクリックで onSortChange(%s) が呼ばれる", (label, key) => {
-      const onSortChange = vi.fn();
-      render(<Presenter {...defaultProps} onSortChange={onSortChange} />);
+    ] as const)(
+      "%s ヘッダーのクリックで onSortChange(%s) が呼ばれる",
+      (label, key) => {
+        const onSortChange = vi.fn();
+        render(<Presenter {...defaultProps} onSortChange={onSortChange} />);
 
-      fireEvent.click(screen.getByRole("button", { name: label }));
+        fireEvent.click(screen.getByRole("button", { name: label }));
 
-      expect(onSortChange).toHaveBeenCalledWith(key);
-    });
+        expect(onSortChange).toHaveBeenCalledWith(key);
+      },
+    );
   });
 
   describe("表示件数とページネーション", () => {
