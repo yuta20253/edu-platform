@@ -59,12 +59,12 @@ Rails.application.routes.draw do
       end
 
       namespace :teacher do
-        resources :colleagues, controller: "teachers"
-        resources :students
+        resources :colleagues, only: [:index, :show, :create], controller: "teachers"
+        resources :students, only: [:index, :show, :create]
         resources :permissions, only: [:index, :show, :update]
         resources :announcements, only: [:index, :show, :create, :update, :new, :edit]
-        resources :teacher_notifications
-        resources :teacher_notification_results
+        resources :teacher_notifications, only: [:index, :create]
+        resources :teacher_notification_results, only: :index
         resources :grades, only: :index
         resources :school_classes, only: [:index, :show]
         resources :school_class_requests, only: [:index, :show, :create, :update, :destroy]
@@ -100,8 +100,8 @@ Rails.application.routes.draw do
           get :export, on: :member
         end
 
-        resources :courses do
-          resources :units do
+        resources :courses, only: [:index, :show] do
+          resources :units, only: :show do
             resource :import_questions, only: :create do
               post :dry_run, on: :member
             end
