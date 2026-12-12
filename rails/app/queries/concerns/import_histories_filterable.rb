@@ -20,7 +20,7 @@ module ImportHistoriesFilterable
     return self unless ImportHistory.statuses.key?(status.to_s)
 
     # 処理中のまま固まった履歴は failed として絞り込む(DBの status は書き換えない)
-    @scope = @scope.where("#{ImportHistory.effective_status_sql} = ?", ImportHistory.statuses[status.to_s])
+    @scope = @scope.where(Arel.sql(ImportHistory.effective_status_sql).eq(ImportHistory.statuses[status.to_s]))
     self
   end
 
@@ -52,7 +52,7 @@ module ImportHistoriesFilterable
   def order_clause(sort_key, order_dir)
     return { import_histories: { sort_key => order_dir } } unless sort_key == 'status'
 
-    Arel.sql("#{ImportHistory.effective_status_sql} #{order_dir}")
+    Arel.sql(ImportHistory.effective_status_sql).public_send(order_dir == 'asc' ? :asc : :desc)
   end
 
   def parse_date(value)
