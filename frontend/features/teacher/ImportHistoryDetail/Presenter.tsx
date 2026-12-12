@@ -38,6 +38,16 @@ import type {
   ImportHistoryDetailStudent,
 } from "./types";
 
+const STUDENT_TABLE_HEADERS = [
+  "氏名",
+  "氏名カナ",
+  "メール",
+  "生徒コード",
+  "学年",
+  "学級",
+  "区分",
+] as const;
+
 const ACTION_LABEL: Record<ImportHistoryDetailStudent["action"], string> = {
   created: "新規",
   updated: "更新",
@@ -89,15 +99,7 @@ const StudentTable = ({
       <Table size="small">
         <TableHead>
           <TableRow sx={{ bgcolor: colors.surface.light }}>
-            {[
-              "氏名",
-              "氏名カナ",
-              "メール",
-              "生徒コード",
-              "学年",
-              "学級",
-              "区分",
-            ].map((label) => (
+            {STUDENT_TABLE_HEADERS.map((label) => (
               <TableCell key={label} sx={{ fontWeight: 600 }}>
                 {label}
               </TableCell>
