@@ -36,6 +36,12 @@ describe("Step4Complete", () => {
     expect(link).toHaveAttribute("href", "/teacher/students");
   });
 
+  it("インポート履歴へのリンクが正しいhrefを持つ", () => {
+    render(<Step4Complete {...baseProps} />);
+    const link = screen.getByRole("link", { name: "インポート履歴を見る" });
+    expect(link).toHaveAttribute("href", "/teacher/csv-import/history");
+  });
+
   it("続けてインポートするボタンでonResetが呼ばれる", () => {
     const onReset = vi.fn();
     render(<Step4Complete {...baseProps} onReset={onReset} />);

@@ -38,6 +38,17 @@ const baseProps = {
 };
 
 describe("Presenter", () => {
+  it.each([1, 2, 3, 4] as const)(
+    "step%iでもインポート履歴へのリンクが表示される",
+    (step) => {
+      render(<Presenter {...baseProps} state={buildState({ step })} />);
+
+      expect(
+        screen.getByRole("link", { name: "インポート履歴" }),
+      ).toHaveAttribute("href", "/teacher/csv-import/history");
+    },
+  );
+
   it("step1のときStep1FileSelectの内容が表示される", () => {
     render(<Presenter state={buildState({ step: 1 })} {...baseProps} />);
     expect(
