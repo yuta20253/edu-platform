@@ -11,6 +11,7 @@ import {
   FormControl,
   IconButton,
   InputAdornment,
+  Link as MuiLink,
   InputLabel,
   MenuItem,
   Select,
@@ -333,7 +334,13 @@ export const Presenter = ({
                   <TableRow key={history.id}>
                     <TableCell>{formatDateTime(history.created_at)}</TableCell>
                     <TableCell sx={{ wordBreak: "break-all" }}>
-                      {history.file_name}
+                      <MuiLink
+                        component={Link}
+                        href={`/teacher/csv-import/history/${history.id}`}
+                        underline="hover"
+                      >
+                        {history.file_name}
+                      </MuiLink>
                     </TableCell>
                     <TableCell>{importModeLabel[history.mode]}</TableCell>
                     <TableCell align="right">{history.total_count}</TableCell>
