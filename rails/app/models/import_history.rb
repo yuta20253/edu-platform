@@ -23,6 +23,8 @@
 #  import_type   :integer          default("question"), not null
 #
 class ImportHistory < ApplicationRecord
+  STALE_AFTER = 30.minutes
+
   belongs_to :user
   belongs_to :unit, optional: true
   has_many :import_errors, -> { order(:row_number) }, dependent: :destroy, inverse_of: :import_history
@@ -51,4 +53,17 @@ class ImportHistory < ApplicationRecord
     question: 0,
     student: 1
   }, validate: true
+
+  def effective_status
+    (processing? && created_at < STALE_AFTER.ago) ? 'failed' : status
+  end
+
+  def self.effective_status_sql
+    sanitize_sql_array([
+      'CASE WHEN import_histories.status = ? AND import_histories.created_at < ? THEN ? ELSE import_histories.status END',
+      ImportHistory.statuses[:processing],
+      STALE_AFTER.ago,
+      ImportHistory.statuses[:failed]
+    ])
+  end
 end
