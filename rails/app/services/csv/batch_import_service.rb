@@ -38,9 +38,8 @@ module Csv
           end
 
           raise CsvImportError if @errors.any?
+          complete_import!
         end
-
-        complete_import!
       rescue CsvImportError
         save_errors
         fail_import!
