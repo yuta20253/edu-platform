@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dateToInput, dateToParam } from "./dateUtils";
+import { dateToInput, dateToParam } from "./dateInput";
 
 describe("dateToInput", () => {
   it("yyyy-MM-dd形式の文字列をDateに変換する", () => {
