@@ -23,7 +23,7 @@
 #  import_type   :integer          default("question"), not null
 #
 class ImportHistory < ApplicationRecord
-  STALE_AFTER = 30.minutes
+  STALE_AFTER = 10.minutes
 
   belongs_to :user
   belongs_to :unit, optional: true
