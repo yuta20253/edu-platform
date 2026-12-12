@@ -23,7 +23,7 @@ module Csv
     end
 
     def call
-      start_import!
+      return unless start_import!
 
       begin
         ActiveRecord::Base.transaction do
@@ -85,10 +85,8 @@ module Csv
     end
 
     def start_import!
-      @import_history.update!(
-        status: :processing,
-        started_at: Time.current
-      )
+      updated = ImportHistory.where(id: @import_history.id, status: :processing, started_at: nil).update_all(started_at: Time.current, updated_at: Time.current)
+      updated == 1
     end
 
     def complete_import!
