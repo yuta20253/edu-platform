@@ -1,7 +1,9 @@
 package testdb_test
 
 import (
+	"fmt"
 	"regexp"
+	"runtime"
 	"testing"
 	"time"
 
@@ -206,5 +208,40 @@ func TestUnique(t *testing.T) {
 			t.Fatalf("Unique() = %q が重複しました", got)
 		}
 		seen[got] = true
+	}
+}
+
+// fatalRecorder は、Fatalf の呼び出しを記録して、呼び出し元の goroutine を打ち切る testing.TB です。
+type fatalRecorder struct {
+	testing.TB
+	message string
+	called  bool
+}
+
+func (r *fatalRecorder) Helper() {}
+
+func (r *fatalRecorder) Fatalf(format string, args ...any) {
+	r.called = true
+	r.message = fmt.Sprintf(format, args...)
+	runtime.Goexit()
+}
+
+func TestOpen_RejectsDSNWithoutTest(t *testing.T) {
+	// 接続先が存在しないDSN。保護が効かず接続を試みれば、Fatalfの文言が接続失敗のものになる。
+	t.Setenv("TEST_DATABASE_DSN", "root:x@tcp(127.0.0.1:1)/dev")
+
+	rec := &fatalRecorder{}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		testdb.Open(rec)
+	}()
+	<-done
+
+	if !rec.called {
+		t.Fatal("testを含まないDSNでFatalfが呼ばれませんでした")
+	}
+	if regexp.MustCompile("接続に失敗").MatchString(rec.message) {
+		t.Errorf("接続を試みた後にFatalfしています: %q", rec.message)
 	}
 }
