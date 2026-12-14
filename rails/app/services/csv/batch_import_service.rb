@@ -23,7 +23,7 @@ module Csv
     end
 
     def call
-      return unless start_import!
+      return skip_import unless start_import!
 
       begin
         ActiveRecord::Base.transaction do
@@ -82,6 +82,16 @@ module Csv
       end
 
       @row_importer.call(form)
+    end
+
+    # 着手できなかった(確定済み・着手済み、または pending のまま作られた履歴など)ことを残す。
+    # 正常な防御でも、頻発するなら異常のため、原因を追えるようにする。
+    def skip_import
+      Rails.logger.warn(
+        "#{self.class.name} skipped: import_history_id=#{@import_history.id} " \
+        "status=#{@import_history.reload.status}"
+      )
+      nil
     end
 
     def start_import!
