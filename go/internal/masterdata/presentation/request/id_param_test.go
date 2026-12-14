@@ -18,6 +18,8 @@ func TestParseID(t *testing.T) {
 		{name: "数字の間の1つの_は区切りとして読み飛ばす", raw: "1_000", want: 1000},
 		{name: "数字の間の連続した_は、手前までを値とする", raw: "1__0", want: 1},
 		{name: "末尾の_は無視される", raw: "1_", want: 1},
+		{name: "数字より前の_は区切りではなく0", raw: "_1", want: 0},
+		{name: "符号の後ろの数字より前の_は0", raw: "+_1", want: 0},
 		{name: "空文字は0", raw: "", want: 0},
 		{name: "数字に至らない文字列は0", raw: "abc", want: 0},
 		{name: "負の値は0", raw: "-1", want: 0},
