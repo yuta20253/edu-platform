@@ -54,6 +54,8 @@ func setupAddresses(t *testing.T, tx *gorm.DB) addressFixture {
 		{"bsx", f.prefA, "ab市", nil},
 		{"spaced", f.prefA, "旭川市 東光", nil},
 		{"unspaced", f.prefA, "旭川市東光", nil},
+		{"townspaced", f.prefA, "旭川市", "旭川 東光町"},
+		{"townunspaced", f.prefA, "旭川市", "旭川東光町"},
 		{"other", f.prefB, "札幌市中央区", "北一条西"},
 	}
 	for _, r := range rows {
@@ -97,6 +99,7 @@ func TestSearchAddresses(t *testing.T) {
 
 	allA := []string{
 		"sapporo1", "sapporo2", "chuo2", "pct", "pctx", "us", "usx", "bs", "bsx", "spaced", "unspaced",
+		"townspaced", "townunspaced",
 	}
 	tests := []struct {
 		name       string
@@ -117,6 +120,10 @@ func TestSearchAddresses(t *testing.T) {
 		{
 			name: "前後に空白を含む検索語は空白を除かずに使われる", prefecture: f.prefA, city: " 東光",
 			want: []string{"spaced"},
+		},
+		{
+			name: "townも前後に空白を含む検索語は空白を除かずに使われる", prefecture: f.prefA, town: " 東光",
+			want: []string{"townspaced"},
 		},
 		{
 			name: "論理削除済みの住所が返らない", prefecture: f.prefA, city: "札幌市中央区", town: "北一条西",
