@@ -48,6 +48,28 @@ RSpec.describe Admin::ImportHistoriesQuery, type: :model do
       end
     end
 
+    # 着手が遅れただけの履歴は、固まったと誤判定しない(着手済みなら着手時刻から数える)
+    context '作成から STALE_AFTER を超えているが、着手は直近の履歴がある場合' do
+      let!(:queued_then_started) do
+        create(:import_history, unit: unit_a, status: :processing,
+                                created_at: 1.hour.ago, started_at: ImportHistory::STALE_AFTER.ago + 1.minute)
+      end
+      let!(:started_long_ago) do
+        create(:import_history, unit: unit_a, status: :processing,
+                                created_at: 1.hour.ago, started_at: ImportHistory::STALE_AFTER.ago - 1.minute)
+      end
+
+      it 'status: processing で絞ると、着手が直近の履歴だけ返す' do
+        result = described_class.new.call(status: 'processing')
+        expect(result).to contain_exactly(queued_then_started)
+      end
+
+      it 'status: failed で絞ると、着手から時間が経った履歴が含まれる' do
+        result = described_class.new.call(status: 'failed')
+        expect(result).to contain_exactly(unmatched_status, started_long_ago)
+      end
+    end
+
     context 'sort/order を渡す場合' do
       let!(:old) { create(:import_history, created_at: 3.days.ago) }
       let!(:recent) { create(:import_history, created_at: 1.day.ago) }

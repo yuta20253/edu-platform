@@ -106,8 +106,9 @@ RSpec.describe ImportHistory, type: :model do
 
   # 処理中のまま一定時間を超えた履歴は、プロセスの停止などで固まったものとして、表示上 failed として扱う(DBは書き換えない)
   describe '#effective_status' do
-    def history_with(status:, created_at:)
-      build(:import_history, unit: nil, import_type: :student, status: status, created_at: created_at)
+    def history_with(status:, created_at:, started_at: nil)
+      build(:import_history, unit: nil, import_type: :student, status: status, created_at: created_at,
+                             started_at: started_at)
     end
 
     it 'processing で、STALE_AFTER を超えていれば failed' do
@@ -120,6 +121,23 @@ RSpec.describe ImportHistory, type: :model do
       history = history_with(status: :processing, created_at: ImportHistory::STALE_AFTER.ago + 1.minute)
 
       expect(history.effective_status).to eq('processing')
+    end
+
+    # 着手が遅れた(キューが混んでいた等)だけの履歴を、固まったと誤判定しないよう、着手済みなら着手時刻から数える
+    context '着手済み(started_at がある)の場合' do
+      it 'created_at が古くても、着手から STALE_AFTER 以内なら processing のまま' do
+        history = history_with(status: :processing, created_at: 1.hour.ago,
+                               started_at: ImportHistory::STALE_AFTER.ago + 1.minute)
+
+        expect(history.effective_status).to eq('processing')
+      end
+
+      it '着手から STALE_AFTER を超えていれば failed' do
+        history = history_with(status: :processing, created_at: 1.hour.ago,
+                               started_at: ImportHistory::STALE_AFTER.ago - 1.minute)
+
+        expect(history.effective_status).to eq('failed')
+      end
     end
 
     it 'DBの status は書き換えない' do
