@@ -63,6 +63,15 @@ RSpec.describe Csv::BatchImportService, type: :service do
         expect(import_history.status).to eq('failed')
         expect(import_history.finished_at).to eq(finished_at)
       end
+
+      it '着手できなかったことを警告ログに残す' do
+        allow(Rails.logger).to receive(:warn)
+
+        runner(row_importer: ->(_form) {}).call
+
+        expect(Rails.logger).to have_received(:warn)
+          .with(/skipped: import_history_id=#{import_history.id} status=failed/)
+      end
     end
 
     context '履歴がすでにcompletedの場合(重複して届いたジョブ)' do
@@ -84,6 +93,15 @@ RSpec.describe Csv::BatchImportService, type: :service do
         expect(import_history.status).to eq('completed')
         expect(import_history.finished_at).to eq(finished_at)
       end
+
+      it '着手できなかったことを警告ログに残す' do
+        allow(Rails.logger).to receive(:warn)
+
+        runner(row_importer: ->(_form) {}).call
+
+        expect(Rails.logger).to have_received(:warn)
+          .with(/skipped: import_history_id=#{import_history.id} status=completed/)
+      end
     end
 
     context 'processingだが、すでに着手済み(started_atがある)の場合' do
@@ -99,6 +117,15 @@ RSpec.describe Csv::BatchImportService, type: :service do
 
         expect(calls).to eq([])
         expect(import_history.reload.status).to eq('processing')
+      end
+
+      it '着手できなかったことを警告ログに残す' do
+        allow(Rails.logger).to receive(:warn)
+
+        runner(row_importer: ->(_form) {}).call
+
+        expect(Rails.logger).to have_received(:warn)
+          .with(/skipped: import_history_id=#{import_history.id} status=processing/)
       end
     end
 
@@ -121,6 +148,17 @@ RSpec.describe Csv::BatchImportService, type: :service do
 
         expect(calls).to eq([])
       end
+
+      it '着手できなかったことを警告ログに残す' do
+        allow(Rails.logger).to receive(:warn)
+        stale_history = ImportHistory.find(import_history.id)
+        ImportHistory.where(id: import_history.id).update_all(started_at: Time.current)
+
+        described_class.new(stale_history, form_class: fake_form_class, row_importer: ->(_form) {}).call
+
+        expect(Rails.logger).to have_received(:warn)
+          .with(/skipped: import_history_id=#{import_history.id} status=processing/)
+      end
     end
 
     context 'processingで未着手(started_atなし)の場合' do
@@ -136,6 +174,14 @@ RSpec.describe Csv::BatchImportService, type: :service do
         import_history.reload
         expect(import_history.started_at).to be_present
         expect(import_history.status).to eq('completed')
+      end
+
+      it '着手できたときは警告ログを出さない' do
+        allow(Rails.logger).to receive(:warn)
+
+        runner(row_importer: ->(_form) {}).call
+
+        expect(Rails.logger).not_to have_received(:warn).with(/skipped/)
       end
     end
 
