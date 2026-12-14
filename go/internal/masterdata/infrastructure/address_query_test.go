@@ -141,6 +141,23 @@ func TestSearchAddresses(t *testing.T) {
 	}
 }
 
+func TestSearchAddresses_NoMatch(t *testing.T) {
+	db := testdb.Open(t)
+	testdb.CreateTables(t, db, testdb.Addresses)
+	tx := testdb.Begin(t, db)
+	f := setupAddresses(t, tx)
+
+	t.Run("該当なしのとき戻り値がnilではなく空のスライス", func(t *testing.T) {
+		got, err := infrastructure.SearchAddresses(t.Context(), tx, f.prefA, "存在しない市", "")
+		if err != nil {
+			t.Fatalf("SearchAddresses() error = %v, want nil", err)
+		}
+		if got == nil || len(got) != 0 {
+			t.Errorf("SearchAddresses() = %#v, want 空のスライス（nilでない）", got)
+		}
+	})
+}
+
 func TestSearchAddresses_PrefectureName(t *testing.T) {
 	db := testdb.Open(t)
 	testdb.CreateTables(t, db, testdb.Addresses)

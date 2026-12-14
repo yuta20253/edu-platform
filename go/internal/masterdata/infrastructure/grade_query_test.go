@@ -74,6 +74,16 @@ func TestFindGradesByHighSchoolID(t *testing.T) {
 		})
 	}
 
+	t.Run("存在しない高校のとき戻り値がnilではなく空のスライス", func(t *testing.T) {
+		got, err := infrastructure.FindGradesByHighSchoolID(t.Context(), tx, 0)
+		if err != nil {
+			t.Fatalf("FindGradesByHighSchoolID() error = %v, want nil", err)
+		}
+		if got == nil || len(got) != 0 {
+			t.Errorf("FindGradesByHighSchoolID(0) = %#v, want 空のスライス（nilでない）", got)
+		}
+	})
+
 	t.Run("他の高校の学年が含まれない", func(t *testing.T) {
 		got, err := infrastructure.FindGradesByHighSchoolID(t.Context(), tx, f.schoolA)
 		if err != nil {
