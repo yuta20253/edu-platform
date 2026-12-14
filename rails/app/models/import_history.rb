@@ -55,7 +55,8 @@ class ImportHistory < ApplicationRecord
   }, validate: true
 
   def effective_status
-    processing? && created_at < STALE_AFTER.ago ? 'failed' : status
+    base = started_at || created_at
+    processing? && base < STALE_AFTER.ago ? 'failed' : status
   end
 
   # 処理中のまま STALE_AFTER を超えた履歴を failed とみなした status を返すSQL。
@@ -63,7 +64,8 @@ class ImportHistory < ApplicationRecord
   def self.effective_status_sql
     sanitize_sql_array(
       [
-        'CASE WHEN import_histories.status = ? AND import_histories.created_at < ? ' \
+        'CASE WHEN import_histories.status = ? ' \
+        'AND COALESCE(import_histories.started_at, import_histories.created_at) < ? ' \
         'THEN ? ELSE import_histories.status END',
         statuses[:processing],
         STALE_AFTER.ago,
