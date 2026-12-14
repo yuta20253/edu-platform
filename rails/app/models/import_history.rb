@@ -23,6 +23,8 @@
 #  import_type   :integer          default("question"), not null
 #
 class ImportHistory < ApplicationRecord
+  STALE_AFTER = 10.minutes
+
   belongs_to :user
   belongs_to :unit, optional: true
   has_many :import_errors, -> { order(:row_number) }, dependent: :destroy, inverse_of: :import_history
@@ -51,4 +53,24 @@ class ImportHistory < ApplicationRecord
     question: 0,
     student: 1
   }, validate: true
+
+  def effective_status
+    base = started_at || created_at
+    processing? && base < STALE_AFTER.ago ? 'failed' : status
+  end
+
+  # 処理中のまま STALE_AFTER を超えた履歴を failed とみなした status を返すSQL。
+  # effective_status と同じ判定を、絞り込み・並び替えでも使う。
+  def self.effective_status_sql
+    sanitize_sql_array(
+      [
+        'CASE WHEN import_histories.status = ? ' \
+        'AND COALESCE(import_histories.started_at, import_histories.created_at) < ? ' \
+        'THEN ? ELSE import_histories.status END',
+        statuses[:processing],
+        STALE_AFTER.ago,
+        statuses[:failed]
+      ]
+    )
+  end
 end

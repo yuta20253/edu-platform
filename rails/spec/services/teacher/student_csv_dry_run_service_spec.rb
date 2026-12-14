@@ -163,7 +163,7 @@ RSpec.describe Teacher::StudentCsvDryRunService, type: :service do
     it 'dry runのvalid_countと、本実行で実際に成功した件数が一致する' do
       dry_run_result = described_class.new(file, high_school: high_school).call
 
-      import_history = create(:import_history, user: teacher, unit: nil, import_type: :student)
+      import_history = create(:import_history, user: teacher, unit: nil, import_type: :student, status: :processing)
       import_history.file.attach(io: StringIO.new(csv_content), filename: 'students.csv', content_type: 'text/csv')
 
       Teacher::StudentCsvBatchImportService.new(import_history).call

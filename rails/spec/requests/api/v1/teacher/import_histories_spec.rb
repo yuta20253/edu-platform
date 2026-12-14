@@ -187,6 +187,37 @@ RSpec.describe 'Api::V1::Teacher::ImportHistories', type: :request do
     end
   end
 
+  # 処理中のまま STALE_AFTER を超えた履歴は、表示上 failed として返す(DBの status は processing のまま)
+  describe '処理中のまま固まった履歴の status' do
+    let!(:stale) do
+      create(:import_history, user: teacher, unit: nil, import_type: :student, status: :processing,
+                              created_at: ImportHistory::STALE_AFTER.ago - 1.minute)
+    end
+    let!(:running) do
+      create(:import_history, user: teacher, unit: nil, import_type: :student, status: :processing,
+                              created_at: ImportHistory::STALE_AFTER.ago + 1.minute)
+    end
+
+    it '一覧では、固まった履歴は failed、実行中の履歴は processing' do
+      get '/api/v1/teacher/import_histories', headers: headers.merge('Cookie' => cookie)
+
+      statuses = response.parsed_body['import_histories'].to_h { |h| [h['id'], h['status']] }
+      expect(statuses).to eq(stale.id => 'failed', running.id => 'processing')
+    end
+
+    it '詳細では、固まった履歴は failed' do
+      get "/api/v1/teacher/import_histories/#{stale.id}", headers: headers.merge('Cookie' => cookie)
+
+      expect(response.parsed_body['status']).to eq('failed')
+    end
+
+    it '詳細では、実行中の履歴は processing' do
+      get "/api/v1/teacher/import_histories/#{running.id}", headers: headers.merge('Cookie' => cookie)
+
+      expect(response.parsed_body['status']).to eq('processing')
+    end
+  end
+
   describe 'GET /api/v1/teacher/import_histories/:id/export' do
     subject { get "/api/v1/teacher/import_histories/#{history.id}/export", headers: headers.merge('Cookie' => cookie) }
 

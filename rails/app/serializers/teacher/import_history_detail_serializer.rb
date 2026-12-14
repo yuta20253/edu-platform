@@ -6,6 +6,11 @@ module Teacher
                :started_at, :finished_at, :created_at,
                :students, :errors
 
+    # 処理中のまま固まった履歴は、表示上 failed として返す
+    def status
+      object.effective_status
+    end
+
     def students
       object.imported_students.map do |imported_student|
         user = imported_student.user
