@@ -21,12 +21,15 @@ import (
 // Table は、CreateTables・Insert で扱うテーブルの識別子です。
 type Table string
 
-// テーブルの定義を置くテーブルです。
 const (
+	// Prefectures は prefectures テーブルです。
 	Prefectures Table = "prefectures"
-	Addresses   Table = "addresses"
+	// Addresses は addresses テーブルです。
+	Addresses Table = "addresses"
+	// HighSchools は high_schools テーブルです。
 	HighSchools Table = "high_schools"
-	Grades      Table = "grades"
+	// Grades は grades テーブルです。
+	Grades Table = "grades"
 )
 
 // Open は、環境変数 TEST_DATABASE_DSN のテスト専用DBへ新しい接続を開きます。
