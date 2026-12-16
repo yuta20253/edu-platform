@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	domainerrors "github.com/yuta20253/edu-platform/go/internal/authentication/domain/errors"
+	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/valueobject"
 )
 
 func TestAccount_Activate(t *testing.T) {
@@ -50,10 +51,10 @@ func TestAccount_CompleteInvitation(t *testing.T) {
 		wantPending  bool
 		wantErr      bool
 	}{
-		{name: "teacherは招待待ちが解消される", roleName: "teacher", pendingStart: true},
-		{name: "studentは招待待ちが解消される", roleName: "student", pendingStart: true},
-		{name: "adminは招待待ちが解消される", roleName: "admin", pendingStart: true},
-		{name: "既に招待完了のteacherは偽のまま", roleName: "teacher", pendingStart: false},
+		{name: "teacherは招待待ちが解消される", roleName: valueobject.RoleNameTeacher, pendingStart: true},
+		{name: "studentは招待待ちが解消される", roleName: valueobject.RoleNameStudent, pendingStart: true},
+		{name: "adminは招待待ちが解消される", roleName: valueobject.RoleNameAdmin, pendingStart: true},
+		{name: "既に招待完了のteacherは偽のまま", roleName: valueobject.RoleNameTeacher, pendingStart: false},
 		{name: "未知のロール名は招待待ちのまま", roleName: "guardian", pendingStart: true,
 			wantPending: true},
 		{name: "roleNameが空だとエラー", roleName: "", pendingStart: true, wantPending: true,
