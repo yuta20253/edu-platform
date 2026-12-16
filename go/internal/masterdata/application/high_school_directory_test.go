@@ -10,18 +10,73 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
 )
 
-// mustCountQueries は、db（このテスト専用の接続）で発行されたクエリの件数を数えるコールバックを登録します。
+// mustCountQueries は、db（このテスト専用の接続）で発行されたクエリの件数を数える
+// コールバックを登録します。
+// Find・Pluck などの Query に加え、Raw().Scan・Row・Exec が通る Row・Raw のコールバックも数えます。
 func mustCountQueries(t *testing.T, db *gorm.DB) *int {
 	t.Helper()
 
 	var queries int
-	err := db.Callback().Query().Before("gorm:query").
-		Register("test:count_queries", func(*gorm.DB) { queries++ })
-	if err != nil {
+	count := func(*gorm.DB) { queries++ }
+
+	callbacks := db.Callback()
+	if err := callbacks.Query().Before("gorm:query").Register("test:count_queries", count); err != nil {
+		t.Fatalf("コールバックの登録に失敗しました: %v", err)
+	}
+	if err := callbacks.Row().Before("gorm:row").Register("test:count_rows", count); err != nil {
+		t.Fatalf("コールバックの登録に失敗しました: %v", err)
+	}
+	if err := callbacks.Raw().Before("gorm:raw").Register("test:count_raws", count); err != nil {
 		t.Fatalf("コールバックの登録に失敗しました: %v", err)
 	}
 
 	return &queries
+}
+
+func TestMustCountQueries_CountsEveryWayOfIssuingQueries(t *testing.T) {
+	tests := []struct {
+		name  string
+		issue func(db *gorm.DB) error
+	}{
+		{name: "Find", issue: func(db *gorm.DB) error {
+			var rows []map[string]any
+
+			return db.Table("high_schools").Limit(1).Find(&rows).Error
+		}},
+		{name: "Pluck", issue: func(db *gorm.DB) error {
+			var ids []uint
+
+			return db.Table("high_schools").Limit(1).Pluck("id", &ids).Error
+		}},
+		{name: "Raw.Scan", issue: func(db *gorm.DB) error {
+			var n int
+
+			return db.Raw("SELECT 1").Scan(&n).Error
+		}},
+		{name: "Row", issue: func(db *gorm.DB) error {
+			var n int
+
+			return db.Raw("SELECT 1").Row().Scan(&n)
+		}},
+		{name: "Exec", issue: func(db *gorm.DB) error {
+			return db.Exec("SELECT 1").Error
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db := testdb.Open(t)
+			testdb.CreateTables(t, db, testdb.HighSchools)
+			queries := mustCountQueries(t, db)
+
+			if err := tt.issue(db); err != nil {
+				t.Fatalf("クエリの発行に失敗しました: %v", err)
+			}
+			if *queries != 1 {
+				t.Errorf("数えたクエリの件数 = %d, want 1", *queries)
+			}
+		})
+	}
 }
 
 // mustClosedDB は、sql.DB を閉じた専用の接続と、その接続へ直接クエリを発行して得たエラーを返します。

@@ -26,7 +26,8 @@ const testLockName = "edu_platform_jobs_users_test"
 
 // schoolClassesDDL は、既存のスキーマが無い（CIの空のDB）場合に作る school_classes の最小限の定義です。
 // prefectures・high_schools・grades は testdb.CreateTables で作ります。
-const schoolClassesDDL = "CREATE TABLE IF NOT EXISTS school_classes (id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, " +
+const schoolClassesDDL = "CREATE TABLE IF NOT EXISTS school_classes " +
+	"(id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, " +
 	"grade_id bigint NOT NULL, name varchar(255) NOT NULL, " +
 	"created_at datetime(6) NOT NULL, updated_at datetime(6) NOT NULL)"
 
