@@ -54,6 +54,8 @@ func TestAccount_CompleteInvitation(t *testing.T) {
 		{name: "studentは招待待ちが解消される", roleName: "student", pendingStart: true},
 		{name: "adminは招待待ちが解消される", roleName: "admin", pendingStart: true},
 		{name: "既に招待完了のteacherは偽のまま", roleName: "teacher", pendingStart: false},
+		{name: "未知のロール名は招待待ちのまま", roleName: "guardian", pendingStart: true,
+			wantPending: true},
 		{name: "roleNameが空だとエラー", roleName: "", pendingStart: true, wantPending: true,
 			wantErr: true},
 	}
