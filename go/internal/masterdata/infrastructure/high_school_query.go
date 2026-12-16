@@ -30,7 +30,7 @@ func SearchHighSchools(
 		query = query.Where("prefecture_id = ?", *prefectureID)
 	}
 	if strings.TrimSpace(keyword) != "" {
-		query = query.Where("name LIKE ?", "%"+likeescape.Escape(keyword)+"%")
+		query = query.Where("name LIKE ? "+likeescape.Clause, "%"+likeescape.Escape(keyword)+"%")
 	}
 
 	var rows []HighSchoolRow

@@ -30,10 +30,10 @@ func SearchAddresses(
 		Where("addresses.deleted_at IS NULL")
 
 	if strings.TrimSpace(city) != "" {
-		query = query.Where("addresses.city LIKE ?", "%"+likeescape.Escape(city)+"%")
+		query = query.Where("addresses.city LIKE ? "+likeescape.Clause, "%"+likeescape.Escape(city)+"%")
 	}
 	if strings.TrimSpace(town) != "" {
-		query = query.Where("addresses.town LIKE ?", "%"+likeescape.Escape(town)+"%")
+		query = query.Where("addresses.town LIKE ? "+likeescape.Clause, "%"+likeescape.Escape(town)+"%")
 	}
 
 	var rows []AddressWithPrefectureRow
