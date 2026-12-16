@@ -16,6 +16,7 @@ import (
 	"gorm.io/gorm/logger"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue/worker"
+	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
 	"github.com/yuta20253/edu-platform/go/internal/user/infrastructure"
 )
 
@@ -23,20 +24,11 @@ import (
 // go test ./... はパッケージを並行に実行するため、jobqueue/worker のテストと同じ名前のロックを取得します。
 const testLockName = "edu_platform_jobs_users_test"
 
-// 既存のスキーマが無い（CIの空のDB）場合に、外部キーの参照先として使う最小限のテーブルです。
-var referenceTableDDL = []string{
-	"CREATE TABLE IF NOT EXISTS prefectures (id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, " +
-		"name varchar(255) NOT NULL, created_at datetime(6) NOT NULL, updated_at datetime(6) NOT NULL)",
-	"CREATE TABLE IF NOT EXISTS high_schools (id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, " +
-		"name varchar(50) NOT NULL, prefecture_id bigint NOT NULL, school_code varchar(255), " +
-		"created_at datetime(6) NOT NULL, updated_at datetime(6) NOT NULL)",
-	"CREATE TABLE IF NOT EXISTS grades (id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, " +
-		"high_school_id bigint NOT NULL, year int NOT NULL, " +
-		"created_at datetime(6) NOT NULL, updated_at datetime(6) NOT NULL)",
-	"CREATE TABLE IF NOT EXISTS school_classes (id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, " +
-		"grade_id bigint NOT NULL, name varchar(255) NOT NULL, " +
-		"created_at datetime(6) NOT NULL, updated_at datetime(6) NOT NULL)",
-}
+// schoolClassesDDL は、既存のスキーマが無い（CIの空のDB）場合に作る school_classes の最小限の定義です。
+// prefectures・high_schools・grades は testdb.CreateTables で作ります。
+const schoolClassesDDL = "CREATE TABLE IF NOT EXISTS school_classes (id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, " +
+	"grade_id bigint NOT NULL, name varchar(255) NOT NULL, " +
+	"created_at datetime(6) NOT NULL, updated_at datetime(6) NOT NULL)"
 
 // testRefs はテストで作成した参照先の行のIDです。
 type testRefs struct {
@@ -80,9 +72,8 @@ func setupTestDB(t *testing.T) (*gorm.DB, testRefs) {
 		t.Fatalf("jobsのAutoMigrateに失敗しました: %v", err)
 	}
 
-	for _, ddl := range referenceTableDDL {
-		mustExec(t, db, ddl)
-	}
+	testdb.CreateTables(t, db, testdb.Grades)
+	mustExec(t, db, schoolClassesDDL)
 
 	resetUsers(t, db)
 	t.Cleanup(func() { resetUsers(t, db) })
