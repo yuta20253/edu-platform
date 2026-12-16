@@ -46,7 +46,7 @@ import {
 } from "./types";
 import { isValid } from "date-fns";
 import { formatDateTime } from "@/libs/ui/formatDate";
-import { dateToInput, dateToParam } from "./dateUtils";
+import { dateToInput, dateToParam } from "@/libs/ui/dateInput";
 
 // DatePickerは日付欄が入力途中の間、"01"を入力しようとして"0"だけ打った瞬間
 // のように、まだ確定していないInvalid Dateをonchangeへ渡してくることがある。
