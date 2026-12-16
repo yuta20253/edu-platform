@@ -20,14 +20,14 @@ func mustCountQueries(t *testing.T, db *gorm.DB) *int {
 	count := func(*gorm.DB) { queries++ }
 
 	callbacks := db.Callback()
-	if err := callbacks.Query().Before("gorm:query").Register("test:count_queries", count); err != nil {
-		t.Fatalf("コールバックの登録に失敗しました: %v", err)
-	}
-	if err := callbacks.Row().Before("gorm:row").Register("test:count_rows", count); err != nil {
-		t.Fatalf("コールバックの登録に失敗しました: %v", err)
-	}
-	if err := callbacks.Raw().Before("gorm:raw").Register("test:count_raws", count); err != nil {
-		t.Fatalf("コールバックの登録に失敗しました: %v", err)
+	for name, err := range map[string]error{
+		"query": callbacks.Query().Before("gorm:query").Register("test:count_query", count),
+		"row":   callbacks.Row().Before("gorm:row").Register("test:count_row", count),
+		"raw":   callbacks.Raw().Before("gorm:raw").Register("test:count_raw", count),
+	} {
+		if err != nil {
+			t.Fatalf("%sのコールバックの登録に失敗しました: %v", name, err)
+		}
 	}
 
 	return &queries
