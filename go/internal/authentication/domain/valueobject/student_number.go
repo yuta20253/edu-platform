@@ -5,6 +5,9 @@ import (
 	"strings"
 )
 
+// studentNumberSeparator は学校コードとコード本体の区切り文字です。
+const studentNumberSeparator = "-"
+
 // StudentNumber は「学校コード-コード本体」の形式の生徒コードです。
 type StudentNumber struct {
 	schoolCode string
@@ -15,7 +18,7 @@ type StudentNumber struct {
 // 学校コード・コード本体とも英大文字・数字のみであることを検証します。
 // 形式不正はセンチネルエラーにせず、通常のerrorとして返します。
 func NewStudentNumber(raw string) (StudentNumber, error) {
-	schoolCode, body, found := strings.Cut(raw, "-")
+	schoolCode, body, found := strings.Cut(raw, studentNumberSeparator)
 	if !found || !isUpperAlnum(schoolCode) || !isUpperAlnum(body) {
 		return StudentNumber{}, errors.New("生徒コードの形式が正しくありません")
 	}
@@ -45,7 +48,7 @@ func (s StudentNumber) SchoolCode() string {
 
 // String は「学校コード-コード本体」の文字列を返します。
 func (s StudentNumber) String() string {
-	return s.schoolCode + "-" + s.body
+	return s.schoolCode + studentNumberSeparator + s.body
 }
 
 // MatchesSchoolCode は学校コードが一致するかを返します。
