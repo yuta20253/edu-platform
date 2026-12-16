@@ -226,22 +226,40 @@ func (r *fatalRecorder) Fatalf(format string, args ...any) {
 	runtime.Goexit()
 }
 
-func TestOpen_RejectsDSNWithoutTest(t *testing.T) {
-	// 接続先が存在しないDSN。保護が効かず接続を試みれば、Fatalfの文言が接続失敗のものになる。
-	t.Setenv("TEST_DATABASE_DSN", "root:x@tcp(127.0.0.1:1)/dev")
-
-	rec := &fatalRecorder{}
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		testdb.Open(rec)
-	}()
-	<-done
-
-	if !rec.called {
-		t.Fatal("testを含まないDSNでFatalfが呼ばれませんでした")
+func TestOpen_RejectsDSNNotPointingAtTestDatabase(t *testing.T) {
+	tests := []struct {
+		name string
+		dsn  string
+	}{
+		{name: "DB名にtestを含まない", dsn: "root:x@tcp(127.0.0.1:1)/dev"},
+		{name: "ホスト名だけがtestを含む", dsn: "root:x@tcp(test-bastion:1)/myapp_production"},
+		{name: "ユーザー名だけがtestを含む", dsn: "test:x@tcp(127.0.0.1:1)/myapp_production"},
+		{name: "パスワードだけがtestを含む", dsn: "root:test@tcp(127.0.0.1:1)/myapp_production"},
+		{name: "パラメータだけがtestを含む", dsn: "root:x@tcp(127.0.0.1:1)/myapp_production?app=test"},
+		{name: "DB名の途中にtestを含む", dsn: "root:x@tcp(127.0.0.1:1)/test_data"},
+		{name: "DB名が空", dsn: "root:x@tcp(127.0.0.1:1)/"},
+		{name: "DSNが解釈できない", dsn: "これはDSNではない_test"},
 	}
-	if regexp.MustCompile("接続に失敗").MatchString(rec.message) {
-		t.Errorf("接続を試みた後にFatalfしています: %q", rec.message)
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// 接続先は存在しない。保護が効かず接続を試みれば、Fatalfの文言が接続失敗のものになる。
+			t.Setenv("TEST_DATABASE_DSN", tt.dsn)
+
+			rec := &fatalRecorder{}
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				testdb.Open(rec)
+			}()
+			<-done
+
+			if !rec.called {
+				t.Fatal("テスト用DBでないDSNでFatalfが呼ばれませんでした")
+			}
+			if regexp.MustCompile("接続に失敗").MatchString(rec.message) {
+				t.Errorf("接続を試みた後にFatalfしています: %q", rec.message)
+			}
+		})
 	}
 }

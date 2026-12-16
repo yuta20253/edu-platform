@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	driver "github.com/go-sql-driver/mysql"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -33,13 +34,16 @@ const (
 )
 
 // Open は、環境変数 TEST_DATABASE_DSN のテスト専用DBへ新しい接続を開きます。
-// DSNに "test" を含まない場合は t.Fatalf します。接続はテストの終了時に閉じます。
+// DSNを解釈できない場合や、DB名が "_test" で終わらない場合は t.Fatalf します
+// （ホスト名やパスワードなど、DB名以外の "test" では通しません）。接続はテストの終了時に閉じます。
 func Open(t testing.TB) *gorm.DB {
 	t.Helper()
 
 	dsn := os.Getenv("TEST_DATABASE_DSN")
-	if !strings.Contains(dsn, "test") {
-		t.Fatalf("TEST_DATABASE_DSNがテスト用DBを指していません: %q", dsn)
+	cfg, err := driver.ParseDSN(dsn)
+	if err != nil || !strings.HasSuffix(cfg.DBName, "_test") {
+		// DSNにはパスワードが含まれるため、文言には出さない
+		t.Fatalf("TEST_DATABASE_DSNがテスト用DB（DB名が_testで終わる）を指していません")
 	}
 
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
