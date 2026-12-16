@@ -156,7 +156,7 @@ func TestValidateAuthKeys(t *testing.T) {
 	}
 }
 
-func TestValidateAuthKeys_エラーに鍵の値を含めない(t *testing.T) {
+func TestValidateAuthKeys_ErrorOmitsKeyValues(t *testing.T) {
 	c := &Config{JWTSecretKey: "", SecretKeyBase: "very-secret-value"}
 
 	err := c.ValidateAuthKeys()
