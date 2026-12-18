@@ -25,7 +25,7 @@ func (s *CredentialVerificationService) Verify(
 	account *entity.Account,
 	raw valueobject.RawPassword,
 ) error {
-	ok, err := s.hasher.Verify(account.PasswordHash, raw.String())
+	ok, err := s.hasher.Verify(account.PasswordHash, raw.Reveal())
 	if err != nil {
 		return fmt.Errorf("パスワードの照合に失敗しました: %w", err)
 	}

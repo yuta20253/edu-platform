@@ -45,9 +45,14 @@ type NewAccountInput struct {
 }
 
 // NewAccount は不変条件を満たした Account を生成します。
-// PasswordHash が空、UserRoleID が0、PasswordResetRequired が真かつ ActivatedAt が非nilの
-// いずれかの場合はエラーを返します。
+// Email が空（valueobject.Email のゼロ値）、PasswordHash が空、UserRoleID が0、
+// PasswordResetRequired が真かつ ActivatedAt が非nilのいずれかの場合はエラーを返します。
+// ID が0（未保存の Account）は許します。
 func NewAccount(in NewAccountInput) (*Account, error) {
+	if in.Email.String() == "" {
+		return nil, errors.New("メールアドレスが空です")
+	}
+
 	if in.PasswordHash == "" {
 		return nil, errors.New("パスワードハッシュが空です")
 	}

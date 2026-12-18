@@ -30,7 +30,10 @@ func TestNewEmail(t *testing.T) {
 		{name: "途中に改ページを含むとエラーになる", raw: "us\fer@example.com", wantErr: true},
 		// Ruby の \s は ASCII の空白だけにマッチするため、Rails（Devise）はこれらを有効なメールアドレスとして扱う
 		{name: "途中のNBSPは空白とみなさない", raw: "us\u00a0er@example.com", want: "us\u00a0er@example.com"},
-		{name: "前後のNBSPは取り除かない", raw: "\u00a0user@example.com\u00a0", want: "\u00a0user@example.com\u00a0"},
+		{
+			name: "前後のNBSPは取り除かない", raw: "\u00a0user@example.com\u00a0",
+			want: "\u00a0user@example.com\u00a0",
+		},
 		{name: "全角空白は空白とみなさない", raw: "user\u3000@example.com", want: "user\u3000@example.com"},
 	}
 

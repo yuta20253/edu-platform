@@ -55,8 +55,9 @@ func (a *Account) ConsumePasswordResetToken() error {
 }
 
 // CompleteInvitation はパスワード設定の成功時に、招待待ちを解消して招待完了へ遷移させます。
-// roleName が admin・teacher・student のいずれかの場合に PasswordResetRequired を偽にし、
-// それ以外は変更しません。既に偽の場合も変化しません。roleName が空の場合はエラーを返します。
+// roleName が admin・teacher・student のいずれかの場合に PasswordResetRequired を偽にします。
+// 既に偽の場合も変化しません。roleName が空の場合はエラーを、それ以外の想定外のロール名
+// （guardian を含む）の場合は ErrInvalidRole を返し、いずれも状態を変更しません。
 // ActivatedAt は変更しません。
 func (a *Account) CompleteInvitation(roleName string) error {
 	if roleName == "" {
@@ -66,9 +67,11 @@ func (a *Account) CompleteInvitation(roleName string) error {
 	switch roleName {
 	case valueobject.RoleNameAdmin, valueobject.RoleNameTeacher, valueobject.RoleNameStudent:
 		a.PasswordResetRequired = false
-	}
 
-	return nil
+		return nil
+	default:
+		return domainerrors.ErrInvalidRole
+	}
 }
 
 // Activate は仮登録状態から有効化済み状態へ遷移させます。

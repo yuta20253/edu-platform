@@ -46,12 +46,20 @@ func (p RawPassword) Matches(confirmation RawPassword) bool {
 	return p.value == confirmation.value
 }
 
-// Reveal は平文のパスワードを返します（Red 用の仮実装。String の置き換えは実装で行う）。
+// redacted は、書式指定子やログで RawPassword を出力したときに表示する文字列です。
+const redacted = "[REDACTED]"
+
+// Reveal は平文のパスワードを返します。ハッシュ化・照合のために渡す箇所だけが呼びます。
 func (p RawPassword) Reveal() string {
 	return p.value
 }
 
-// String は平文のパスワードを返します。ログに出力しないでください。
+// String は、%v・%s やログ出力で平文が漏れないよう、伏せた文字列を返します。
 func (p RawPassword) String() string {
-	return p.value
+	return redacted
+}
+
+// GoString は、%#v で平文が漏れないよう、伏せた文字列を返します。
+func (p RawPassword) GoString() string {
+	return redacted
 }
