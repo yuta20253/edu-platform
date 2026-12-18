@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -33,17 +34,11 @@ const (
 	Grades Table = "grades"
 )
 
-// RequireDSN は、環境変数 TEST_DATABASE_DSN を返します（Red 用の仮実装。検査は実装で足す）。
-func RequireDSN(t testing.TB) string {
-	t.Helper()
-
-	return os.Getenv("TEST_DATABASE_DSN")
-}
-
-// Open は、環境変数 TEST_DATABASE_DSN のテスト専用DBへ新しい接続を開きます。
+// RequireDSN は、環境変数 TEST_DATABASE_DSN を返します。
 // DSNを解釈できない場合や、DB名が "_test" で終わらない場合は t.Fatalf します
-// （ホスト名やパスワードなど、DB名以外の "test" では通しません）。接続はテストの終了時に閉じます。
-func Open(t testing.TB) *gorm.DB {
+// （ホスト名やパスワードなど、DB名以外の "test" では通しません）。
+// このパッケージの Open を使わずに自前で接続するテストも、接続の前にこの関数で確かめます。
+func RequireDSN(t testing.TB) string {
 	t.Helper()
 
 	dsn := os.Getenv("TEST_DATABASE_DSN")
@@ -52,6 +47,16 @@ func Open(t testing.TB) *gorm.DB {
 		// DSNにはパスワードが含まれるため、文言には出さない
 		t.Fatalf("TEST_DATABASE_DSNがテスト用DB（DB名が_testで終わる）を指していません")
 	}
+
+	return dsn
+}
+
+// Open は、環境変数 TEST_DATABASE_DSN のテスト専用DBへ新しい接続を開きます。
+// DSNの検査は RequireDSN と同じです。接続はテストの終了時に閉じます。
+func Open(t testing.TB) *gorm.DB {
+	t.Helper()
+
+	dsn := RequireDSN(t)
 
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
@@ -102,8 +107,44 @@ func createTable(t testing.TB, db *gorm.DB, table Table, created []Table) []Tabl
 	if err := db.Exec(ddl).Error; err != nil {
 		t.Fatalf("%sの作成に失敗しました: %v", table, err)
 	}
+	requireColumns(t, db, table, ddl)
 
 	return append(created, table)
+}
+
+// columnDefinition は、CREATE TABLE 文の列の定義（`列名` 型）にあたる部分です。
+// インデックス（KEY `名前` (...)）や外部キー（CONSTRAINT `名前` FOREIGN KEY ...）には当たりません。
+var columnDefinition = regexp.MustCompile(
+	"`(\\w+)` (?:bigint|int|tinyint|varchar|datetime|text|date|decimal)\\b",
+)
+
+// requireColumns は、DB に実在する table が ddl の列をすべて持つことを確かめます。
+// CREATE TABLE IF NOT EXISTS は、同名のテーブルが既にあると何もしません。以前のテスト用ヘルパーが
+// 作った簡易な定義のテーブルが残っていると、新しい定義が適用されないまま後続のテストが列の不足で落ちるため、
+// ここで原因を伝えて止めます。
+func requireColumns(t testing.TB, db *gorm.DB, table Table, ddl string) {
+	t.Helper()
+
+	var existing []string
+	err := db.Raw(
+		"SELECT COLUMN_NAME FROM information_schema.COLUMNS"+
+			" WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+		string(table),
+	).Scan(&existing).Error
+	if err != nil {
+		t.Fatalf("%sの列の取得に失敗しました: %v", table, err)
+	}
+
+	var missing []string
+	for _, m := range columnDefinition.FindAllStringSubmatch(ddl, -1) {
+		if !slices.Contains(existing, m[1]) {
+			missing = append(missing, m[1])
+		}
+	}
+	if len(missing) > 0 {
+		t.Fatalf("%sに列%sがありません。以前のテスト用ヘルパーが作った古い定義のテーブルが残っているおそれがあります。"+
+			"テスト用DBのテーブルを作り直してください", table, strings.Join(missing, "・"))
+	}
 }
 
 // tableOptions は、Railsのスキーマと同じ文字コード・照合順序です。
@@ -206,9 +247,14 @@ func Begin(t testing.TB, db *gorm.DB) *gorm.DB {
 //
 // tx には Begin 等で開始したトランザクションを渡します。採番値を SELECT LAST_INSERT_ID() で取るため、
 // 接続プール（トランザクションでない *gorm.DB）を渡すと、別の接続の値を読むおそれがあります。
+// 渡されたのがトランザクションでない場合は、挿入せずに t.Fatalf します。
 // 列名・テーブル名は検証せずに SQL へ連結するため、テストのリテラルだけを渡します。
 func Insert(t testing.TB, tx *gorm.DB, table Table, values map[string]any) uint {
 	t.Helper()
+
+	if _, ok := tx.Statement.ConnPool.(gorm.TxCommitter); !ok {
+		t.Fatalf("%sへの挿入には、testdb.Begin 等で開始したトランザクションを渡してください", table)
+	}
 
 	now := time.Now().UTC()
 	row := make(map[string]any, len(values)+2)

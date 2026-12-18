@@ -13,7 +13,7 @@ import (
 
 // SearchAddresses は、都道府県で絞り込んだ論理削除されていない住所を、都道府県名とともに返します。
 // city・town が空白のみでなければ、それぞれ部分一致で絞り込みます（前後の空白は除かずに使う）。
-// 並び替えを行いません。
+// 結果は addresses.id の昇順に並べます（Rails の AddressesQuery は並び替えを指定せず、主キーの順に返す）。
 func SearchAddresses(
 	ctx context.Context,
 	db *gorm.DB,
@@ -27,7 +27,8 @@ func SearchAddresses(
 		// prefecture_id は NULL を許すため、内部結合で行が落ちないよう LEFT JOIN とする
 		Joins("LEFT JOIN prefectures ON prefectures.id = addresses.prefecture_id").
 		Where("addresses.prefecture_id = ?", prefectureID).
-		Where("addresses.deleted_at IS NULL")
+		Where("addresses.deleted_at IS NULL").
+		Order("addresses.id")
 
 	if strings.TrimSpace(city) != "" {
 		query = query.Where("addresses.city LIKE ? "+likeescape.Clause, "%"+likeescape.Escape(city)+"%")

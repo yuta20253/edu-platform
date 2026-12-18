@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -46,10 +44,7 @@ type testRefs struct {
 func setupTestDB(t *testing.T) (*gorm.DB, testRefs) {
 	t.Helper()
 
-	dsn := os.Getenv("TEST_DATABASE_DSN")
-	if !strings.Contains(dsn, "test") {
-		t.Fatalf("TEST_DATABASE_DSNがテスト用DBを指していません: %q", dsn)
-	}
+	dsn := testdb.RequireDSN(t)
 
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
