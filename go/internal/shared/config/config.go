@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Config はアプリケーション全体で共有する設定値です。
@@ -19,6 +20,10 @@ type Config struct {
 	AppEnv     string
 	// FrontendURL はフロントエンドのURLです。招待メールのリンクの基点に使います。
 	FrontendURL string
+	// JWTSecretKey はJWTの署名鍵です。環境変数 DEVISE_JWT_SECRET_KEY から読み込みます。
+	JWTSecretKey string
+	// SecretKeyBase はリセットトークンのダイジェスト用の鍵です。環境変数 SECRET_KEY_BASE から読み込みます。
+	SecretKeyBase string
 }
 
 // Load は環境変数から設定値を読み込みます。
@@ -38,5 +43,29 @@ func Load() (*Config, error) {
 		LogLevel:    os.Getenv("LOG_LEVEL"),
 		AppEnv:      os.Getenv("APP_ENV"),
 		FrontendURL: os.Getenv("FRONTEND_URL"),
+
+		JWTSecretKey:  os.Getenv("DEVISE_JWT_SECRET_KEY"),
+		SecretKeyBase: os.Getenv("SECRET_KEY_BASE"),
 	}, nil
+}
+
+// ValidateAuthKeys は認証用の鍵（JWTSecretKey・SecretKeyBase）が空でないことを検証します。
+// 空白のみの値も空とみなし、空の項目の環境変数名をすべてエラーに含めます（鍵の値は含めません）。
+// 認証を配線する起動処理（main）が起動時に呼びます。Load では必須にしません。
+func (c *Config) ValidateAuthKeys() error {
+	var missing []string
+
+	if strings.TrimSpace(c.JWTSecretKey) == "" {
+		missing = append(missing, "DEVISE_JWT_SECRET_KEY")
+	}
+
+	if strings.TrimSpace(c.SecretKeyBase) == "" {
+		missing = append(missing, "SECRET_KEY_BASE")
+	}
+
+	if len(missing) > 0 {
+		return fmt.Errorf("認証用の鍵が設定されていません: %s", strings.Join(missing, ", "))
+	}
+
+	return nil
 }
