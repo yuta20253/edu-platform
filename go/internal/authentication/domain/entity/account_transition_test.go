@@ -55,8 +55,10 @@ func TestAccount_CompleteInvitation(t *testing.T) {
 		{name: "studentは招待待ちが解消される", roleName: valueobject.RoleNameStudent, pendingStart: true},
 		{name: "adminは招待待ちが解消される", roleName: valueobject.RoleNameAdmin, pendingStart: true},
 		{name: "既に招待完了のteacherは偽のまま", roleName: valueobject.RoleNameTeacher, pendingStart: false},
-		{name: "未知のロール名は招待待ちのまま", roleName: "guardian", pendingStart: true,
-			wantPending: true},
+		{name: "未知のロール名（guardian）はエラーで招待待ちのまま", roleName: "guardian", pendingStart: true,
+			wantPending: true, wantErr: true},
+		{name: "定数と違うロール名（大文字）もエラーで招待待ちのまま", roleName: "Teacher", pendingStart: true,
+			wantPending: true, wantErr: true},
 		{name: "roleNameが空だとエラー", roleName: "", pendingStart: true, wantPending: true,
 			wantErr: true},
 	}
@@ -68,6 +70,11 @@ func TestAccount_CompleteInvitation(t *testing.T) {
 			err := a.CompleteInvitation(tt.roleName)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("CompleteInvitation() error = %v, wantErr %v", err, tt.wantErr)
+			}
+
+			// 空のロール名は専用のエラー、未知のロール名は ErrInvalidRole を返す
+			if tt.roleName != "" && tt.wantErr && !errors.Is(err, domainerrors.ErrInvalidRole) {
+				t.Errorf("CompleteInvitation() error = %v, want ErrInvalidRole", err)
 			}
 
 			if a.PasswordResetRequired != tt.wantPending {

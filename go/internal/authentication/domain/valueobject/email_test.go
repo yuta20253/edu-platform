@@ -25,6 +25,13 @@ func TestNewEmail(t *testing.T) {
 		{name: "@の後ろが空だとエラーになる", raw: "user@", wantErr: true},
 		{name: "@が連続するとエラーになる", raw: "user@@example.com", wantErr: true},
 		{name: "@が複数あるとエラーになる", raw: "user@example@com", wantErr: true},
+		{name: "途中に改行を含むとエラーになる", raw: "us\ner@example.com", wantErr: true},
+		{name: "途中に垂直タブを含むとエラーになる", raw: "us\ver@example.com", wantErr: true},
+		{name: "途中に改ページを含むとエラーになる", raw: "us\fer@example.com", wantErr: true},
+		// Ruby の \s は ASCII の空白だけにマッチするため、Rails（Devise）はこれらを有効なメールアドレスとして扱う
+		{name: "途中のNBSPは空白とみなさない", raw: "us\u00a0er@example.com", want: "us\u00a0er@example.com"},
+		{name: "前後のNBSPは取り除かない", raw: "\u00a0user@example.com\u00a0", want: "\u00a0user@example.com\u00a0"},
+		{name: "全角空白は空白とみなさない", raw: "user\u3000@example.com", want: "user\u3000@example.com"},
 	}
 
 	for _, tt := range tests {

@@ -46,6 +46,11 @@ func (p RawPassword) Matches(confirmation RawPassword) bool {
 	return p.value == confirmation.value
 }
 
+// Reveal は平文のパスワードを返します（Red 用の仮実装。String の置き換えは実装で行う）。
+func (p RawPassword) Reveal() string {
+	return p.value
+}
+
 // String は平文のパスワードを返します。ログに出力しないでください。
 func (p RawPassword) String() string {
 	return p.value

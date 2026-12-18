@@ -1,6 +1,9 @@
 package valueobject_test
 
 import (
+	"bytes"
+	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -27,8 +30,8 @@ func TestNewRawPassword(t *testing.T) {
 				t.Fatalf("NewRawPassword(%q) error = %v, wantErr %v", tt.raw, err, tt.wantErr)
 			}
 
-			if err == nil && got.String() != tt.raw {
-				t.Errorf("String() = %q, want %q", got.String(), tt.raw)
+			if err == nil && got.Reveal() != tt.raw {
+				t.Errorf("Reveal() = %q, want %q", got.Reveal(), tt.raw)
 			}
 		})
 	}
@@ -86,5 +89,49 @@ func TestRawPassword_Matches(t *testing.T) {
 				t.Errorf("Matches() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestRawPassword_DoesNotLeakPlaintextWhenFormatted(t *testing.T) {
+	const secret = "s3cret-passw0rd"
+
+	password, err := valueobject.NewRawPassword(secret)
+	if err != nil {
+		t.Fatalf("NewRawPassword() error = %v", err)
+	}
+
+	type command struct {
+		Email    string
+		Password valueobject.RawPassword
+	}
+
+	var logged bytes.Buffer
+	slog.New(slog.NewTextHandler(&logged, nil)).Info("login", slog.Any("password", password),
+		slog.Any("cmd", command{Email: "user@example.com", Password: password}))
+
+	outputs := map[string]string{
+		"%v":         fmt.Sprintf("%v", password),
+		"%s":         fmt.Sprintf("[%s]", password),
+		"%+v":        fmt.Sprintf("%+v", password),
+		"%#v":        fmt.Sprintf("%#v", password),
+		"構造体の%+v":    fmt.Sprintf("%+v", command{Email: "user@example.com", Password: password}),
+		"slog（テキスト）": logged.String(),
+	}
+
+	for name, got := range outputs {
+		if strings.Contains(got, secret) {
+			t.Errorf("%s の出力に平文が含まれています: %q", name, got)
+		}
+	}
+}
+
+func TestRawPassword_RevealReturnsPlaintext(t *testing.T) {
+	password, err := valueobject.NewRawPassword("plain-text")
+	if err != nil {
+		t.Fatalf("NewRawPassword() error = %v", err)
+	}
+
+	if got := password.Reveal(); got != "plain-text" {
+		t.Errorf("Reveal() = %q, want %q", got, "plain-text")
 	}
 }

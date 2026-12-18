@@ -153,3 +153,13 @@ func TestAccount_IsDeleted(t *testing.T) {
 		})
 	}
 }
+
+func TestNewAccount_RejectsZeroValueEmail(t *testing.T) {
+	// valueobject.Email{} は NewEmail では作れない（フィクスチャやマッパーの入れ忘れで生じる）
+	_, err := entity.NewAccount(entity.NewAccountInput{
+		ID: 1, PasswordHash: "hash", UserRoleID: 1, JTI: "jti",
+	})
+	if err == nil {
+		t.Fatal("NewAccount() error = nil, want メールアドレスが空のためのエラー")
+	}
+}
