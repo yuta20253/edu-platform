@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
+	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
 	"github.com/yuta20253/edu-platform/go/internal/user"
 )
 
@@ -110,10 +111,7 @@ func TestNewRouter_NoRoutes(t *testing.T) {
 }
 
 func TestConnectDB(t *testing.T) {
-	testDSN := os.Getenv("TEST_DATABASE_DSN")
-	if !strings.Contains(testDSN, "test") {
-		t.Fatalf("TEST_DATABASE_DSNがテスト用DBを指していません: %q", testDSN)
-	}
+	testDSN := testdb.RequireDSN(t)
 
 	tests := []struct {
 		name    string
