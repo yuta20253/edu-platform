@@ -22,4 +22,9 @@
 #
 class ImportHistorySerializer < ActiveModel::Serializer
   attributes :id, :file_name, :status, :success_count, :error_count, :total_count, :created_at
+
+  # 処理中のまま固まった履歴は、表示上 failed として返す
+  def status
+    object.effective_status
+  end
 end

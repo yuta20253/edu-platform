@@ -19,7 +19,8 @@ module ImportHistoriesFilterable
     return self if status.to_s.blank?
     return self unless ImportHistory.statuses.key?(status.to_s)
 
-    @scope = @scope.where(status: status)
+    # 処理中のまま固まった履歴は failed として絞り込む(DBの status は書き換えない)
+    @scope = @scope.where(Arel.sql(ImportHistory.effective_status_sql).eq(ImportHistory.statuses[status.to_s]))
     self
   end
 
@@ -37,7 +38,7 @@ module ImportHistoriesFilterable
     order_dir = ORDER_WHITELIST.include?(order.to_s) ? order.to_s : DEFAULT_ORDER
     # タイブレークは id: :desc 固定。デフォルトの並び順（created_at desc = 新しい順）と
     # 向きを揃えるため、Admin::CoursesQuery の id: :asc とは意図的に異なる。
-    @scope = @scope.order(import_histories: { sort_key => order_dir }).order(id: :desc)
+    @scope = @scope.order(order_clause(sort_key, order_dir)).order(id: :desc)
     self
   end
 
@@ -46,6 +47,13 @@ module ImportHistoriesFilterable
   end
 
   private
+
+  # status は、処理中のまま固まった履歴を failed とみなした値で並べる
+  def order_clause(sort_key, order_dir)
+    return { import_histories: { sort_key => order_dir } } unless sort_key == 'status'
+
+    Arel.sql(ImportHistory.effective_status_sql).public_send(order_dir == 'asc' ? :asc : :desc)
+  end
 
   def parse_date(value)
     return nil unless value.is_a?(String)

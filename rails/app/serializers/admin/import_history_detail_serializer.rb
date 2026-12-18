@@ -7,6 +7,11 @@ module Admin
                :started_at, :finished_at, :created_at,
                :errors, :warnings
 
+    # 処理中のまま固まった履歴は、表示上 failed として返す
+    def status
+      object.effective_status
+    end
+
     def course
       course = object.unit&.course
       return nil unless course
