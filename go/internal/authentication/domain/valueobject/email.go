@@ -19,7 +19,7 @@ type Email struct {
 // 形式は、@をちょうど1つ含み、@の前後がともに空でなく、空白を含まないことです
 // （Devise の email_regexp /\A[^@\s]+@[^@\s]+\z/ と同じ）。
 // Ruby の \s と同じく、空白とみなすのは ASCII の空白（スペース・タブ・改行・改ページ・垂直タブ）だけで、
-// NBSP や全角空白は空白とみなさず、取り除きもしない（Rails で登録できた住所をそのまま受け付けるため）。
+// NBSP や全角空白は空白とみなさず、取り除きもしない（Rails で登録できたメールアドレスをそのまま受け付けるため）。
 func NewEmail(raw string) (Email, error) {
 	normalized := strings.ToLower(strings.Trim(raw, asciiSpaces))
 
