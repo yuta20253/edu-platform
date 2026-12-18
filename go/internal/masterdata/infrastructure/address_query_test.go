@@ -3,6 +3,7 @@ package infrastructure_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -260,4 +261,40 @@ func TestAddressQueries_DBError(t *testing.T) {
 		func(ctx context.Context, db *gorm.DB) ([]infrastructure.AddressWithPrefectureRow, error) {
 			return infrastructure.FindAddressesByIDs(ctx, db, []uint{1})
 		})
+}
+
+func TestSearchAddresses_OrdersByID(t *testing.T) {
+	db := testdb.Open(t)
+	testdb.CreateTables(t, db, testdb.Addresses)
+	tx := testdb.Begin(t, db)
+	f := setupAddresses(t, tx)
+
+	var sqls []string
+	err := tx.Callback().Query().After("gorm:query").Register("test:capture_sql", func(d *gorm.DB) {
+		sqls = append(sqls, d.Statement.SQL.String())
+	})
+	if err != nil {
+		t.Fatalf("コールバックの登録に失敗しました: %v", err)
+	}
+
+	rows, err := infrastructure.SearchAddresses(context.Background(), tx, f.prefA, "", "")
+	if err != nil {
+		t.Fatalf("SearchAddresses() error = %v", err)
+	}
+
+	if len(sqls) != 1 || !strings.Contains(sqls[0], "ORDER BY addresses.id") {
+		t.Errorf("発行したSQL = %v, want ORDER BY addresses.id を含む1件", sqls)
+	}
+	if !slices.IsSorted(idsOf(rows)) {
+		t.Errorf("結果のid = %v, want idの昇順", idsOf(rows))
+	}
+}
+
+func idsOf(rows []infrastructure.AddressWithPrefectureRow) []uint {
+	ids := make([]uint, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+
+	return ids
 }

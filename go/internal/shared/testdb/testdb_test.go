@@ -2,12 +2,17 @@ package testdb_test
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
+	driver "github.com/go-sql-driver/mysql"
+	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
 )
@@ -262,4 +267,139 @@ func TestOpen_RejectsDSNNotPointingAtTestDatabase(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRequireDSN(t *testing.T) {
+	tests := []struct {
+		name    string
+		dsn     string
+		wantErr bool
+	}{
+		{name: "DB名が_testで終わる", dsn: "root:x@tcp(127.0.0.1:1)/myapp_test?charset=utf8mb4"},
+		{name: "パスワードだけがtestを含む開発用DB", dsn: "user:testpw@tcp(localhost:3306)/edu_dev", wantErr: true},
+		{name: "ホスト名だけがtestを含む", dsn: "root:x@tcp(test-bastion:1)/myapp_production", wantErr: true},
+		{name: "DB名の途中にtestを含む", dsn: "root:x@tcp(127.0.0.1:1)/test_data", wantErr: true},
+		{name: "未設定", dsn: "", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("TEST_DATABASE_DSN", tt.dsn)
+
+			rec := &fatalRecorder{}
+			var got string
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				got = testdb.RequireDSN(rec)
+			}()
+			<-done
+
+			if rec.called != tt.wantErr {
+				t.Fatalf("Fatalfの呼び出し = %v, want %v（%q）", rec.called, tt.wantErr, rec.message)
+			}
+			if !tt.wantErr && got != tt.dsn {
+				t.Errorf("RequireDSN() = %q, want %q", got, tt.dsn)
+			}
+		})
+	}
+}
+
+func TestInsert_RejectsConnectionPool(t *testing.T) {
+	db := testdb.Open(t)
+	testdb.CreateTables(t, db, testdb.Prefectures)
+
+	// トランザクションでない接続プールでは、INSERT と LAST_INSERT_ID() が別の接続で走るおそれがある
+	name := "県" + testdb.Unique(t)
+	rec := &fatalRecorder{}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		testdb.Insert(rec, db, testdb.Prefectures, map[string]any{"name": name})
+	}()
+	<-done
+
+	if !rec.called {
+		t.Fatal("接続プールを渡してもFatalfが呼ばれませんでした")
+	}
+
+	var n int64
+	err := db.Raw("SELECT COUNT(*) FROM prefectures WHERE name = ?", name).Scan(&n).Error
+	if err != nil {
+		t.Fatalf("行の確認に失敗しました: %v", err)
+	}
+	if n != 0 {
+		t.Errorf("接続プールを拒否したのに%d行挿入されました", n)
+	}
+}
+
+// openScratchDB は、このテスト専用の空のDB（名前は _test で終わる）を作って接続し、テストの終了時に削除します。
+func openScratchDB(t *testing.T) *gorm.DB {
+	t.Helper()
+
+	admin := testdb.Open(t)
+	cfg, err := driver.ParseDSN(os.Getenv("TEST_DATABASE_DSN"))
+	if err != nil {
+		t.Fatalf("TEST_DATABASE_DSNを解釈できません: %v", err)
+	}
+
+	name := "edu_scratch_" + testdb.Unique(t) + "_test"
+	if createErr := admin.Exec("CREATE DATABASE `" + name + "`").Error; createErr != nil {
+		t.Fatalf("作業用DBの作成に失敗しました: %v", createErr)
+	}
+	t.Cleanup(func() {
+		if dropErr := admin.Exec("DROP DATABASE `" + name + "`").Error; dropErr != nil {
+			t.Errorf("作業用DBの削除に失敗しました: %v", dropErr)
+		}
+	})
+
+	cfg.DBName = name
+	db, err := gorm.Open(mysql.Open(cfg.FormatDSN()), &gorm.Config{
+		Logger: logger.Default.LogMode(logger.Silent),
+	})
+	if err != nil {
+		t.Fatalf("作業用DBへの接続に失敗しました: %v", err)
+	}
+	t.Cleanup(func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
+
+	return db
+}
+
+func TestCreateTables_RejectsLeftoverTableWithMissingColumns(t *testing.T) {
+	db := openScratchDB(t)
+
+	// 以前のテスト用ヘルパーが作っていた簡易版（csv_managed などの列が無い）
+	if err := db.Exec("CREATE TABLE `high_schools` (`id` bigint NOT NULL AUTO_INCREMENT, " +
+		"`name` varchar(50) NOT NULL, PRIMARY KEY (`id`))").Error; err != nil {
+		t.Fatalf("簡易版のhigh_schoolsの作成に失敗しました: %v", err)
+	}
+
+	rec := &fatalRecorder{}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		testdb.CreateTables(rec, db, testdb.HighSchools)
+	}()
+	<-done
+
+	if !rec.called {
+		t.Fatal("列が足りない既存のテーブルがあってもFatalfが呼ばれませんでした")
+	}
+	for _, want := range []string{"high_schools", "csv_managed", "作り直"} {
+		if !strings.Contains(rec.message, want) {
+			t.Errorf("Fatalfの文言 = %q, want %qを含む", rec.message, want)
+		}
+	}
+}
+
+func TestCreateTables_AcceptsExistingTableWithAllColumns(t *testing.T) {
+	db := openScratchDB(t)
+
+	testdb.CreateTables(t, db, testdb.Grades)
+	// 列が揃っていれば、2回目以降は何も起こらない
+	testdb.CreateTables(t, db, testdb.Grades, testdb.Addresses)
 }

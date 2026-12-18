@@ -33,6 +33,13 @@ const (
 	Grades Table = "grades"
 )
 
+// RequireDSN は、環境変数 TEST_DATABASE_DSN を返します（Red 用の仮実装。検査は実装で足す）。
+func RequireDSN(t testing.TB) string {
+	t.Helper()
+
+	return os.Getenv("TEST_DATABASE_DSN")
+}
+
 // Open は、環境変数 TEST_DATABASE_DSN のテスト専用DBへ新しい接続を開きます。
 // DSNを解釈できない場合や、DB名が "_test" で終わらない場合は t.Fatalf します
 // （ホスト名やパスワードなど、DB名以外の "test" では通しません）。接続はテストの終了時に閉じます。
