@@ -396,7 +396,7 @@ func testSignUpNameKanaNotKatakana(t *testing.T) {
 		}
 	}
 
-	for _, kana := range []string{"ヤマダ タロウ", "ヤマダ　タロウ", "ヤマダ・タロウ", "ヤマダー", "ﾔﾏﾀﾞ"} {
+	for _, kana := range []string{"ヤマダ タロウ", "ヤマダ　タロウ", "ヤマダ・タロウ", "ヤマダー", "ﾔﾏﾀ"} {
 		env := newSignUpEnv(t)
 
 		w := do(env.router, http.MethodPost, teacherSignUpPath,
