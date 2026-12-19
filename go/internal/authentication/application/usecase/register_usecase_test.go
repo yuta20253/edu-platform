@@ -81,6 +81,7 @@ func (registerRoles) FindByID(context.Context, uint) (string, bool, error) { ret
 type registerHighSchools struct {
 	summary application.HighSchoolSummary
 	found   bool
+	err     error
 	calls   int
 	inTx    bool
 }
@@ -95,12 +96,13 @@ func (f *registerHighSchools) FindHighSchoolByID(
 	f.calls++
 	f.inTx = f.inTx || inTx(ctx)
 
-	return f.summary, f.found, nil
+	return f.summary, f.found, f.err
 }
 
 // registerGrades は、学年が高校に属するかと、呼び出しがトランザクション内かを記録する偽物です。
 type registerGrades struct {
 	exists        bool
+	err           error
 	calls         int
 	inTx          bool
 	gotHighSchool uint
@@ -114,7 +116,7 @@ func (f *registerGrades) ExistsGradeInHighSchool(
 	f.inTx = f.inTx || inTx(ctx)
 	f.gotHighSchool, f.gotGrade = highSchoolID, gradeID
 
-	return f.exists, nil
+	return f.exists, f.err
 }
 
 func (f *registerGrades) FindGradeByID(
@@ -127,6 +129,7 @@ func (f *registerGrades) FindGradeByID(
 // 仮アカウントが無いとき、本物と同じく FindByStudentNumber は ErrAccountNotFound を返します。
 type registerAccounts struct {
 	provisional *entity.Account
+	findErr     error
 	createErr   error
 	activateErr error
 
@@ -148,6 +151,10 @@ func (f *registerAccounts) FindByStudentNumber(
 	f.findCalls++
 	f.findInTx = inTx(ctx)
 	f.gotNumber = number
+
+	if f.findErr != nil {
+		return nil, f.findErr
+	}
 
 	if f.provisional == nil {
 		return nil, domainerrors.ErrAccountNotFound
@@ -208,6 +215,13 @@ func (*registerAccounts) UpdatePasswordAndConsumeResetToken(
 	return false, nil
 }
 
+// failingHasher は、Hash が常に失敗する service.PasswordHasher の偽物です。
+type failingHasher struct{ err error }
+
+func (f failingHasher) Hash(string) (string, error) { return "", f.err }
+
+func (failingHasher) Verify(string, string) (bool, error) { return false, nil }
+
 // registerNotifier は、通知の内容と、呼び出しの時点を記録する偽物です。
 type registerNotifier struct {
 	tx  *registerTx
@@ -238,6 +252,7 @@ type registerFixture struct {
 	tx          *registerTx
 	notifier    *registerNotifier
 	useCase     *usecase.RegisterUseCase
+	assembler   *usecase.UserDetailAssembler
 }
 
 // newRegisterFixture は、高校（ID 10・学校コード ABC・csv_managed）と、その高校に属する学年（ID 20）、
@@ -270,6 +285,18 @@ func newRegisterFixture(t *testing.T) *registerFixture {
 		f.roles, f.highSchools, f.grades, f.accounts,
 		&service.RegistrationEligibilityPolicy{}, &service.ProvisionalAccountActivationPolicy{},
 		fakeHasher{}, f.tx, newAssemblerFixture().assembler, f.notifier,
+	)
+	f.assembler = newAssemblerFixture().assembler
+
+	return f
+}
+
+// withHasher は、パスワードのハッシュ化を差し替えた UseCase に取り替えます。
+func (f *registerFixture) withHasher(hasher service.PasswordHasher) *registerFixture {
+	f.useCase = usecase.NewRegisterUseCase(
+		f.roles, f.highSchools, f.grades, f.accounts,
+		&service.RegistrationEligibilityPolicy{}, &service.ProvisionalAccountActivationPolicy{},
+		hasher, f.tx, f.assembler, f.notifier,
 	)
 
 	return f
@@ -372,6 +399,7 @@ func runNormalRegistrationCases(t *testing.T) {
 	t.Run("高校・学年の参照はトランザクションの外で行われる", testRegisterLookupsOutsideTx)
 	t.Run("Domain Errorが422のAppErrorに変換される", testRegisterDomainErrorToUnprocessable)
 	t.Run("想定外のエラーは422にせず返す", testRegisterUnexpectedError)
+	t.Run("通常登録の高校・学年・ハッシュ化・トランザクションのエラーは422にせず返す", testRegisterDependencyErrors)
 }
 
 // 通常登録でstudentが作成される
@@ -592,6 +620,7 @@ func testRegisterRequirementMissing(t *testing.T) {
 		mutate func(*dto.RegisterCommand)
 	}{
 		{"studentで高校が未指定", valueobject.RoleNameStudent, false, noHighSchool},
+		{"teacherで高校が未指定", valueobject.RoleNameTeacher, false, noHighSchool},
 		{"studentで学年が未指定", valueobject.RoleNameStudent, false, noGrade},
 		{"teacherで学年が未指定", valueobject.RoleNameTeacher, false, noGrade},
 		{"csv_managed校のstudentで生徒コードが無い", valueobject.RoleNameStudent, true, keep},
@@ -719,6 +748,7 @@ func runActivationCases(t *testing.T) {
 	t.Run("有効化で高校が実在しないとErrRegistrationRequirementNotMet", testActivateHighSchoolNotFound)
 	t.Run("有効化でメールアドレス重複ならErrEmailAlreadyTaken", testActivateEmailTaken)
 	t.Run("有効化に失敗したら通知しない", testActivateFailureDoesNotNotify)
+	t.Run("有効化の検索・高校・ハッシュ化のエラーは422にせず返す", testActivateDependencyErrors)
 }
 
 // 有効化で正しい生徒コード・学校コードなら成功する
@@ -1051,5 +1081,68 @@ func testActivateFailureDoesNotNotify(t *testing.T) {
 
 	if f.notifier.calls != 0 {
 		t.Errorf("通知 %d回, want 0回", f.notifier.calls)
+	}
+}
+
+// requireWrapped は、err が AppError でなく、cause を含み、永続化も通知もされていないことを確かめます。
+func requireWrapped(t *testing.T, name string, err, cause error, f *registerFixture) {
+	t.Helper()
+
+	var appErr apperror.AppError
+	if errors.As(err, &appErr) || !errors.Is(err, cause) {
+		t.Errorf("%s: error = %v, want AppError でなく %v を含む", name, err, cause)
+	}
+
+	if f.accounts.createCalls != 0 || f.accounts.activateCalls != 0 || f.notifier.calls != 0 {
+		t.Errorf("%s: Create %d回・Activate %d回・通知 %d回, want 0回",
+			name, f.accounts.createCalls, f.accounts.activateCalls, f.notifier.calls)
+	}
+}
+
+// 通常登録の高校・学年・ハッシュ化・トランザクションのエラーは422にせず返す
+func testRegisterDependencyErrors(t *testing.T) {
+	cause := errors.New("dependency down")
+	tests := []struct {
+		name  string
+		setup func(*registerFixture) *registerFixture
+	}{
+		{"高校の取得", func(f *registerFixture) *registerFixture { f.highSchools.err = cause; return f }},
+		{"学年の確認", func(f *registerFixture) *registerFixture { f.grades.err = cause; return f }},
+		{"ハッシュ化", func(f *registerFixture) *registerFixture {
+			return f.withHasher(failingHasher{err: cause})
+		}},
+		{"トランザクション", func(f *registerFixture) *registerFixture { f.tx.err = cause; return f }},
+	}
+
+	for _, tt := range tests {
+		f := tt.setup(newRegisterFixture(t))
+
+		_, err := f.useCase.Execute(context.Background(), baseCommand(valueobject.RoleNameTeacher))
+
+		requireWrapped(t, tt.name, err, cause, f)
+	}
+}
+
+// 有効化の検索・高校・ハッシュ化のエラーは422にせず返す
+func testActivateDependencyErrors(t *testing.T) {
+	cause := errors.New("dependency down")
+	tests := []struct {
+		name  string
+		setup func(*registerFixture) *registerFixture
+	}{
+		{"仮アカウントの検索", func(f *registerFixture) *registerFixture { f.accounts.findErr = cause; return f }},
+		{"高校の取得", func(f *registerFixture) *registerFixture { f.highSchools.err = cause; return f }},
+		{"ハッシュ化", func(f *registerFixture) *registerFixture {
+			return f.withHasher(failingHasher{err: cause})
+		}},
+		{"トランザクション", func(f *registerFixture) *registerFixture { f.tx.err = cause; return f }},
+	}
+
+	for _, tt := range tests {
+		f := tt.setup(newRegisterFixture(t))
+
+		_, err := f.useCase.Execute(context.Background(), activationCommand())
+
+		requireWrapped(t, tt.name, err, cause, f)
 	}
 }
