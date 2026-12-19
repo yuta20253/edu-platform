@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	gormmysql "gorm.io/driver/mysql"
+	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
@@ -143,6 +145,83 @@ func TestConnectDB(t *testing.T) {
 			}
 		})
 	}
+}
+
+func openWithGormLogger(t *testing.T, buf *bytes.Buffer) *gorm.DB {
+	t.Helper()
+
+	db, err := gorm.Open(gormmysql.Open(testdb.RequireDSN(t)), &gorm.Config{Logger: gormLogger(buf)})
+	if err != nil {
+		t.Fatalf("gorm.Open() error = %v", err)
+	}
+
+	t.Cleanup(func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
+
+	return db
+}
+
+func TestGormLogger(t *testing.T) {
+	const (
+		email = "secret-user@example.com"
+		hash  = "$2a$12$secretpasswordhashvalue"
+	)
+
+	t.Run("SQLのログに値が出ず見つからない行のエラーも出ない", func(t *testing.T) {
+		var buf bytes.Buffer
+
+		db := openWithGormLogger(t, &buf)
+
+		var row map[string]any
+
+		err := db.Table("information_schema.tables").Where("table_name = ?", email).Take(&row).Error
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			t.Fatalf("Take() error = %v, want %v", err, gorm.ErrRecordNotFound)
+		}
+
+		if buf.Len() != 0 {
+			t.Errorf("見つからないだけでログが出ています: %q", buf.String())
+		}
+
+		err = db.Exec("INSERT INTO users (no_such_column, no_such_hash) VALUES (?, ?)",
+			email, hash).Error
+		if err == nil {
+			t.Fatalf("Exec() error = nil, want error")
+		}
+
+		out := buf.String()
+		if !strings.Contains(out, "INSERT INTO users") {
+			t.Errorf("エラーのSQLが出ていません: %q", out)
+		}
+
+		for _, secret := range []string{email, hash} {
+			if strings.Contains(out, secret) {
+				t.Errorf("ログに値 %q が出ています: %q", secret, out)
+			}
+		}
+	})
+
+	t.Run("スロークエリのSQLは値を伏せてログに出る", func(t *testing.T) {
+		var buf bytes.Buffer
+
+		db := openWithGormLogger(t, &buf)
+
+		if err := db.Exec("SELECT SLEEP(?)", 0.3).Error; err != nil {
+			t.Fatalf("Exec() error = %v", err)
+		}
+
+		out := buf.String()
+		if !strings.Contains(out, "SLOW SQL") || !strings.Contains(out, "SELECT SLEEP(") {
+			t.Errorf("スロークエリが出ていません: %q", out)
+		}
+
+		if strings.Contains(out, "SLEEP(0.3)") {
+			t.Errorf("ログに値が出ています: %q", out)
+		}
+	})
 }
 
 func TestUnimplementedDependencies(t *testing.T) {

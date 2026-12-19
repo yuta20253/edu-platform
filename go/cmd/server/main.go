@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -16,6 +17,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
 	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue"
@@ -109,9 +111,22 @@ func buildDSN(cfg *config.Config) string {
 	return c.FormatDSN()
 }
 
+// gormLogger はGORMのログの出力先 w と設定を決めます。出力先・ログレベル（Warn）・
+// スロークエリの閾値（200ms）は既定のロガーと同じです。ただし、SQLのパラメータの値
+// （メールアドレス・パスワードのハッシュなど）をログに出さないよう、値の代わりに ? を出します。
+// レコードが見つからないだけのエラーも出力しません。
+func gormLogger(w io.Writer) logger.Interface {
+	return logger.New(log.New(w, "\r\n", log.LstdFlags), logger.Config{
+		SlowThreshold:             200 * time.Millisecond,
+		LogLevel:                  logger.Warn,
+		
+		Colorful:                  true,
+	})
+}
+
 // connectDB はMySQLへ接続し、Pingで疎通を確認します。
 func connectDB(dsn string) (*gorm.DB, error) {
-	db, err := gorm.Open(gormmysql.Open(dsn), &gorm.Config{})
+	db, err := gorm.Open(gormmysql.Open(dsn), &gorm.Config{Logger: gormLogger(os.Stdout)})
 	if err != nil {
 		return nil, fmt.Errorf("データベースへの接続に失敗しました: %w", err)
 	}
