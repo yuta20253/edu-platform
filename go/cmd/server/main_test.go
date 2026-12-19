@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-sql-driver/mysql"
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
 
@@ -201,6 +202,38 @@ func TestGormLogger(t *testing.T) {
 			if strings.Contains(out, secret) {
 				t.Errorf("ログに値 %q が出ています: %q", secret, out)
 			}
+		}
+	})
+
+	t.Run("一意制約違反のエラー文に含まれる値がログに出ない", func(t *testing.T) {
+		var buf bytes.Buffer
+
+		db := openWithGormLogger(t, &buf)
+
+		const table = "tmp_gormlogger_unique"
+
+		if err := db.Exec("CREATE TABLE " + table +
+			" (email VARCHAR(255) NOT NULL, UNIQUE KEY uq_email (email))").Error; err != nil {
+			t.Fatalf("CREATE TABLE error = %v", err)
+		}
+
+		t.Cleanup(func() { _ = db.Exec("DROP TABLE IF EXISTS " + table).Error })
+
+		insert := "INSERT INTO " + table + " (email) VALUES (?)"
+
+		if err := db.Exec(insert, email).Error; err != nil {
+			t.Fatalf("1回目のExec() error = %v", err)
+		}
+
+		var mysqlErr *mysql.MySQLError
+
+		err := db.Exec(insert, email).Error
+		if !errors.As(err, &mysqlErr) || mysqlErr.Number != 1062 {
+			t.Fatalf("2回目のExec() error = %v, want 一意制約違反(1062)", err)
+		}
+
+		if out := buf.String(); out != "" {
+			t.Errorf("一意制約違反がログに出ています: %q", out)
 		}
 	})
 
