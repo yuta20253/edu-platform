@@ -539,20 +539,22 @@ func testLoginValidationMessages(t *testing.T) {
 	}
 }
 
-// 本文が空・キー無し・文字列以外でも、内部のエラー名を返さず入力エラーの文言にする
-func testLoginLooseBody(t *testing.T) {
+type looseBodyCase struct {
+	name       string
+	body       string
+	wantStatus int
+	want       []string
+}
+
+// looseBodyCases は、testLoginLooseBody の入力と期待です。
+func looseBodyCases() []looseBodyCase {
 	const (
 		emailBlank   = "メールアドレスを入力してください"
 		emailInvalid = "メールアドレスが不正です"
 		passBlank    = "パスワードを入力してください"
 	)
 
-	tests := []struct {
-		name       string
-		body       string
-		wantStatus int
-		want       []string
-	}{
+	return []looseBodyCase{
 		{"本文が空", ``, http.StatusUnprocessableEntity, []string{emailBlank, emailInvalid, passBlank}},
 		{
 			"emailとpasswordのキーが無い", `{"foo":1}`, http.StatusUnprocessableEntity,
@@ -596,8 +598,11 @@ func testLoginLooseBody(t *testing.T) {
 			[]string{emailBlank, emailInvalid, passBlank},
 		},
 	}
+}
 
-	for _, tt := range tests {
+// 本文が空・キー無し・文字列以外でも、内部のエラー名を返さず入力エラーの文言にする
+func testLoginLooseBody(t *testing.T) {
+	for _, tt := range looseBodyCases() {
 		t.Run(tt.name, func(t *testing.T) {
 			env := newSessionEnv(t, false)
 
