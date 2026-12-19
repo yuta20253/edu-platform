@@ -245,6 +245,51 @@ func assertUniqueViolationNotLogged(t *testing.T, email string) {
 	}
 }
 
+// assertSlowQueryLogged は、スロークエリのSQLが値を伏せてログに出ることを確かめます。
+func assertSlowQueryLogged(t *testing.T) {
+	t.Helper()
+
+	var buf bytes.Buffer
+
+	db := openWithGormLogger(t, &buf)
+
+	if err := db.Exec("SELECT SLEEP(?)", 0.3).Error; err != nil {
+		t.Fatalf("Exec() error = %v", err)
+	}
+
+	out := buf.String()
+	if !strings.Contains(out, "SLOW SQL") || !strings.Contains(out, "SELECT SLEEP(") {
+		t.Errorf("スロークエリが出ていません: %q", out)
+	}
+
+	if strings.Contains(out, "SLEEP(0.3)") {
+		t.Errorf("ログに値が出ています: %q", out)
+	}
+}
+
+// assertNoANSIEscape は、エラーのログに色の制御文字（ANSIエスケープ）が含まれないことを確かめます。
+func assertNoANSIEscape(t *testing.T) {
+	t.Helper()
+
+	var buf bytes.Buffer
+
+	db := openWithGormLogger(t, &buf)
+
+	err := db.Exec("INSERT INTO users (no_such_column) VALUES (?)", "a@example.com").Error
+	if err == nil {
+		t.Fatalf("Exec() error = nil, want error")
+	}
+
+	out := buf.String()
+	if out == "" {
+		t.Fatalf("エラーのSQLがログに出ていません")
+	}
+
+	if strings.Contains(out, "\x1b[") {
+		t.Errorf("ログに色の制御文字が含まれています: %q", out)
+	}
+}
+
 func TestGormLogger(t *testing.T) {
 	const (
 		email = "secret-user@example.com"
@@ -285,27 +330,12 @@ func TestGormLogger(t *testing.T) {
 		}
 	})
 
+	t.Run("ログに色の制御文字（ANSIエスケープ）が含まれない", assertNoANSIEscape)
+
 	t.Run("一意制約違反のエラー文に含まれる値がログに出ない",
 		func(t *testing.T) { assertUniqueViolationNotLogged(t, email) })
 
-	t.Run("スロークエリのSQLは値を伏せてログに出る", func(t *testing.T) {
-		var buf bytes.Buffer
-
-		db := openWithGormLogger(t, &buf)
-
-		if err := db.Exec("SELECT SLEEP(?)", 0.3).Error; err != nil {
-			t.Fatalf("Exec() error = %v", err)
-		}
-
-		out := buf.String()
-		if !strings.Contains(out, "SLOW SQL") || !strings.Contains(out, "SELECT SLEEP(") {
-			t.Errorf("スロークエリが出ていません: %q", out)
-		}
-
-		if strings.Contains(out, "SLEEP(0.3)") {
-			t.Errorf("ログに値が出ています: %q", out)
-		}
-	})
+	t.Run("スロークエリのSQLは値を伏せてログに出る", assertSlowQueryLogged)
 }
 
 func TestUnimplementedDependencies(t *testing.T) {
