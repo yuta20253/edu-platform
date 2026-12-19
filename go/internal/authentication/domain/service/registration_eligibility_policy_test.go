@@ -48,10 +48,12 @@ func TestRegistrationEligibilityPolicy_Validate(t *testing.T) {
 		},
 		{
 			name: "studentで学年が未指定だとErrRegistrationRequirementNotMet", roleName: valueobject.RoleNameStudent,
-			highSchoolID: uintPtr(1), highSchoolOK: true, wantErr: domainerrors.ErrRegistrationRequirementNotMet,
+			highSchoolID: uintPtr(1), highSchoolOK: true,
+			wantErr: domainerrors.ErrRegistrationRequirementNotMet,
 		},
 		{
-			name: "teacherで学年が高校に属さないとErrRegistrationRequirementNotMet", roleName: valueobject.RoleNameTeacher,
+			name:         "teacherで学年が高校に属さないとErrRegistrationRequirementNotMet",
+			roleName:     valueobject.RoleNameTeacher,
 			highSchoolID: uintPtr(1), gradeID: uintPtr(2), highSchoolOK: true,
 			wantErr: domainerrors.ErrRegistrationRequirementNotMet,
 		},
@@ -66,7 +68,8 @@ func TestRegistrationEligibilityPolicy_Validate(t *testing.T) {
 		},
 		{
 			name: "csv_managed校のteacherは生徒コードなしで成功", roleName: valueobject.RoleNameTeacher,
-			highSchoolID: uintPtr(1), gradeID: uintPtr(2), highSchoolOK: true, gradeOK: true, csvManaged: true,
+			highSchoolID: uintPtr(1), gradeID: uintPtr(2), highSchoolOK: true, gradeOK: true,
+			csvManaged: true,
 		},
 	}
 

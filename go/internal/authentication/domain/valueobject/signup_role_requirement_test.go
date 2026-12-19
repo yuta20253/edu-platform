@@ -39,7 +39,10 @@ func TestSignUpRoleRequirement_RequiresGrade(t *testing.T) {
 			name: "studentでcsv_managed校は不要", roleName: valueobject.RoleNameStudent,
 			csvManaged: true, want: false,
 		},
-		{name: "teacherはcsv_managed校でも必須", roleName: valueobject.RoleNameTeacher, csvManaged: true, want: true},
+		{
+			name: "teacherはcsv_managed校でも必須", roleName: valueobject.RoleNameTeacher,
+			csvManaged: true, want: true,
+		},
 		{name: "teacherでcsv_managedでない校は必須", roleName: valueobject.RoleNameTeacher, want: true},
 		{name: "adminは不要", roleName: valueobject.RoleNameAdmin, want: false},
 	}
@@ -66,7 +69,10 @@ func TestSignUpRoleRequirement_RequiresStudentNumber(t *testing.T) {
 			csvManaged: true, want: true,
 		},
 		{name: "studentでcsv_managedでない校は不要", roleName: valueobject.RoleNameStudent, want: false},
-		{name: "teacherはcsv_managed校でも不要", roleName: valueobject.RoleNameTeacher, csvManaged: true, want: false},
+		{
+			name: "teacherはcsv_managed校でも不要", roleName: valueobject.RoleNameTeacher,
+			csvManaged: true, want: false,
+		},
 		{name: "adminは不要", roleName: valueobject.RoleNameAdmin, csvManaged: true, want: false},
 	}
 

@@ -58,5 +58,7 @@ func (d *gradeDirectory) FindGradeByID(
 
 	grade := grades[0]
 
-	return application.GradeSummary{ID: grade.ID, Year: grade.Year, DisplayName: grade.DisplayName}, true, nil
+	summary := application.GradeSummary{ID: grade.ID, Year: grade.Year, DisplayName: grade.DisplayName}
+
+	return summary, true, nil
 }

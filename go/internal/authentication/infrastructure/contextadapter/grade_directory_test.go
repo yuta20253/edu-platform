@@ -37,7 +37,9 @@ func (f *fakeGradeFinder) FindGradesByHighSchoolID(
 
 func TestGradeDirectory_ExistsGradeInHighSchool(t *testing.T) {
 	ctx := context.Background()
-	grades := []masterdata.GradeRef{{ID: 20, HighSchoolID: 3, Year: 1}, {ID: 21, HighSchoolID: 3, Year: 2}}
+	grades := []masterdata.GradeRef{
+		{ID: 20, HighSchoolID: 3, Year: 1}, {ID: 21, HighSchoolID: 3, Year: 2},
+	}
 
 	t.Run("高校に属する学年でtrue", func(t *testing.T) {
 		finder := &fakeGradeFinder{byHighSchoolID: grades}

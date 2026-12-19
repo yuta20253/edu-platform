@@ -75,8 +75,10 @@ func TestProvisionalAccountActivationPolicy_Authorize(t *testing.T) {
 			wantErr: domainerrors.ErrProvisionalAccountAlreadyActivated,
 		},
 		{
-			name:     "所属高校が選択高校と違えばErrStudentNumberSchoolMismatch",
-			account:  newProvisionalAccount(t, func(in *entity.NewAccountInput) { in.HighSchoolID = &otherSchoolID }),
+			name: "所属高校が選択高校と違えばErrStudentNumberSchoolMismatch",
+			account: newProvisionalAccount(t, func(in *entity.NewAccountInput) {
+				in.HighSchoolID = &otherSchoolID
+			}),
 			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
 			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
 		},
