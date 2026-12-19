@@ -3,6 +3,7 @@ package handler_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -42,6 +43,8 @@ type fakeAccountRepo struct {
 	account *entity.Account
 	// findErr が非nilなら、FindByID・FindByEmail がこのエラーを返します。
 	findErr error
+	// updateErr が非nilなら、UpdateJTI がこのエラーを返します。
+	updateErr error
 
 	findByEmailCalls int
 	findByIDCalls    int
@@ -93,7 +96,7 @@ func (f *fakeAccountRepo) UpdateJTI(_ context.Context, accountID uint, _ string)
 	f.updateCalls++
 	f.updatedID = accountID
 
-	return nil
+	return f.updateErr
 }
 
 func (*fakeAccountRepo) SaveResetToken(context.Context, uint, string, time.Time) error {
@@ -627,6 +630,7 @@ func testLoginLooseBody(t *testing.T) {
 func TestSessionHandler_Logout(t *testing.T) {
 	t.Run("currentuserが無いと401でUseCaseを呼ばない", testLogoutWithoutCurrentUser)
 	t.Run("認証済みで200", testLogoutAuthenticated)
+	t.Run("LogoutUseCaseが失敗すると500でCookieを削除しない", testLogoutUseCaseFails)
 }
 
 // currentuserが無いと401でUseCaseを呼ばない
@@ -667,5 +671,23 @@ func testLogoutAuthenticated(t *testing.T) {
 	c := accessTokenCookie(w)
 	if c == nil || c.Value != "" || c.MaxAge >= 0 || c.Path != "/" {
 		t.Errorf("Cookie = %+v, want 値が空・Path /・MaxAge が負（削除）", c)
+	}
+}
+
+// LogoutUseCaseが失敗すると500でCookieを削除しない
+func testLogoutUseCaseFails(t *testing.T) {
+	env := newSessionEnv(t, false)
+	env.accounts.updateErr = errors.New("db down")
+
+	w := do(env.router, http.MethodDelete, logoutPath, "")
+
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500（%s）", w.Code, w.Body.String())
+	}
+	if env.accounts.updateCalls != 1 {
+		t.Errorf("UpdateJTI() = %d回, want 1回", env.accounts.updateCalls)
+	}
+	if c := accessTokenCookie(w); c != nil {
+		t.Errorf("Cookie = %v, want 操作しない（ログアウトに失敗したのでCookieを消さない）", c)
 	}
 }
