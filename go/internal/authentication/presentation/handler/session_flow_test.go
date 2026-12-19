@@ -112,7 +112,8 @@ func findOrInsertTeacherRole(t *testing.T, tx *gorm.DB) uint {
 	t.Helper()
 
 	var ids []uint
-	if err := tx.Raw("SELECT id FROM user_roles WHERE name = ?", teacherRole).Scan(&ids).Error; err != nil {
+	err := tx.Raw("SELECT id FROM user_roles WHERE name = ?", teacherRole).Scan(&ids).Error
+	if err != nil {
 		t.Fatalf("ロールの検索に失敗しました: %v", err)
 	}
 	if len(ids) > 0 {
@@ -248,7 +249,8 @@ func testFlowDeletedAccountToken(t *testing.T) {
 	env := newFlowEnv(t)
 	token := env.loginToken(t)
 
-	if err := env.tx.Exec("UPDATE users SET deleted_at = NOW() WHERE id = ?", env.accountID).Error; err != nil {
+	err := env.tx.Exec("UPDATE users SET deleted_at = NOW() WHERE id = ?", env.accountID).Error
+	if err != nil {
 		t.Fatalf("退会の更新に失敗しました: %v", err)
 	}
 

@@ -95,7 +95,8 @@ func testIssueClaims(t *testing.T) {
 // 有効期限は発行から1日で戻り値のExpiresAtと一致する
 func testIssueExpiresAt(t *testing.T) {
 	before := time.Now()
-	raw, expiresAt, err := security.NewJWTTokenIssuer(jwtTestSecret).Issue(context.Background(), 7, "jti-1")
+	issuer := security.NewJWTTokenIssuer(jwtTestSecret)
+	raw, expiresAt, err := issuer.Issue(context.Background(), 7, "jti-1")
 	if err != nil {
 		t.Fatalf("Issue() error = %v", err)
 	}

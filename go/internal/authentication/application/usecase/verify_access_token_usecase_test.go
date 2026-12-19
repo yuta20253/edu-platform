@@ -78,7 +78,9 @@ func testVerifyValid(t *testing.T) {
 
 	got := f.execute(t)
 
-	want := dto.VerifyAccessTokenResult{Valid: true, AccountID: 7, RoleName: valueobject.RoleNameTeacher}
+	want := dto.VerifyAccessTokenResult{
+		Valid: true, AccountID: 7, RoleName: valueobject.RoleNameTeacher,
+	}
 	if got != want {
 		t.Errorf("Execute() = %+v, want %+v", got, want)
 	}
