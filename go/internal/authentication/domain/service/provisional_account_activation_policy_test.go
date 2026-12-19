@@ -45,17 +45,21 @@ func newProvisionalAccount(t *testing.T, mutate func(*entity.NewAccountInput)) *
 	return account
 }
 
-func TestProvisionalAccountActivationPolicy_Authorize(t *testing.T) {
+type authorizeCase struct {
+	name       string
+	account    *entity.Account
+	schoolID   uint
+	schoolCode string
+	wantErr    error
+}
+
+func authorizeCases(t *testing.T) []authorizeCase {
+	t.Helper()
+
 	activatedAt := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	otherSchoolID := otherPolicyHighSchoolID
 
-	tests := []struct {
-		name       string
-		account    *entity.Account
-		schoolID   uint
-		schoolCode string
-		wantErr    error
-	}{
+	return []authorizeCase{
 		{
 			name: "すべて満たせばnil", account: newProvisionalAccount(t, nil),
 			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
@@ -94,6 +98,10 @@ func TestProvisionalAccountActivationPolicy_Authorize(t *testing.T) {
 			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
 		},
 	}
+}
+
+func TestProvisionalAccountActivationPolicy_Authorize(t *testing.T) {
+	tests := authorizeCases(t)
 
 	studentNumber, err := valueobject.NewStudentNumber(policyStudentNumber)
 	if err != nil {

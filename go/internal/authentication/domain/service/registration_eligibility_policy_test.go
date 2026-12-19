@@ -11,23 +11,27 @@ import (
 
 func uintPtr(v uint) *uint { return &v }
 
-func TestRegistrationEligibilityPolicy_Validate(t *testing.T) {
+type validateCase struct {
+	name          string
+	roleName      string
+	highSchoolID  *uint
+	gradeID       *uint
+	studentNumber *valueobject.StudentNumber
+	highSchoolOK  bool
+	gradeOK       bool
+	csvManaged    bool
+	wantErr       error
+}
+
+func validateCases(t *testing.T) []validateCase {
+	t.Helper()
+
 	studentNumber, err := valueobject.NewStudentNumber("ABC-123")
 	if err != nil {
 		t.Fatalf("NewStudentNumber() error = %v", err)
 	}
 
-	tests := []struct {
-		name          string
-		roleName      string
-		highSchoolID  *uint
-		gradeID       *uint
-		studentNumber *valueobject.StudentNumber
-		highSchoolOK  bool
-		gradeOK       bool
-		csvManaged    bool
-		wantErr       error
-	}{
+	return []validateCase{
 		{
 			name: "studentで高校・学年が揃えば成功", roleName: valueobject.RoleNameStudent,
 			highSchoolID: uintPtr(1), gradeID: uintPtr(2), highSchoolOK: true, gradeOK: true,
@@ -72,6 +76,10 @@ func TestRegistrationEligibilityPolicy_Validate(t *testing.T) {
 			csvManaged: true,
 		},
 	}
+}
+
+func TestRegistrationEligibilityPolicy_Validate(t *testing.T) {
+	tests := validateCases(t)
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
