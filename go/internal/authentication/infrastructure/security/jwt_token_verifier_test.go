@@ -43,7 +43,7 @@ func signToken(t *testing.T, method jwt.SigningMethod, key any, claims jwt.MapCl
 	return token
 }
 
-// validClaims は、Rails現行が発行するclaimと同じ形の、有効なclaimを返します。
+// validClaims は、移行前のバックエンドが発行していたclaimと同じ形（aud が null）の、有効なclaimを返します。
 func validClaims() jwt.MapClaims {
 	now := time.Now()
 

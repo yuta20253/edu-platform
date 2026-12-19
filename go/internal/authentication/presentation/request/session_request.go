@@ -24,7 +24,7 @@ const (
 )
 
 // emailPattern は、ログインのメールアドレスの形式です。
-// Rubyの URI::MailTo::EMAIL_REGEXP と同じ規則で、@の前後とも ASCII の英数字・記号だけを許します
+// HTML標準のメールアドレスの形式と同じ規則で、@の前後とも ASCII の英数字・記号だけを許します
 // （a@b・user@localhost・.a@b.com・a.@b.com は通り、日本語・引用符・空白を含むものは通りません）。
 // \A・\z は、Go の regexp でも文字列全体への一致を表します。
 // binding:"email" は a@b などを拒否し、既存のアカウントがログインできなくなるため使いません。
