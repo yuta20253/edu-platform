@@ -12,11 +12,11 @@ import (
 )
 
 const (
-	policyHighSchoolID   = uint(10)
-	policySchoolCode     = "ABC"
-	policyStudentNumber  = "ABC-001"
-	otherPolicyHighSchoolID  = uint(11)
-	otherPolicySchoolCode = "XYZ"
+	policyHighSchoolID      = uint(10)
+	policySchoolCode        = "ABC"
+	policyStudentNumber     = "ABC-001"
+	otherPolicyHighSchoolID = uint(11)
+	otherPolicySchoolCode   = "XYZ"
 )
 
 // newProvisionalAccount は、仮アカウント（招待待ちで未有効化）を返します。mutate で入力を変えられます。
