@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"strings"
 
 	"github.com/go-playground/validator/v10"
 
@@ -91,6 +92,8 @@ func (e *loginValidationError) Messages() []string { return e.messages }
 // 入力に不備があれば、422のエラーを返します。
 // メールアドレスが未入力のときは「入力してください」と「不正です」の両方、
 // 形式が不正なときは「不正です」だけを返します。
+// email・password は、空白（全角空白・タブ・改行を含む）だけの値も未入力として扱います。
+// 形式の検証と照合には、トリムしない元の値を使います。
 // 本文が空（io.EOF）と、最上位がオブジェクトでない場合（配列・文字列など。*json.UnmarshalTypeError）は、
 // 空のリクエストとして、すべて未入力として検証を続けます。
 // JSONとして読めない場合は、バインドのエラーの内容を1件の入力エラーにします。
@@ -114,13 +117,13 @@ func (r LoginRequest) Validate(bindErr error) error {
 		messages = append(messages, message)
 	}
 
-	if r.Email == "" {
+	if strings.TrimSpace(r.Email) == "" {
 		add(fieldEmail, emailBlankMessage)
 	}
 	if !emailFormat.MatchString(r.Email) {
 		add(fieldEmail, emailInvalidMessage)
 	}
-	if r.Password == "" {
+	if strings.TrimSpace(r.Password) == "" {
 		add(fieldPassword, passwordBlankMessage)
 	}
 
