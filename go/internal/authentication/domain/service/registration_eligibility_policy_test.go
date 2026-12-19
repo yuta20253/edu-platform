@@ -56,7 +56,7 @@ func TestRegistrationEligibilityPolicy_Validate(t *testing.T) {
 			wantErr: domainerrors.ErrRegistrationRequirementNotMet,
 		},
 		{
-			name: "csv_managed校のstudentで生徒コードが無いとErrRegistrationRequirementNotMet",
+			name:     "csv_managed校のstudentで生徒コードが無いとErrRegistrationRequirementNotMet",
 			roleName: valueobject.RoleNameStudent, highSchoolID: uintPtr(1), highSchoolOK: true,
 			csvManaged: true, wantErr: domainerrors.ErrRegistrationRequirementNotMet,
 		},
