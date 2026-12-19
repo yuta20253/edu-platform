@@ -224,6 +224,12 @@ func definition(t testing.TB, table Table) (string, []Table) {
 		return highSchoolsDDL, []Table{Prefectures}
 	case Grades:
 		return gradesDDL, []Table{HighSchools}
+	case SchoolClasses:
+		return schoolClassesDDL, []Table{Grades}
+	case UserRoles:
+		return userRolesDDL, nil
+	case Users:
+		return usersDDL, []Table{Addresses, Grades, HighSchools, SchoolClasses, UserRoles}
 	default:
 		t.Fatalf("テーブル%sの定義がありません", table)
 
