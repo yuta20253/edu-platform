@@ -154,6 +154,21 @@ func TestAccountRepository_ActivateProvisionalAccount(t *testing.T) {
 			t.Errorf("row = %+v", row)
 		}
 	})
+
+	t.Run("メールアドレスの重複はErrEmailAlreadyTaken", func(t *testing.T) {
+		db, r := setup(t)
+		other := insertUser(t, db, r, nil)
+		id := insertUser(t, db, r, map[string]any{"password_reset_required": true})
+
+		err := gormrepo.NewAccountRepository(db).ActivateProvisionalAccount(
+			context.Background(), id, repository.ActivateAccountParams{
+				Email: mustEmail(t, reload(t, db, other).Email), PasswordHash: "hash-2",
+				Name: "山田", NameKana: "ヤマダ", ActivatedAt: time.Now().UTC(),
+			})
+		if !errors.Is(err, domainerrors.ErrEmailAlreadyTaken) {
+			t.Errorf("ActivateProvisionalAccount() error = %v, want ErrEmailAlreadyTaken", err)
+		}
+	})
 }
 
 func TestAccountRepository_UpdateJTI(t *testing.T) {
