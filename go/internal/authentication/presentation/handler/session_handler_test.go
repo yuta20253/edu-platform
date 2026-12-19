@@ -579,6 +579,22 @@ func testLoginLooseBody(t *testing.T) {
 			http.StatusUnauthorized, nil,
 		},
 		{"JSONとして壊れた本文", `not json`, http.StatusUnprocessableEntity, nil},
+		{
+			"最上位が配列なら未入力", `[1]`, http.StatusUnprocessableEntity,
+			[]string{emailBlank, emailInvalid, passBlank},
+		},
+		{
+			"最上位が文字列なら未入力", `"s"`, http.StatusUnprocessableEntity,
+			[]string{emailBlank, emailInvalid, passBlank},
+		},
+		{
+			"最上位が数値なら未入力", `1`, http.StatusUnprocessableEntity,
+			[]string{emailBlank, emailInvalid, passBlank},
+		},
+		{
+			"最上位が真偽値なら未入力", `true`, http.StatusUnprocessableEntity,
+			[]string{emailBlank, emailInvalid, passBlank},
+		},
 	}
 
 	for _, tt := range tests {
@@ -595,7 +611,8 @@ func testLoginLooseBody(t *testing.T) {
 					t.Errorf("errors = %v, want %v", got, tt.want)
 				}
 			}
-			if strings.Contains(w.Body.String(), "json:") || strings.Contains(w.Body.String(), "EOF") {
+			if strings.Contains(w.Body.String(), "json:") || strings.Contains(w.Body.String(), "EOF") ||
+				strings.Contains(w.Body.String(), "cannot unmarshal") {
 				t.Errorf("内部のエラー名が漏れている: %s", w.Body.String())
 			}
 		})
