@@ -1,9 +1,13 @@
 // Package usecase は authentication Context のUseCaseと、複数のUseCaseが使う共通のApplication要素を定義します。
 package usecase
 
-import "log/slog"
+import (
+	"log/slog"
+	"net/http"
+)
 
 // UnauthorizedError は、401を返すエラーを表す AppError です。
+// Rails現行が422以外（401）を返すエラーのため、共通の apperror ではなく、返す本Contextに定義します。
 type UnauthorizedError struct {
 	message string
 }
@@ -13,11 +17,11 @@ func NewUnauthorizedError(message string) *UnauthorizedError {
 	return &UnauthorizedError{message: message}
 }
 
-// Error はメッセージを返します。
-func (e *UnauthorizedError) Error() string { return "" }
+// Error は、生成時に渡したメッセージを返します。
+func (e *UnauthorizedError) Error() string { return e.message }
 
-// StatusCode はHTTPステータスを返します。
-func (e *UnauthorizedError) StatusCode() int { return 0 }
+// StatusCode は、401を返します。
+func (e *UnauthorizedError) StatusCode() int { return http.StatusUnauthorized }
 
-// LogLevel はログレベルを返します。
-func (e *UnauthorizedError) LogLevel() slog.Level { return slog.LevelError }
+// LogLevel は、slog.LevelInfo を返します。
+func (e *UnauthorizedError) LogLevel() slog.Level { return slog.LevelInfo }
