@@ -117,6 +117,7 @@ func buildDSN(cfg *config.Config) string {
 // スロークエリの閾値（200ms）は既定のロガーと同じです。ただし、SQLのパラメータの値
 // （メールアドレス・パスワードのハッシュなど）をログに出さないよう、値の代わりに ? を出します。
 // レコードが見つからないだけのエラーも出力しません。
+// 本番のログ基盤で扱いやすいよう、色の制御文字（ANSIエスケープ）は付けません。
 // 一意制約違反のエラー文には重複した値（メールアドレスなど）が含まれるため、
 // 一意制約違反のログは出力しません。
 func gormLogger(w io.Writer) logger.Interface {
@@ -126,7 +127,7 @@ func gormLogger(w io.Writer) logger.Interface {
 			LogLevel:                  logger.Warn,
 			IgnoreRecordNotFoundError: true,
 			ParameterizedQueries:      true,
-			Colorful:                  true,
+			Colorful:                  false,
 		})}
 }
 
