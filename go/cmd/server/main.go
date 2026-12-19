@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -17,6 +18,7 @@ import (
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
 
+	"github.com/yuta20253/edu-platform/go/internal/masterdata"
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
 	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue"
 	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue/worker"
@@ -66,7 +68,7 @@ func main() {
 	jobWorker := worker.NewWorker(db, logger, newJobHandlers(userCtx))
 	go jobWorker.Run(workerCtx, workerInterval)
 
-	router := newRouter(logger)
+	router := newRouter(logger, db)
 
 	if err := router.Run(":" + cfg.Port); err != nil {
 		logger.Error("failed to run server", "error", err)
@@ -128,16 +130,27 @@ func connectDB(dsn string) (*gorm.DB, error) {
 	return db, nil
 }
 
-// newRouter は共通ミドルウェアのみを登録したルーターを返します。
+// newRouter は共通ミドルウェアを登録し、/api/v1 に各Contextのルートを登録したルーターを返します。
 // ErrorHandler は AccessLogger の次に登録します。CORSミドルウェアは登録しません。
-func newRouter(logger *slog.Logger) *gin.Engine {
+func newRouter(logger *slog.Logger, db *gorm.DB) *gin.Engine {
 	router := gin.New()
 	router.Use(
 		middleware.AccessLogger(logger),
 		middleware.ErrorHandler(logger),
 	)
 
+	api := router.Group("/api/v1")
+	// 認証ミドルウェア（AuthMiddleware）が実装されたら、rejectAllRequests を実物に差し替える
+	masterdata.NewContext(db, logger).RegisterRoutes(api, rejectAllRequests)
+
 	return router
+}
+
+// rejectAllRequests は、常に401で中断する仮の認証ミドルウェアです。
+// 認証ミドルウェアが実装されるまでの間、認証が必要なルートが認証なしで公開されないようにします。
+// 認証ミドルウェアが実装されたら実物に差し替えます。公開前に差し替える必要があります。
+func rejectAllRequests(c *gin.Context) {
+	c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"errors": []string{"ログインしてください"}})
 }
 
 // signalContext は、SIGINT・SIGTERM を受けると取り消される ctx を返します。
