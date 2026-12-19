@@ -15,8 +15,8 @@ const (
 	policyHighSchoolID   = uint(10)
 	policySchoolCode     = "ABC"
 	policyStudentNumber  = "ABC-001"
-	otherPolicySchoolID  = uint(11)
-	otherPolicySchoolCde = "XYZ"
+	otherPolicyHighSchoolID  = uint(11)
+	otherPolicySchoolCode = "XYZ"
 )
 
 // newProvisionalAccount は、仮アカウント（招待待ちで未有効化）を返します。mutate で入力を変えられます。
@@ -47,7 +47,7 @@ func newProvisionalAccount(t *testing.T, mutate func(*entity.NewAccountInput)) *
 
 func TestProvisionalAccountActivationPolicy_Authorize(t *testing.T) {
 	activatedAt := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	otherSchoolID := otherPolicySchoolID
+	otherSchoolID := otherPolicyHighSchoolID
 
 	tests := []struct {
 		name       string
@@ -88,7 +88,7 @@ func TestProvisionalAccountActivationPolicy_Authorize(t *testing.T) {
 		},
 		{
 			name: "学校コード不一致ならErrStudentNumberSchoolMismatch", account: newProvisionalAccount(t, nil),
-			schoolID: policyHighSchoolID, schoolCode: otherPolicySchoolCde,
+			schoolID: policyHighSchoolID, schoolCode: otherPolicySchoolCode,
 			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
 		},
 	}
