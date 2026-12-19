@@ -356,6 +356,9 @@ func runNormalRegistrationCases(t *testing.T) {
 	t.Run("通常登録でteacherが作成される", testRegisterTeacher)
 	t.Run("通常登録でadminが作成される", testRegisterAdmin)
 	t.Run("通常登録でパスワードがハッシュ化されて作成される", testRegisterHashesPassword)
+	t.Run("生徒が空白だけの生徒コードを送っても通常登録になる", testRegisterBlankStudentNumber)
+	t.Run("csv_managed校の生徒が空白だけの生徒コードを送るとErrRegistrationRequirementNotMet",
+		testRegisterBlankStudentNumberCSV)
 	t.Run("管理者は高校・学年を送っても保存されない", testRegisterAdminDropsSchool)
 	t.Run("生徒以外が生徒コードを送っても通常登録になる", testRegisterNonStudentIgnoresStudentNumber)
 	t.Run("パスワード確認不一致でErrPasswordConfirmationMismatch", testRegisterPasswordMismatch)
@@ -445,6 +448,39 @@ func testRegisterHashesPassword(t *testing.T) {
 
 	if got := f.accounts.createParams.PasswordHash; got != "hashed:"+registerPassword {
 		t.Errorf("PasswordHash = %q, want %q", got, "hashed:"+registerPassword)
+	}
+}
+
+// 生徒が空白だけの生徒コードを送っても通常登録になる
+func testRegisterBlankStudentNumber(t *testing.T) {
+	for _, blank := range []string{"", " ", "　", " \t\n"} {
+		f := newRegisterFixture(t).nonCSV()
+		cmd := baseCommand(valueobject.RoleNameStudent)
+		cmd.StudentNumber = ptr(blank)
+
+		result := f.execute(t, cmd)
+
+		if result.Activated || f.accounts.findCalls != 0 || f.accounts.createCalls != 1 {
+			t.Errorf("生徒コード %q: Activated=%v・Find %d回・Create %d回, want 通常登録（false・0回・1回）",
+				blank, result.Activated, f.accounts.findCalls, f.accounts.createCalls)
+		}
+	}
+}
+
+// csv_managed校の生徒が空白だけの生徒コードを送るとErrRegistrationRequirementNotMet
+func testRegisterBlankStudentNumberCSV(t *testing.T) {
+	for _, blank := range []string{"", " ", "　"} {
+		f := newRegisterFixture(t)
+		cmd := baseCommand(valueobject.RoleNameStudent)
+		cmd.StudentNumber = ptr(blank)
+
+		_, err := f.useCase.Execute(context.Background(), cmd)
+
+		if !errors.Is(err, domainerrors.ErrRegistrationRequirementNotMet) ||
+			f.accounts.findCalls != 0 || f.accounts.createCalls != 0 {
+			t.Errorf("生徒コード %q: error = %v・Find %d回・Create %d回, want NotMet・0回・0回",
+				blank, err, f.accounts.findCalls, f.accounts.createCalls)
+		}
 	}
 }
 

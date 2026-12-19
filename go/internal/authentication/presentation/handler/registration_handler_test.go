@@ -252,6 +252,7 @@ func TestRegistrationHandler_SignUp(t *testing.T) {
 	t.Run("メールアドレスの形式不正で422", testSignUpInvalidEmail)
 	t.Run("氏名カナがカタカナでないと422", testSignUpNameKanaNotKatakana)
 	t.Run("生徒コードの形式不正で422", testSignUpInvalidStudentNumber)
+	t.Run("空白だけの生徒コードは形式不正にならず通常登録になる", testSignUpBlankStudentNumber)
 	t.Run("パスワード未入力で422", testSignUpPasswordBlank)
 	t.Run("必須項目が未入力だとすべて422で返す", testSignUpRequiredFields)
 	t.Run("氏名・氏名カナが未入力でもUseCaseへ渡る", testSignUpNamesOptional)
@@ -421,6 +422,22 @@ func testSignUpInvalidStudentNumber(t *testing.T) {
 		if w.Code != http.StatusUnprocessableEntity || !reflect.DeepEqual(errorMessages(t, w), want) {
 			t.Errorf("student_number %q: status=%d errors=%v, want 422・%v",
 				number, w.Code, errorMessages(t, w), want)
+		}
+	}
+}
+
+// 空白だけの生徒コードは形式不正にならず通常登録になる
+func testSignUpBlankStudentNumber(t *testing.T) {
+	for _, blank := range []string{"", " ", "　"} {
+		env := newSignUpEnv(t)
+		fields := with(teacherFields(), "user_role_name", "student")
+		fields["student_number"] = blank
+
+		w := do(env.router, http.MethodPost, studentSignUpPath, signUpBody(t, fields))
+
+		if w.Code != http.StatusCreated || env.accounts.createCalls != 1 || env.notifier.calls != 0 {
+			t.Errorf("student_number %q: status=%d Create %d回 通知 %d回, want 201・通常登録",
+				blank, w.Code, env.accounts.createCalls, env.notifier.calls)
 		}
 	}
 }
