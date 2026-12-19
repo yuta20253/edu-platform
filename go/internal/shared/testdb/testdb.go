@@ -32,6 +32,12 @@ const (
 	HighSchools Table = "high_schools"
 	// Grades は grades テーブルです。
 	Grades Table = "grades"
+	// SchoolClasses は school_classes テーブルです。
+	SchoolClasses Table = "school_classes"
+	// UserRoles は user_roles テーブルです。
+	UserRoles Table = "user_roles"
+	// Users は users テーブルです。
+	Users Table = "users"
 )
 
 // RequireDSN は、環境変数 TEST_DATABASE_DSN を返します。

@@ -403,3 +403,186 @@ func TestCreateTables_AcceptsExistingTableWithAllColumns(t *testing.T) {
 	// 列が揃っていれば、2回目以降は何も起こらない
 	testdb.CreateTables(t, db, testdb.Grades, testdb.Addresses)
 }
+
+type foreignKeyInfo struct {
+	Column     string `gorm:"column:COLUMN_NAME"`
+	RefTable   string `gorm:"column:REFERENCED_TABLE_NAME"`
+	Constraint string `gorm:"column:CONSTRAINT_NAME"`
+}
+
+// mustForeignKeys は、外部キー名ごとの（列, 参照先テーブル）を返します。
+func mustForeignKeys(t *testing.T, db *gorm.DB, table string) map[string][2]string {
+	t.Helper()
+
+	var rows []foreignKeyInfo
+	err := db.Raw(
+		"SELECT COLUMN_NAME, REFERENCED_TABLE_NAME, CONSTRAINT_NAME"+
+			" FROM information_schema.KEY_COLUMN_USAGE"+
+			" WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND REFERENCED_TABLE_NAME IS NOT NULL",
+		table,
+	).Scan(&rows).Error
+	if err != nil {
+		t.Fatalf("%sの外部キーの取得に失敗しました: %v", table, err)
+	}
+
+	got := make(map[string][2]string, len(rows))
+	for _, r := range rows {
+		got[r.Constraint] = [2]string{r.Column, r.RefTable}
+	}
+
+	return got
+}
+
+func TestCreateTables_UsersTables(t *testing.T) {
+	t.Run("新しいテーブルが作られる", testUsersTablesAreCreated)
+	t.Run("参照先が先に作られる", testUsersReferencedTablesAreCreatedFirst)
+	t.Run("usersがschema.rbと同じ列・NULL可否・既定値・一意制約・外部キーを持つ", testUsersMatchesSchema)
+}
+
+// 新しいテーブルが作られる
+func testUsersTablesAreCreated(t *testing.T) {
+	db := openScratchDB(t)
+	testdb.CreateTables(t, db, testdb.SchoolClasses, testdb.UserRoles, testdb.Users)
+
+	for _, table := range []string{"school_classes", "user_roles", "users"} {
+		if !mustTableExists(t, db, table) {
+			t.Errorf("CreateTables後に%sが存在しません", table)
+		}
+	}
+}
+
+// 参照先が先に作られる
+func testUsersReferencedTablesAreCreatedFirst(t *testing.T) {
+	db := openScratchDB(t)
+	// 参照先は呼び出しで指定しない。先に作られていなければ外部キーの定義でDDLが失敗する
+	testdb.CreateTables(t, db, testdb.Users)
+
+	for _, table := range []string{
+		"grades", "high_schools", "addresses", "prefectures", "user_roles", "school_classes", "users",
+	} {
+		if !mustTableExists(t, db, table) {
+			t.Errorf("Usersの指定で参照先の%sが作られていません", table)
+		}
+	}
+}
+
+// usersColumn は、users テーブルの1列の期待する定義です。
+type usersColumn struct {
+	column string
+	typ    string
+	null   bool
+	deflt  *string
+}
+
+// usersColumns は、Railsの db/schema.rb の users の列です。
+var usersColumns = []usersColumn{
+	{column: "id", typ: "bigint"},
+	{column: "email", typ: "varchar(255)"},
+	{column: "encrypted_password", typ: "varchar(255)"},
+	{column: "reset_password_token", typ: "varchar(255)", null: true},
+	{column: "reset_password_sent_at", typ: "datetime(6)", null: true},
+	{column: "remember_created_at", typ: "datetime(6)", null: true},
+	{column: "name", typ: "varchar(100)", null: true},
+	{column: "name_kana", typ: "varchar(100)", null: true},
+	{column: "user_role_id", typ: "bigint", null: true},
+	{column: "jti", typ: "varchar(255)"},
+	{column: "deleted_at", typ: "datetime(6)", null: true},
+	{column: "created_at", typ: "datetime(6)"},
+	{column: "updated_at", typ: "datetime(6)"},
+	{column: "high_school_id", typ: "bigint", null: true},
+	{column: "address_id", typ: "bigint", null: true},
+	{column: "grade_id", typ: "bigint", null: true},
+	{column: "password_reset_required", typ: "tinyint(1)", deflt: ptr("0")},
+	{column: "activated_at", typ: "datetime(6)", null: true},
+	{column: "school_class_id", typ: "bigint", null: true},
+	{column: "student_number", typ: "varchar(255)", null: true},
+}
+
+// usersがschema.rbと同じ列・NULL可否・既定値・一意制約・外部キーを持つ
+func testUsersMatchesSchema(t *testing.T) {
+	db := openScratchDB(t)
+	testdb.CreateTables(t, db, testdb.Users)
+
+	requireUsersColumns(t, db)
+	requireUsersKeys(t, db)
+	requireUserRolesAndSchoolClasses(t, db)
+}
+
+func requireUsersColumns(t *testing.T, db *gorm.DB) {
+	t.Helper()
+
+	columns := mustColumns(t, db, "users")
+	if len(columns) != len(usersColumns) {
+		t.Errorf("usersの列数 = %d, want %d", len(columns), len(usersColumns))
+	}
+	for _, want := range usersColumns {
+		got, ok := columns[want.column]
+		if !ok {
+			t.Errorf("usersに列%sがありません", want.column)
+
+			continue
+		}
+		wantNull := "NO"
+		if want.null {
+			wantNull = "YES"
+		}
+		if got.ColumnType != want.typ || got.IsNullable != wantNull {
+			t.Errorf("users.%s = %s・NULL可%s, want %s・NULL可%s",
+				want.column, got.ColumnType, got.IsNullable, want.typ, wantNull)
+		}
+		if (got.ColumnDefault == nil) != (want.deflt == nil) ||
+			(want.deflt != nil && *got.ColumnDefault != *want.deflt) {
+			t.Errorf("users.%s の既定値 = %v, want %v", want.column, got.ColumnDefault, want.deflt)
+		}
+	}
+}
+
+func requireUsersKeys(t *testing.T, db *gorm.DB) {
+	t.Helper()
+
+	uniques := mustUniqueIndexColumns(t, db, "users")
+	for _, want := range []string{"email", "jti", "reset_password_token", "student_number"} {
+		if !uniques[want] {
+			t.Errorf("usersの一意インデックス = %v, want %qを含む", uniques, want)
+		}
+	}
+
+	wantFKs := map[string][2]string{
+		"fk_rails_eb2fc738e4": {"address_id", "addresses"},
+		"fk_rails_6bdbc6c887": {"grade_id", "grades"},
+		"fk_rails_b118942d0f": {"high_school_id", "high_schools"},
+		"fk_rails_cd47c15ffb": {"school_class_id", "school_classes"},
+		"fk_rails_fa83e8f093": {"user_role_id", "user_roles"},
+	}
+	gotFKs := mustForeignKeys(t, db, "users")
+	if len(gotFKs) != len(wantFKs) {
+		t.Errorf("usersの外部キー = %v, want %v", gotFKs, wantFKs)
+	}
+	for name, want := range wantFKs {
+		if gotFKs[name] != want {
+			t.Errorf("usersの外部キー%s = %v, want %v", name, gotFKs[name], want)
+		}
+	}
+}
+
+// requireUserRolesAndSchoolClasses は、users の参照先として付随して作られる2つのテーブルも、
+// schema.rbと同じ定義であることを確かめます。
+func requireUserRolesAndSchoolClasses(t *testing.T, db *gorm.DB) {
+	t.Helper()
+
+	roleColumns := mustColumns(t, db, "user_roles")
+	if name := roleColumns["name"]; name.ColumnType != "int" || name.IsNullable != "NO" ||
+		name.ColumnDefault == nil || *name.ColumnDefault != "1" {
+		t.Errorf("user_roles.name = %+v, want int NOT NULL DEFAULT 1", name)
+	}
+	if !mustUniqueIndexColumns(t, db, "user_roles")["name"] {
+		t.Error("user_rolesにnameの一意インデックスがありません")
+	}
+
+	wantClassFK := [2]string{"grade_id", "grades"}
+	if got := mustForeignKeys(t, db, "school_classes")["fk_rails_dd2c130d97"]; got != wantClassFK {
+		t.Errorf("school_classesの外部キーfk_rails_dd2c130d97 = %v, want %v", got, wantClassFK)
+	}
+}
+
+func ptr(s string) *string { return &s }
