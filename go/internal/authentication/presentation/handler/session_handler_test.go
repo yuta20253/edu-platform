@@ -323,6 +323,7 @@ func TestSessionHandler_Login(t *testing.T) {
 	t.Run("メール形式", testLoginEmailFormat)
 	t.Run("メール・パスワード未入力で422", testLoginRequiredFields)
 	t.Run("メール未入力と形式不正のメッセージ", testLoginValidationMessages)
+	t.Run("本文の型や空に対する入力エラー", testLoginLooseBody)
 }
 
 // 正常系
@@ -533,6 +534,69 @@ func testLoginValidationMessages(t *testing.T) {
 			}
 			if got := errorMessages(t, w); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("errors = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// 本文が空・キー無し・文字列以外でも、内部のエラー名を返さず入力エラーの文言にする
+func testLoginLooseBody(t *testing.T) {
+	const (
+		emailBlank   = "メールアドレスを入力してください"
+		emailInvalid = "メールアドレスが不正です"
+		passBlank    = "パスワードを入力してください"
+	)
+
+	tests := []struct {
+		name       string
+		body       string
+		wantStatus int
+		want       []string
+	}{
+		{"本文が空", ``, http.StatusUnprocessableEntity, []string{emailBlank, emailInvalid, passBlank}},
+		{
+			"emailとpasswordのキーが無い", `{"foo":1}`, http.StatusUnprocessableEntity,
+			[]string{emailBlank, emailInvalid, passBlank},
+		},
+		{
+			"emailが数値なら文字列として不正", `{"email":123,"password":"secret123"}`,
+			http.StatusUnprocessableEntity, []string{emailInvalid},
+		},
+		{
+			"emailが真偽値なら文字列として不正", `{"email":true,"password":"secret123"}`,
+			http.StatusUnprocessableEntity, []string{emailInvalid},
+		},
+		{
+			"emailがnullなら未入力", `{"email":null,"password":"secret123"}`,
+			http.StatusUnprocessableEntity, []string{emailBlank, emailInvalid},
+		},
+		{
+			"passwordがnullなら未入力", `{"email":"taro@example.com","password":null}`,
+			http.StatusUnprocessableEntity, []string{passBlank},
+		},
+		{
+			"passwordが数値なら文字列として有効", `{"email":"taro@example.com","password":123}`,
+			http.StatusUnauthorized, nil,
+		},
+		{"JSONとして壊れた本文", `not json`, http.StatusUnprocessableEntity, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := newSessionEnv(t, false)
+
+			w := do(env.router, http.MethodPost, loginPath, tt.body)
+
+			if w.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d（%s）", w.Code, tt.wantStatus, w.Body.String())
+			}
+			if tt.want != nil {
+				if got := errorMessages(t, w); !reflect.DeepEqual(got, tt.want) {
+					t.Errorf("errors = %v, want %v", got, tt.want)
+				}
+			}
+			if strings.Contains(w.Body.String(), "json:") || strings.Contains(w.Body.String(), "EOF") {
+				t.Errorf("内部のエラー名が漏れている: %s", w.Body.String())
 			}
 		})
 	}
