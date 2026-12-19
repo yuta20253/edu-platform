@@ -2,6 +2,7 @@ package gormrepo
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/entity"
@@ -33,3 +34,5 @@ func (r *accountRepository) UpdatePasswordAndConsumeResetToken(
 ) (bool, error) {
 	return false, errNotImplemented
 }
+
+var errNotImplemented = errors.New("未実装")
