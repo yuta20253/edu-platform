@@ -46,26 +46,32 @@ func (r *accountRepository) Create(
 	}
 
 	if err = r.conn(ctx).Create(&model).Error; err != nil {
-		return nil, convertWriteError(err, "アカウントの作成に失敗しました")
+		return nil, convertEmailDuplicate(err, "アカウントの作成に失敗しました")
 	}
 
 	return toEntity(model)
 }
 
 // ActivateProvisionalAccount は、仮アカウントを入力内容で更新し、activated_at を設定します。
+// メールアドレスの重複は ErrEmailAlreadyTaken へ変換します。
 func (r *accountRepository) ActivateProvisionalAccount(
 	ctx context.Context,
 	accountID uint,
 	params repository.ActivateAccountParams,
 ) error {
-	return r.update(ctx, accountID, map[string]any{
+	err := r.conn(ctx).Model(&UserModel{}).Where("id = ?", accountID).Updates(map[string]any{
 		"email":                   params.Email.String(),
 		"encrypted_password":      params.PasswordHash,
 		"name":                    params.Name,
 		"name_kana":               params.NameKana,
 		"activated_at":            params.ActivatedAt,
 		"password_reset_required": false,
-	}, "仮アカウントの有効化に失敗しました")
+	}).Error
+	if err != nil {
+		return convertEmailDuplicate(err, "仮アカウントの有効化に失敗しました")
+	}
+
+	return nil
 }
 
 // UpdateJTI は、jti のみを更新します。
@@ -106,7 +112,7 @@ func (r *accountRepository) UpdatePasswordAndConsumeResetToken(
 			"password_reset_required": passwordResetRequired,
 		})
 	if result.Error != nil {
-		return false, convertWriteError(result.Error, "パスワードの更新に失敗しました")
+		return false, fmt.Errorf("パスワードの更新に失敗しました: %w", result.Error)
 	}
 
 	return result.RowsAffected > 0, nil
@@ -120,15 +126,15 @@ func (r *accountRepository) update(
 ) error {
 	err := r.conn(ctx).Model(&UserModel{}).Where("id = ?", accountID).Updates(values).Error
 	if err != nil {
-		return convertWriteError(err, failureMessage)
+		return fmt.Errorf("%s: %w", failureMessage, err)
 	}
 
 	return nil
 }
 
-// convertWriteError は、メールアドレスの一意制約違反を ErrEmailAlreadyTaken へ変換します。
+// convertEmailDuplicate は、メールアドレスの一意制約違反を ErrEmailAlreadyTaken へ変換します。
 // jti・生徒コードなど他の一意制約違反は、メールアドレスの重複として扱いません。
-func convertWriteError(err error, message string) error {
+func convertEmailDuplicate(err error, message string) error {
 	var mysqlErr *mysqldriver.MySQLError
 	if errors.As(err, &mysqlErr) && mysqlErr.Number == mysqlDuplicateEntry &&
 		strings.HasSuffix(mysqlErr.Message, emailKeySuffix) {
