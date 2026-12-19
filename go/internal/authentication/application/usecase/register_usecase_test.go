@@ -729,7 +729,11 @@ func testActivateUsesSchoolCode(t *testing.T) {
 
 	_, err := f.useCase.Execute(context.Background(), activationCommand())
 
-	requireDomainError(t, err, domainerrors.ErrStudentNumberSchoolMismatch)
+	requireUnprocessable(t, err, wrongStudentCodeMsg)
+
+	if !errors.Is(err, domainerrors.ErrStudentNumberSchoolMismatch) {
+		t.Errorf("error = %v, want ErrStudentNumberSchoolMismatch", err)
+	}
 }
 
 // 有効化でActivatedAtが現在時刻で永続化される
