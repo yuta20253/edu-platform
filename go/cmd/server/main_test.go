@@ -17,6 +17,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/go-sql-driver/mysql"
+	gormmysql "gorm.io/driver/mysql"
+	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
@@ -179,6 +182,160 @@ func TestConnectDB(t *testing.T) {
 			}
 		})
 	}
+}
+
+func openWithGormLogger(t *testing.T, buf *bytes.Buffer) *gorm.DB {
+	t.Helper()
+
+	db, err := gorm.Open(gormmysql.Open(testdb.RequireDSN(t)), &gorm.Config{Logger: gormLogger(buf)})
+	if err != nil {
+		t.Fatalf("gorm.Open() error = %v", err)
+	}
+
+	t.Cleanup(func() {
+		if sqlDB, err := db.DB(); err == nil {
+			_ = sqlDB.Close()
+		}
+	})
+
+	return db
+}
+
+// assertUniqueViolationNotLogged は、一意制約違反のエラー文に含まれる値がログに出ないことを確かめます。
+func assertUniqueViolationNotLogged(t *testing.T, email string) {
+	t.Helper()
+
+	var buf bytes.Buffer
+
+	db := openWithGormLogger(t, &buf)
+
+	const table = "tmp_gormlogger_unique"
+
+	if err := db.Exec("CREATE TABLE " + table +
+		" (email VARCHAR(255) NOT NULL, UNIQUE KEY uq_email (email))").Error; err != nil {
+		t.Fatalf("CREATE TABLE error = %v", err)
+	}
+
+	t.Cleanup(func() { _ = db.Exec("DROP TABLE IF EXISTS " + table).Error })
+
+	insert := "INSERT INTO " + table + " (email) VALUES (?)"
+
+	if err := db.Exec(insert, email).Error; err != nil {
+		t.Fatalf("1回目のExec() error = %v", err)
+	}
+
+	var mysqlErr *mysql.MySQLError
+
+	err := db.Exec(insert, email).Error
+	if !errors.As(err, &mysqlErr) || mysqlErr.Number != 1062 {
+		t.Fatalf("2回目のExec() error = %v, want 一意制約違反(1062)", err)
+	}
+
+	if out := buf.String(); out != "" {
+		t.Errorf("一意制約違反がログに出ています: %q", out)
+	}
+
+	// LogMode(Debug が呼ぶ)を通した後も、一意制約違反は出力されない
+	if err := db.Debug().Exec(insert, email).Error; err == nil {
+		t.Fatalf("Debug()のExec() error = nil, want error")
+	}
+
+	if out := buf.String(); out != "" {
+		t.Errorf("LogMode後に一意制約違反がログに出ています: %q", out)
+	}
+}
+
+// assertSlowQueryLogged は、スロークエリのSQLが値を伏せてログに出ることを確かめます。
+func assertSlowQueryLogged(t *testing.T) {
+	t.Helper()
+
+	var buf bytes.Buffer
+
+	db := openWithGormLogger(t, &buf)
+
+	if err := db.Exec("SELECT SLEEP(?)", 0.3).Error; err != nil {
+		t.Fatalf("Exec() error = %v", err)
+	}
+
+	out := buf.String()
+	if !strings.Contains(out, "SLOW SQL") || !strings.Contains(out, "SELECT SLEEP(") {
+		t.Errorf("スロークエリが出ていません: %q", out)
+	}
+
+	if strings.Contains(out, "SLEEP(0.3)") {
+		t.Errorf("ログに値が出ています: %q", out)
+	}
+}
+
+// assertNoANSIEscape は、エラーのログに色の制御文字（ANSIエスケープ）が含まれないことを確かめます。
+func assertNoANSIEscape(t *testing.T) {
+	t.Helper()
+
+	var buf bytes.Buffer
+
+	db := openWithGormLogger(t, &buf)
+
+	err := db.Exec("INSERT INTO users (no_such_column) VALUES (?)", "a@example.com").Error
+	if err == nil {
+		t.Fatalf("Exec() error = nil, want error")
+	}
+
+	out := buf.String()
+	if out == "" {
+		t.Fatalf("エラーのSQLがログに出ていません")
+	}
+
+	if strings.Contains(out, "\x1b[") {
+		t.Errorf("ログに色の制御文字が含まれています: %q", out)
+	}
+}
+
+func TestGormLogger(t *testing.T) {
+	const (
+		email = "secret-user@example.com"
+		hash  = "$2a$12$secretpasswordhashvalue"
+	)
+
+	t.Run("SQLのログに値が出ず見つからない行のエラーも出ない", func(t *testing.T) {
+		var buf bytes.Buffer
+
+		db := openWithGormLogger(t, &buf)
+
+		var row map[string]any
+
+		err := db.Table("information_schema.tables").Where("table_name = ?", email).Take(&row).Error
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			t.Fatalf("Take() error = %v, want %v", err, gorm.ErrRecordNotFound)
+		}
+
+		if buf.Len() != 0 {
+			t.Errorf("見つからないだけでログが出ています: %q", buf.String())
+		}
+
+		err = db.Exec("INSERT INTO users (no_such_column, no_such_hash) VALUES (?, ?)",
+			email, hash).Error
+		if err == nil {
+			t.Fatalf("Exec() error = nil, want error")
+		}
+
+		out := buf.String()
+		if !strings.Contains(out, "INSERT INTO users") {
+			t.Errorf("エラーのSQLが出ていません: %q", out)
+		}
+
+		for _, secret := range []string{email, hash} {
+			if strings.Contains(out, secret) {
+				t.Errorf("ログに値 %q が出ています: %q", secret, out)
+			}
+		}
+	})
+
+	t.Run("ログに色の制御文字（ANSIエスケープ）が含まれない", assertNoANSIEscape)
+
+	t.Run("一意制約違反のエラー文に含まれる値がログに出ない",
+		func(t *testing.T) { assertUniqueViolationNotLogged(t, email) })
+
+	t.Run("スロークエリのSQLは値を伏せてログに出る", assertSlowQueryLogged)
 }
 
 func TestUnimplementedDependencies(t *testing.T) {
