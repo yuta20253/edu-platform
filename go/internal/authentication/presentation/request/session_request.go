@@ -2,7 +2,10 @@
 package request
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"io"
 	"regexp"
 
 	"github.com/go-playground/validator/v10"
@@ -41,6 +44,40 @@ type LoginRequest struct {
 	Password string `json:"password" binding:"required"`
 }
 
+// UnmarshalJSON は、email・password を文字列として読みます。
+// 文字列以外（数値・真偽値など）は JSON 上の表記のまま文字列に変換し、null と省略は空文字にします。
+// 型の不一致をデコードエラーにせず、形式の検証で入力エラーにするためです。
+func (r *LoginRequest) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Email    json.RawMessage `json:"email"`
+		Password json.RawMessage `json:"password"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err //nolint:wrapcheck // デコードのエラーをそのまま返す
+	}
+
+	r.Email = rawToString(raw.Email)
+	r.Password = rawToString(raw.Password)
+
+	return nil
+}
+
+// rawToString は、JSONの値を文字列にします。文字列はその内容、null・省略は空文字、
+// それ以外は JSON 上の表記です。
+func rawToString(raw json.RawMessage) string {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || string(trimmed) == "null" {
+		return ""
+	}
+
+	var str string
+	if json.Unmarshal(trimmed, &str) == nil {
+		return str
+	}
+
+	return string(trimmed)
+}
+
 // loginValidationError は、422を返し、errors に入力エラーの文言をすべて並べるエラーです。
 type loginValidationError struct {
 	*apperror.ValidationError
@@ -54,10 +91,11 @@ func (e *loginValidationError) Messages() []string { return e.messages }
 // 入力に不備があれば、422のエラーを返します。
 // メールアドレスが未入力のときは「入力してください」と「不正です」の両方、
 // 形式が不正なときは「不正です」だけを返します。
+// 本文が空（io.EOF）のときは、すべて未入力として検証を続けます。
 // JSONとして読めない場合は、バインドのエラーの内容を1件の入力エラーにします。
 func (r LoginRequest) Validate(bindErr error) error {
 	var fieldErrs validator.ValidationErrors
-	if bindErr != nil && !errors.As(bindErr, &fieldErrs) {
+	if bindErr != nil && !errors.As(bindErr, &fieldErrs) && !errors.Is(bindErr, io.EOF) {
 		return apperror.NewValidation([]apperror.FieldError{{Message: bindErr.Error()}})
 	}
 
