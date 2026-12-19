@@ -53,7 +53,7 @@ func (r *LoginRequest) UnmarshalJSON(data []byte) error {
 		Password json.RawMessage `json:"password"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
-		return err //nolint:wrapcheck // デコードのエラーをそのまま返す
+		return err
 	}
 
 	r.Email = rawToString(raw.Email)
@@ -91,11 +91,16 @@ func (e *loginValidationError) Messages() []string { return e.messages }
 // 入力に不備があれば、422のエラーを返します。
 // メールアドレスが未入力のときは「入力してください」と「不正です」の両方、
 // 形式が不正なときは「不正です」だけを返します。
-// 本文が空（io.EOF）のときは、すべて未入力として検証を続けます。
+// 本文が空（io.EOF）と、最上位がオブジェクトでない場合（配列・文字列など。*json.UnmarshalTypeError）は、
+// 空のリクエストとして、すべて未入力として検証を続けます。
 // JSONとして読めない場合は、バインドのエラーの内容を1件の入力エラーにします。
 func (r LoginRequest) Validate(bindErr error) error {
-	var fieldErrs validator.ValidationErrors
-	if bindErr != nil && !errors.As(bindErr, &fieldErrs) && !errors.Is(bindErr, io.EOF) {
+	var (
+		fieldErrs validator.ValidationErrors
+		typeErr   *json.UnmarshalTypeError
+	)
+	if bindErr != nil && !errors.As(bindErr, &fieldErrs) && !errors.As(bindErr, &typeErr) &&
+		!errors.Is(bindErr, io.EOF) {
 		return apperror.NewValidation([]apperror.FieldError{{Message: bindErr.Error()}})
 	}
 
