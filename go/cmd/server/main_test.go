@@ -165,6 +165,50 @@ func openWithGormLogger(t *testing.T, buf *bytes.Buffer) *gorm.DB {
 	return db
 }
 
+// assertUniqueViolationNotLogged は、一意制約違反のエラー文に含まれる値がログに出ないことを確かめます。
+func assertUniqueViolationNotLogged(t *testing.T, email string) {
+	t.Helper()
+
+	var buf bytes.Buffer
+
+	db := openWithGormLogger(t, &buf)
+
+	const table = "tmp_gormlogger_unique"
+
+	if err := db.Exec("CREATE TABLE " + table +
+		" (email VARCHAR(255) NOT NULL, UNIQUE KEY uq_email (email))").Error; err != nil {
+		t.Fatalf("CREATE TABLE error = %v", err)
+	}
+
+	t.Cleanup(func() { _ = db.Exec("DROP TABLE IF EXISTS " + table).Error })
+
+	insert := "INSERT INTO " + table + " (email) VALUES (?)"
+
+	if err := db.Exec(insert, email).Error; err != nil {
+		t.Fatalf("1回目のExec() error = %v", err)
+	}
+
+	var mysqlErr *mysql.MySQLError
+
+	err := db.Exec(insert, email).Error
+	if !errors.As(err, &mysqlErr) || mysqlErr.Number != 1062 {
+		t.Fatalf("2回目のExec() error = %v, want 一意制約違反(1062)", err)
+	}
+
+	if out := buf.String(); out != "" {
+		t.Errorf("一意制約違反がログに出ています: %q", out)
+	}
+
+	// LogMode(Debug が呼ぶ)を通した後も、一意制約違反は出力されない
+	if err := db.Debug().Exec(insert, email).Error; err == nil {
+		t.Fatalf("Debug()のExec() error = nil, want error")
+	}
+
+	if out := buf.String(); out != "" {
+		t.Errorf("LogMode後に一意制約違反がログに出ています: %q", out)
+	}
+}
+
 func TestGormLogger(t *testing.T) {
 	const (
 		email = "secret-user@example.com"
@@ -205,37 +249,8 @@ func TestGormLogger(t *testing.T) {
 		}
 	})
 
-	t.Run("一意制約違反のエラー文に含まれる値がログに出ない", func(t *testing.T) {
-		var buf bytes.Buffer
-
-		db := openWithGormLogger(t, &buf)
-
-		const table = "tmp_gormlogger_unique"
-
-		if err := db.Exec("CREATE TABLE " + table +
-			" (email VARCHAR(255) NOT NULL, UNIQUE KEY uq_email (email))").Error; err != nil {
-			t.Fatalf("CREATE TABLE error = %v", err)
-		}
-
-		t.Cleanup(func() { _ = db.Exec("DROP TABLE IF EXISTS " + table).Error })
-
-		insert := "INSERT INTO " + table + " (email) VALUES (?)"
-
-		if err := db.Exec(insert, email).Error; err != nil {
-			t.Fatalf("1回目のExec() error = %v", err)
-		}
-
-		var mysqlErr *mysql.MySQLError
-
-		err := db.Exec(insert, email).Error
-		if !errors.As(err, &mysqlErr) || mysqlErr.Number != 1062 {
-			t.Fatalf("2回目のExec() error = %v, want 一意制約違反(1062)", err)
-		}
-
-		if out := buf.String(); out != "" {
-			t.Errorf("一意制約違反がログに出ています: %q", out)
-		}
-	})
+	t.Run("一意制約違反のエラー文に含まれる値がログに出ない",
+		func(t *testing.T) { assertUniqueViolationNotLogged(t, email) })
 
 	t.Run("スロークエリのSQLは値を伏せてログに出る", func(t *testing.T) {
 		var buf bytes.Buffer

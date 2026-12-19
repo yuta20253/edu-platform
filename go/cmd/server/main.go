@@ -115,14 +115,55 @@ func buildDSN(cfg *config.Config) string {
 // スロークエリの閾値（200ms）は既定のロガーと同じです。ただし、SQLのパラメータの値
 // （メールアドレス・パスワードのハッシュなど）をログに出さないよう、値の代わりに ? を出します。
 // レコードが見つからないだけのエラーも出力しません。
+// 一意制約違反のエラー文には重複した値（メールアドレスなど）が含まれるため、
+// 一意制約違反のログは出力しません。
 func gormLogger(w io.Writer) logger.Interface {
-	return logger.New(log.New(w, "\r\n", log.LstdFlags), logger.Config{
-		SlowThreshold:             200 * time.Millisecond,
-		LogLevel:                  logger.Warn,
-		IgnoreRecordNotFoundError: true,
-		ParameterizedQueries:      true,
-		Colorful:                  true,
-	})
+	return uniqueViolationSilencer{Interface: logger.New(log.New(w, "\r\n", log.LstdFlags),
+		logger.Config{
+			SlowThreshold:             200 * time.Millisecond,
+			LogLevel:                  logger.Warn,
+			IgnoreRecordNotFoundError: true,
+			ParameterizedQueries:      true,
+			Colorful:                  true,
+		})}
+}
+
+// mysqlDuplicateEntry は MySQL の一意制約違反のエラー番号です。
+const mysqlDuplicateEntry = 1062
+
+// uniqueViolationSilencer は、一意制約違反のときだけ Trace を出力しない logger です。
+// 想定内のエラーとして呼び出し側が扱うため、ログに出す必要がありません。
+type uniqueViolationSilencer struct {
+	logger.Interface
+}
+
+// LogMode は内側の logger のログレベルを変え、結果もこの型で包んで返します。
+func (l uniqueViolationSilencer) LogMode(level logger.LogLevel) logger.Interface {
+	return uniqueViolationSilencer{Interface: l.Interface.LogMode(level)}
+}
+
+// ParamsFilter は内側の logger の ParamsFilter に委ねます。GORM は logger がこのメソッドを
+// 持つかどうかで SQL の値を伏せるため、包んだ型にも持たせる必要があります。
+func (l uniqueViolationSilencer) ParamsFilter(
+	ctx context.Context, sql string, params ...any,
+) (string, []any) {
+	if filter, ok := l.Interface.(gorm.ParamsFilter); ok {
+		return filter.ParamsFilter(ctx, sql, params...)
+	}
+
+	return sql, params
+}
+
+// Trace は、一意制約違反のときは何も出力せず、それ以外は内側の logger に委ねます。
+func (l uniqueViolationSilencer) Trace(
+	ctx context.Context, begin time.Time, fc func() (string, int64), err error,
+) {
+	var mysqlErr *mysql.MySQLError
+	if errors.As(err, &mysqlErr) && mysqlErr.Number == mysqlDuplicateEntry {
+		return
+	}
+
+	l.Interface.Trace(ctx, begin, fc, err)
 }
 
 // connectDB はMySQLへ接続し、Pingで疎通を確認します。
