@@ -327,6 +327,7 @@ func TestSessionHandler_Login(t *testing.T) {
 	t.Run("メール・パスワード未入力で422", testLoginRequiredFields)
 	t.Run("メール未入力と形式不正のメッセージ", testLoginValidationMessages)
 	t.Run("本文の型や空に対する入力エラー", testLoginLooseBody)
+	t.Run("空白だけの値の扱い", testLoginBlankValues)
 }
 
 // 正常系
@@ -622,6 +623,64 @@ func testLoginLooseBody(t *testing.T) {
 			if strings.Contains(w.Body.String(), "json:") || strings.Contains(w.Body.String(), "EOF") ||
 				strings.Contains(w.Body.String(), "cannot unmarshal") {
 				t.Errorf("内部のエラー名が漏れている: %s", w.Body.String())
+			}
+		})
+	}
+}
+
+// blankCases は、testLoginBlankValues の入力と期待です。
+func blankCases() []looseBodyCase {
+	const (
+		emailBlank   = "メールアドレスを入力してください"
+		emailInvalid = "メールアドレスが不正です"
+		passBlank    = "パスワードを入力してください"
+		validEmail   = "taro@example.com"
+	)
+
+	return []looseBodyCase{
+		{
+			"passwordが半角空白だけなら未入力", `{"email":"` + validEmail + `","password":"   "}`,
+			http.StatusUnprocessableEntity, []string{passBlank},
+		},
+		{
+			"passwordが全角空白だけなら未入力", `{"email":"` + validEmail + `","password":"　　"}`,
+			http.StatusUnprocessableEntity, []string{passBlank},
+		},
+		{
+			"passwordがタブだけなら未入力", `{"email":"` + validEmail + `","password":"\t\t"}`,
+			http.StatusUnprocessableEntity, []string{passBlank},
+		},
+		{
+			"emailが空白だけなら未入力と不正の両方", `{"email":"  ","password":"secret123"}`,
+			http.StatusUnprocessableEntity, []string{emailBlank, emailInvalid},
+		},
+		{
+			"emailとpasswordが空白だけならすべて返す", `{"email":" ","password":"\n"}`,
+			http.StatusUnprocessableEntity, []string{emailBlank, emailInvalid, passBlank},
+		},
+		{
+			"passwordの前後に空白があっても未入力にせず照合まで進む",
+			`{"email":"` + validEmail + `","password":" pass "}`,
+			http.StatusUnauthorized, nil,
+		},
+	}
+}
+
+// 空白だけの値は未入力として422にし、前後に空白のある値は未入力にしない
+func testLoginBlankValues(t *testing.T) {
+	for _, tt := range blankCases() {
+		t.Run(tt.name, func(t *testing.T) {
+			env := newSessionEnv(t, false)
+
+			w := do(env.router, http.MethodPost, loginPath, tt.body)
+
+			if w.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d（%s）", w.Code, tt.wantStatus, w.Body.String())
+			}
+			if tt.want != nil {
+				if got := errorMessages(t, w); !reflect.DeepEqual(got, tt.want) {
+					t.Errorf("errors = %v, want %v", got, tt.want)
+				}
 			}
 		})
 	}
