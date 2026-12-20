@@ -93,6 +93,17 @@ describe("teacher/ImportHistory Presenter", () => {
     expect(screen.getByText("0 / 5")).toBeInTheDocument();
   });
 
+  it("ファイル名は、その履歴の詳細へのリンクになっている", () => {
+    render(<Presenter {...defaultProps} />);
+
+    expect(
+      screen.getByRole("link", { name: "students_april.csv" }),
+    ).toHaveAttribute("href", "/teacher/csv-import/history/1");
+    expect(
+      screen.getByRole("link", { name: "students_may.csv" }),
+    ).toHaveAttribute("href", "/teacher/csv-import/history/2");
+  });
+
   it("ステータスを日本語で表示する", () => {
     render(<Presenter {...defaultProps} />);
 
