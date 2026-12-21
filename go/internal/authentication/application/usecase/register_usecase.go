@@ -369,7 +369,8 @@ func (u *RegisterUseCase) activate(
 	originalEmail := account.Email.String()
 	account.Email = in.email
 
-	// 通知の失敗は、確定済みの有効化の成功に影響させない
+	// 通知の失敗は、確定済みの有効化の成功に影響させないため、戻り値は捨てる。
+	// 送信に失敗したことの記録は、AccountActivationNotifier の実装の責務であり、ここでは行わない。
 	_ = u.notifier.NotifyAccountActivated(ctx, AccountActivationMail{
 		AccountID:     account.ID,
 		OriginalEmail: originalEmail,
