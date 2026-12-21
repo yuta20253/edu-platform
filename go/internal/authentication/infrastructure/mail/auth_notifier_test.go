@@ -180,21 +180,27 @@ func requireNoSecrets(t *testing.T, logged string) {
 
 // 送信基盤のエラーが宛先や本文を含んでいても、ログに出さない
 func testNoSecretsInLog(t *testing.T) {
-	failure := func(to, body string) error {
-		return errors.New("rejected to=" + to + " token=tok/en 1 body=" + body)
+	sends := map[string]func(*mail.AuthNotifier){
+		"再設定": func(n *mail.AuthNotifier) {
+			_ = n.NotifyPasswordResetRequested(context.Background(), resetMail())
+		},
+		"有効化完了": func(n *mail.AuthNotifier) {
+			_ = n.NotifyAccountActivated(context.Background(), activationMail())
+		},
 	}
 
-	sender := &chanSender{failure: failure}
-	notifier, logs := newNotifier(sender)
+	for name, send := range sends {
+		t.Run(name, func(t *testing.T) {
+			sender := &chanSender{failure: func(to, body string) error {
+				return errors.New("rejected to=" + to + " body=" + body)
+			}}
+			notifier, logs := newNotifier(sender)
 
-	_ = notifier.NotifyPasswordResetRequested(context.Background(), resetMail())
-	requireNoSecrets(t, receive(t, logs))
+			send(notifier)
 
-	sender = &chanSender{failure: failure}
-	notifier, logs = newNotifier(sender)
-
-	_ = notifier.NotifyAccountActivated(context.Background(), activationMail())
-	requireNoSecrets(t, receive(t, logs))
+			requireNoSecrets(t, receive(t, logs))
+		})
+	}
 }
 
 func testSenderPanic(t *testing.T) {
