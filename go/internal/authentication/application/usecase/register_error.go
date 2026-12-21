@@ -9,9 +9,10 @@ import (
 
 // 入力エラーのメッセージです。
 const (
-	nameBlankMessage       = "氏名を入力してください"
-	nameKanaBlankMessage   = "氏名カナを入力してください"
-	wrongStudentNumberText = "生徒コードが正しくありません"
+	nameBlankMessage               = "氏名を入力してください"
+	nameKanaBlankMessage           = "氏名カナを入力してください"
+	wrongStudentNumberText         = "生徒コードが正しくありません"
+	studentNumberNotAllowedMessage = "生徒コードは入力しないでください"
 )
 
 // 入力エラーの FieldError.Field の値です（JSONのキーと同じ）。
@@ -36,6 +37,7 @@ var registerDomainErrors = []error{
 	domainerrors.ErrProvisionalAccountAlreadyActivated,
 	domainerrors.ErrStudentNumberSchoolMismatch,
 	domainerrors.ErrEmailAlreadyTaken,
+	domainerrors.ErrAccountRoleMissing,
 }
 
 // registerValidationError は、422を返し、errors に入力エラーの文言をすべて並べるエラーです。
@@ -67,6 +69,7 @@ func newFieldErrors(fields ...apperror.FieldError) *registerValidationError {
 // newDomainValidationError は、Domain Error から registerValidationError を作ります。
 // Field は空で、Message は Domain Error の文言です。
 // 生徒コードの不存在・学校不一致は、生徒コードの実在や所属学校を推測させないため、同じ文言にします。
+// ロールが無い仮アカウントは生徒として扱えないため、生徒コードの指定も違反として先に並べます。
 func newDomainValidationError(domainErr error) *registerValidationError {
 	message := domainErr.Error()
 	if errors.Is(domainErr, domainerrors.ErrProvisionalAccountNotFound) ||
@@ -74,7 +77,12 @@ func newDomainValidationError(domainErr error) *registerValidationError {
 		message = wrongStudentNumberText
 	}
 
-	err := newFieldErrors(apperror.FieldError{Message: message})
+	fields := []apperror.FieldError{{Message: message}}
+	if errors.Is(domainErr, domainerrors.ErrAccountRoleMissing) {
+		fields = append([]apperror.FieldError{{Message: studentNumberNotAllowedMessage}}, fields...)
+	}
+
+	err := newFieldErrors(fields...)
 	err.cause = domainErr
 
 	return err
