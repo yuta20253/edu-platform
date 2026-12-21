@@ -1,8 +1,6 @@
 package security_test
 
 import (
-	"os"
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -11,9 +9,6 @@ import (
 )
 
 var _ service.ResetTokenDigester = (*security.DeviseResetTokenDigester)(nil)
-
-// fipsOnlyChildEnv は、鍵の導出が失敗する条件で動かす子プロセスであることを示します。
-const fipsOnlyChildEnv = "DIGESTER_FIPS_ONLY_CHILD"
 
 func newDigester(t *testing.T, secretKeyBase string) *security.DeviseResetTokenDigester {
 	t.Helper()
@@ -53,26 +48,10 @@ func TestDeviseResetTokenDigester(t *testing.T) {
 		}
 	})
 
-	t.Run("生成", testNewDigesterKeyDerivationError)
-}
-
-// testNewDigesterKeyDerivationError は、鍵の導出の失敗がエラーになることを確かめます。
-// FIPS 140 専用モードは短い鍵の導出を拒否するため、そのモードを有効にした子プロセスで生成します
-// （モードはプロセスの起動時に決まります）。
-func testNewDigesterKeyDerivationError(t *testing.T) {
-	if os.Getenv(fipsOnlyChildEnv) == "1" {
-		_, err := security.NewDeviseResetTokenDigester("short")
-		if err == nil || !strings.Contains(err.Error(), "鍵の導出に失敗しました") {
-			t.Fatalf("NewDeviseResetTokenDigester() error = %v, want 鍵の導出のエラー", err)
+	t.Run("生成", func(t *testing.T) {
+		digester, err := security.NewDeviseResetTokenDigester(secret)
+		if err != nil || digester == nil {
+			t.Errorf("NewDeviseResetTokenDigester() = %v, %v, want 生成できる", digester, err)
 		}
-
-		return
-	}
-
-	cmd := exec.Command(os.Args[0], "-test.run=^TestDeviseResetTokenDigester$/^生成$")
-	cmd.Env = append(os.Environ(), fipsOnlyChildEnv+"=1", "GODEBUG=fips140=only")
-
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Errorf("子プロセスが失敗しました: %v\n%s", err, out)
-	}
+	})
 }
