@@ -169,6 +169,16 @@ func requireAppError(t *testing.T, err error, status int, message string) {
 	}
 }
 
+// requireNotAppError は、err が500になる（AppError でない）エラーで、cause を含むことを確かめます。
+func requireNotAppError(t *testing.T, err, cause error) {
+	t.Helper()
+
+	var appErr apperror.AppError
+	if errors.As(err, &appErr) || !errors.Is(err, cause) {
+		t.Errorf("error = %v, want AppError でなく %v を含む", err, cause)
+	}
+}
+
 func TestVerifyResetToken(t *testing.T) {
 	t.Run("有効", func(t *testing.T) {
 		accounts := &resetAccounts{account: accountWithToken(t, time.Hour)}
@@ -206,9 +216,6 @@ func TestVerifyResetToken(t *testing.T) {
 
 		_, err := verifyToken(t, &resetAccounts{findErr: cause})
 
-		var appErr apperror.AppError
-		if errors.As(err, &appErr) || !errors.Is(err, cause) {
-			t.Errorf("error = %v, want AppError でなく %v を含む", err, cause)
-		}
+		requireNotAppError(t, err, cause)
 	})
 }
