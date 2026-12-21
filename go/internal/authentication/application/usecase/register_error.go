@@ -4,15 +4,15 @@ import (
 	"errors"
 
 	domainerrors "github.com/yuta20253/edu-platform/go/internal/authentication/domain/errors"
+	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/service"
 	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
 )
 
 // 入力エラーのメッセージです。
 const (
-	nameBlankMessage               = "氏名を入力してください"
-	nameKanaBlankMessage           = "氏名カナを入力してください"
-	wrongStudentNumberText         = "生徒コードが正しくありません"
-	studentNumberNotAllowedMessage = "生徒コードは入力しないでください"
+	nameBlankMessage       = "氏名を入力してください"
+	nameKanaBlankMessage   = "氏名カナを入力してください"
+	wrongStudentNumberText = "生徒コードが正しくありません"
 )
 
 // 入力エラーの FieldError.Field の値です（JSONのキーと同じ）。
@@ -79,7 +79,7 @@ func newDomainValidationError(domainErr error) *registerValidationError {
 
 	fields := []apperror.FieldError{{Message: message}}
 	if errors.Is(domainErr, domainerrors.ErrAccountRoleMissing) {
-		fields = append([]apperror.FieldError{{Message: studentNumberNotAllowedMessage}}, fields...)
+		fields = append([]apperror.FieldError{{Message: service.ErrStudentNumberNotAllowed.Error()}}, fields...)
 	}
 
 	err := newFieldErrors(fields...)
