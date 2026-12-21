@@ -58,6 +58,11 @@ func NewRegisterUseCase(
 	assembler *UserDetailAssembler,
 	notifier AccountActivationNotifier,
 ) *RegisterUseCase {
+	// 通知先が無いと、有効化の成功後に nil 参照で落ちるため、配線の誤りは起動時に検出する
+	if notifier == nil {
+		panic("usecase: NewRegisterUseCase の notifier が nil です")
+	}
+
 	return &RegisterUseCase{
 		roles:       roles,
 		highSchools: highSchools,

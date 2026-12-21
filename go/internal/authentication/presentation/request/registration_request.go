@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
 
+	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/valueobject"
 	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
 )
 
@@ -51,7 +52,7 @@ type SignUpUserParams struct {
 // Validate は、bindErr（ShouldBindJSON の結果。成功なら nil）と、氏名カナ・生徒コードの形式を検証します。
 // user が無い（本文が空・オブジェクトでない場合を含む）ときは400のエラー、
 // 入力に不備があるときは422のエラーを返します。
-// 氏名カナ・生徒コードは、入力があるとき（空白だけでないとき）だけ形式を検証します。
+// 氏名カナ・生徒コード（生徒のみ）は、入力があるとき（空白だけでないとき）だけ形式を検証します。
 // JSONとして読めない本文・項目の型の不一致は、1件の入力エラーにします。
 func (r SignUpRequest) Validate(bindErr error) error {
 	var (
@@ -115,11 +116,14 @@ func (p SignUpUserParams) formatErrors() []apperror.FieldError {
 		})
 	}
 
-	if p.StudentNumber != nil && strings.TrimSpace(*p.StudentNumber) != "" &&
-		!studentNumberFormat.MatchString(*p.StudentNumber) {
-		fields = append(fields, apperror.FieldError{
-			Field: fieldStudentNumber, Message: studentNumberFormatMessage,
-		})
+	// 生徒コードを使うのは生徒だけなので、Rails 現行と同じく生徒のときだけ形式を検証する
+	if p.UserRoleName == valueobject.RoleNameStudent && p.StudentNumber != nil &&
+		strings.TrimSpace(*p.StudentNumber) != "" {
+		if _, err := valueobject.NewStudentNumber(*p.StudentNumber); err != nil {
+			fields = append(fields, apperror.FieldError{
+				Field: fieldStudentNumber, Message: studentNumberFormatMessage,
+			})
+		}
 	}
 
 	return fields
@@ -129,7 +133,3 @@ func (p SignUpUserParams) formatErrors() []apperror.FieldError {
 // （Rails の NameValidatable::KATAKANA_REGEX と同じ規則）。
 // Ruby の \s は垂直タブを含むため、Go の \s に \v を足します。
 var katakanaFormat = regexp.MustCompile(`\A[\p{Katakana}ー・\s\v\x{3000}]+\z`)
-
-// studentNumberFormat は、生徒コードの形式です。学校コードとコード本体を、
-// 英大文字・数字だけでハイフンでつなぎます。
-var studentNumberFormat = regexp.MustCompile(`\A[A-Z0-9]+-[A-Z0-9]+\z`)

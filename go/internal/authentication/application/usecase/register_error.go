@@ -27,6 +27,8 @@ const (
 var registerDomainErrors = []error{
 	domainerrors.ErrInvalidRole,
 	domainerrors.ErrRegistrationRequirementNotMet,
+	domainerrors.ErrHighSchoolNotFound,
+	domainerrors.ErrGradeNotFound,
 	domainerrors.ErrPasswordConfirmationMismatch,
 	domainerrors.ErrPasswordTooShort,
 	domainerrors.ErrPasswordTooLong,

@@ -13,7 +13,11 @@ var (
 	ErrInvalidRole = errors.New("無効なユーザーロールです")
 	// ErrEmailAlreadyTaken は登録時にメールアドレスが既存ユーザーと重複することを表します。
 	ErrEmailAlreadyTaken = errors.New("メールアドレスはすでに存在します")
-	// ErrRegistrationRequirementNotMet はロール別必須項目の欠如、または指定IDが実在しないことを表します。
+	// ErrHighSchoolNotFound は指定された高校が実在しないことを表します。
+	ErrHighSchoolNotFound = errors.New("学校が見つかりません")
+	// ErrGradeNotFound は指定された学年が、選択した高校に属さない（実在しない）ことを表します。
+	ErrGradeNotFound = errors.New("学年が見つかりません")
+	// ErrRegistrationRequirementNotMet はロール別必須項目の欠如を表します。
 	ErrRegistrationRequirementNotMet = errors.New("ロールに必要な項目が入力されていません")
 	// ErrPasswordConfirmationMismatch はパスワードと確認用パスワードが一致しないことを表します。
 	ErrPasswordConfirmationMismatch = errors.New("パスワード（確認）がパスワードと一致しません")

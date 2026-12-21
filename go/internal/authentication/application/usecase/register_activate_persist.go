@@ -14,7 +14,7 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/valueobject"
 )
 
-// findSelectedHighSchool は、選択された高校を返します。未指定・不存在は ErrRegistrationRequirementNotMet です。
+// findSelectedHighSchool は、選択された高校を返します。未指定は ErrRegistrationRequirementNotMet、不存在は ErrHighSchoolNotFound です。
 func (u *RegisterUseCase) findSelectedHighSchool(
 	ctx context.Context,
 	highSchoolID *uint,
@@ -29,7 +29,7 @@ func (u *RegisterUseCase) findSelectedHighSchool(
 	}
 
 	if !found {
-		return application.HighSchoolSummary{}, domainerrors.ErrRegistrationRequirementNotMet
+		return application.HighSchoolSummary{}, domainerrors.ErrHighSchoolNotFound
 	}
 
 	return highSchool, nil
@@ -43,20 +43,21 @@ func (u *RegisterUseCase) persistActivation(
 	number valueobject.StudentNumber,
 	highSchool application.HighSchoolSummary,
 ) (*entity.Account, time.Time, error) {
+	// ハッシュ化は検索結果に依存しないため、DB接続を握るトランザクションの外で行う
+	hash, err := u.hasher.Hash(in.password.Reveal())
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("パスワードのハッシュ化に失敗しました: %w", err)
+	}
+
 	var (
 		account     *entity.Account
 		activatedAt time.Time
 	)
 
-	err := u.tx.WithinTransaction(ctx, func(ctx context.Context) error {
+	err = u.tx.WithinTransaction(ctx, func(ctx context.Context) error {
 		found, err := u.accounts.FindByStudentNumber(ctx, number.String())
 		if err != nil && !errors.Is(err, domainerrors.ErrAccountNotFound) {
 			return fmt.Errorf("仮アカウントの検索に失敗しました: %w", err)
-		}
-
-		hash, err := u.hasher.Hash(in.password.Reveal())
-		if err != nil {
-			return fmt.Errorf("パスワードのハッシュ化に失敗しました: %w", err)
 		}
 
 		// 仮アカウントが無い場合、found は nil で、Authorize が ErrProvisionalAccountNotFound を返す
