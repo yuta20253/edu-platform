@@ -56,7 +56,6 @@ type authorizeCase struct {
 func authorizeCases(t *testing.T) []authorizeCase {
 	t.Helper()
 
-	activatedAt := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	otherSchoolID := otherPolicyHighSchoolID
 
 	return []authorizeCase{
@@ -69,6 +68,36 @@ func authorizeCases(t *testing.T) []authorizeCase {
 			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
 			wantErr: domainerrors.ErrProvisionalAccountNotFound,
 		},
+		{
+			name: "所属高校が選択高校と違えばErrStudentNumberSchoolMismatch",
+			account: newProvisionalAccount(t, func(in *entity.NewAccountInput) {
+				in.HighSchoolID = &otherSchoolID
+			}),
+			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
+			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
+		},
+		{
+			name:     "所属高校が無ければErrStudentNumberSchoolMismatch",
+			account:  newProvisionalAccount(t, func(in *entity.NewAccountInput) { in.HighSchoolID = nil }),
+			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
+			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
+		},
+		{
+			name: "学校コード不一致ならErrStudentNumberSchoolMismatch", account: newProvisionalAccount(t, nil),
+			schoolID: policyHighSchoolID, schoolCode: otherPolicySchoolCode,
+			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
+		},
+	}
+}
+
+// activatedAuthorizeCases は、有効化済みの仮アカウントのケースです。
+func activatedAuthorizeCases(t *testing.T) []authorizeCase {
+	t.Helper()
+
+	activatedAt := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	otherSchoolID := otherPolicyHighSchoolID
+
+	return []authorizeCase{
 		{
 			name: "有効化済みかつ学校コード不一致ならErrStudentNumberSchoolMismatch",
 			account: newProvisionalAccount(t, func(in *entity.NewAccountInput) {
@@ -97,30 +126,11 @@ func authorizeCases(t *testing.T) []authorizeCase {
 			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
 			wantErr: domainerrors.ErrProvisionalAccountAlreadyActivated,
 		},
-		{
-			name: "所属高校が選択高校と違えばErrStudentNumberSchoolMismatch",
-			account: newProvisionalAccount(t, func(in *entity.NewAccountInput) {
-				in.HighSchoolID = &otherSchoolID
-			}),
-			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
-			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
-		},
-		{
-			name:     "所属高校が無ければErrStudentNumberSchoolMismatch",
-			account:  newProvisionalAccount(t, func(in *entity.NewAccountInput) { in.HighSchoolID = nil }),
-			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
-			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
-		},
-		{
-			name: "学校コード不一致ならErrStudentNumberSchoolMismatch", account: newProvisionalAccount(t, nil),
-			schoolID: policyHighSchoolID, schoolCode: otherPolicySchoolCode,
-			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
-		},
 	}
 }
 
 func TestProvisionalAccountActivationPolicy_Authorize(t *testing.T) {
-	tests := authorizeCases(t)
+	tests := append(authorizeCases(t), activatedAuthorizeCases(t)...)
 
 	studentNumber, err := valueobject.NewStudentNumber(policyStudentNumber)
 	if err != nil {
