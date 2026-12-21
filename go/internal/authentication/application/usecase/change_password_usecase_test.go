@@ -147,6 +147,8 @@ func testChangeValidatesPassword(t *testing.T) {
 		{"確認が空", newPassword, "", mismatchMessage, domainerrors.ErrPasswordConfirmationMismatch},
 		{"短すぎる", "abc", "abc", tooShortMessage, domainerrors.ErrPasswordTooShort},
 		{"空", "", "", tooShortMessage, domainerrors.ErrPasswordTooShort},
+		{"パスワードだけが空", "", newPassword, mismatchMessage,
+			domainerrors.ErrPasswordConfirmationMismatch},
 		{"長すぎる", long, long, "パスワードは128文字以内で入力してください", domainerrors.ErrPasswordTooLong},
 	}
 
