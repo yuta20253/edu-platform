@@ -103,6 +103,9 @@ func orderCases() []passwordUpdateCase {
 			"生徒コードは入力しないでください", "名前を入力してください", "氏名カナを入力してください",
 			"氏名カナは100文字以内で入力してください", "高校を入力してください", "学級の学年が一致しません",
 		}},
+		{name: "高校と学年が無い生徒", attrs: updateAttributes("student", func(a *attrs) {
+			a.HighSchoolExists, a.GradeExists, a.GradeID = false, false, nil
+		}), want: []string{"高校を入力してください", "学年を入力してください"}},
 		{name: "ロールが無いとadmin以外として扱う", attrs: updateAttributes("student", func(a *attrs) {
 			a.RoleName, a.StudentNumber, a.NameKana = nil, &number, ""
 			a.HighSchoolExists, a.GradeExists, a.GradeID = false, false, nil
