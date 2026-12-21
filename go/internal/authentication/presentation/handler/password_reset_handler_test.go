@@ -236,7 +236,12 @@ func testHandlerChangePassword(t *testing.T) {
 }
 
 func testHandlerChangeMissingKey(t *testing.T) {
-	bodies := []string{``, `{}`, `{"password_reset":null}`, `{"password":"x"}`, `[]`}
+	bodies := []string{
+		``, `{}`, `{"password_reset":null}`, `{"password":"x"}`, `[]`,
+		// password_reset がオブジェクトでない本文は、無いものと同じ
+		`{"password_reset":""}`, `{"password_reset":"x"}`, `{"password_reset":[]}`,
+		`{"password_reset":[{"password":"x"}]}`, `{"password_reset":1}`, `{"password_reset":true}`,
+	}
 	for _, body := range bodies {
 		env := newResetEnv(t)
 
