@@ -10,9 +10,9 @@ var (
 	// ErrAccountNotFound は一致するアカウントが無い（退会済みを含む）ことを表します。
 	ErrAccountNotFound = errors.New("アカウントが見つかりません")
 	// ErrInvalidRole は指定されたロール名が存在しない（guardianを含む）ことを表します。
-	ErrInvalidRole = errors.New("ロールが正しくありません")
+	ErrInvalidRole = errors.New("無効なユーザーロールです")
 	// ErrEmailAlreadyTaken は登録時にメールアドレスが既存ユーザーと重複することを表します。
-	ErrEmailAlreadyTaken = errors.New("メールアドレスは既に使用されています")
+	ErrEmailAlreadyTaken = errors.New("メールアドレスはすでに存在します")
 	// ErrRegistrationRequirementNotMet はロール別必須項目の欠如、または指定IDが実在しないことを表します。
 	ErrRegistrationRequirementNotMet = errors.New("ロールに必要な項目が入力されていません")
 	// ErrPasswordConfirmationMismatch はパスワードと確認用パスワードが一致しないことを表します。
@@ -30,7 +30,7 @@ var (
 	// ErrProvisionalAccountNotFound は生徒コードに一致する仮アカウントが無いことを表します。
 	ErrProvisionalAccountNotFound = errors.New("生徒コードに一致するアカウントが見つかりません")
 	// ErrProvisionalAccountAlreadyActivated は生徒コードのアカウントが有効化済みであることを表します。
-	ErrProvisionalAccountAlreadyActivated = errors.New("生徒コードのアカウントは既に有効化されています")
+	ErrProvisionalAccountAlreadyActivated = errors.New("このアカウントは既に有効化されています")
 	// ErrStudentNumberSchoolMismatch は生徒コードの学校コードまたは仮アカウントの所属高校が
 	// 選択高校と不一致であることを表します。
 	ErrStudentNumberSchoolMismatch = errors.New("生徒コードと選択した高校が一致しません")
