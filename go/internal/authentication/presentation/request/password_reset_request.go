@@ -1,6 +1,7 @@
 package request
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -52,8 +53,16 @@ type ChangePasswordParams struct {
 	confirmationGiven bool
 }
 
+// errPasswordResetNotObject は、password_reset がオブジェクトでないことを表します。
+var errPasswordResetNotObject = errors.New("password_reset がオブジェクトではありません")
+
 // UnmarshalJSON は、項目を読み、確認用パスワードが指定されたかを記録します。
+// null の場合は呼ばれません。
 func (p *ChangePasswordParams) UnmarshalJSON(data []byte) error {
+	if !bytes.HasPrefix(bytes.TrimSpace(data), []byte("{")) {
+		return errPasswordResetNotObject
+	}
+
 	type plain ChangePasswordParams
 
 	raw := struct {
@@ -73,7 +82,8 @@ func (p *ChangePasswordParams) UnmarshalJSON(data []byte) error {
 }
 
 // Validate は、bindErr（ShouldBindJSON の結果。成功なら nil）と、入力を検証します。
-// password_reset が無い（本文が空・オブジェクトでない場合を含む）ときは400のエラー、
+// password_reset が無い（本文が空・オブジェクトでない場合と、password_reset がオブジェクトでない場合を含む）
+// ときは400のエラー、
 // 入力に不備があるときは422のエラーを返します。空白だけの値は未入力とします。
 func (r ChangePasswordRequest) Validate(bindErr error) error {
 	var (
@@ -82,10 +92,12 @@ func (r ChangePasswordRequest) Validate(bindErr error) error {
 	)
 
 	switch {
+	case errors.Is(bindErr, errPasswordResetNotObject):
+		return missingPasswordResetError{}
 	case bindErr == nil, errors.Is(bindErr, io.EOF):
 	case errors.As(bindErr, &fieldErrs):
 	case errors.As(bindErr, &typeErr) && typeErr.Field == "":
-		// 最上位や password_reset がオブジェクトでない本文は、下の検証に任せる
+		// 最上位がオブジェクトでない本文は、password_reset が無いものとして下で扱う
 	default:
 		return newChangePasswordValidationError(
 			[]apperror.FieldError{{Message: malformedBodyMessage}},
