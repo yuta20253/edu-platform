@@ -16,22 +16,6 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/shared/transaction"
 )
 
-// 入力エラーのメッセージです。
-const (
-	nameBlankMessage       = "氏名を入力してください"
-	nameKanaBlankMessage   = "氏名カナを入力してください"
-	wrongStudentNumberText = "生徒コードが正しくありません"
-)
-
-// 入力エラーの FieldError.Field の値です（JSONのキーと同じ）。
-const (
-	fieldEmail         = "email"
-	fieldPassword      = "password"
-	fieldStudentNumber = "student_number"
-	fieldName          = "name"
-	fieldNameKana      = "name_kana"
-)
-
 // AccountActivationNotifier は、仮アカウントの有効化の完了を、元のメールアドレス宛に通知します。
 type AccountActivationNotifier interface {
 	NotifyAccountActivated(ctx context.Context, mail AccountActivationMail) error

@@ -13,32 +13,10 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
 )
 
-// 新規登録の入力エラーのメッセージです。
-const (
-	missingUserMessage          = "必須パラメータ「user」がありません"
-	malformedBodyMessage        = "リクエストの形式が正しくありません"
-	passwordConfirmBlankMessage = "パスワード（確認）を入力してください"
-	roleBlankMessage            = "ロールを入力してください"
-	nameKanaNotKatakanaMessage  = "氏名カナはカタカナで入力してください"
-	studentNumberFormatMessage  = "生徒コードの形式が正しくありません"
-	nameTooLongMessage          = "氏名は100文字以内で入力してください"
-	nameKanaTooLongMessage      = "氏名カナは100文字以内で入力してください"
-	emailTooLongMessage         = "メールアドレスは255文字以内で入力してください"
-)
-
 // 項目の文字数（rune 数）の上限です。DBの列の長さに合わせています。
 const (
 	maxNameLength  = 100
 	maxEmailLength = 255
-)
-
-// FieldError.Field の値です（JSONのキーと同じ）。
-const (
-	fieldPasswordConfirmation = "password_confirmation"
-	fieldUserRoleName         = "user_role_name"
-	fieldName                 = "name"
-	fieldNameKana             = "name_kana"
-	fieldStudentNumber        = "student_number"
 )
 
 // requiredMessages は、binding:"required" に違反した項目の入力エラーです。
