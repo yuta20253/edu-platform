@@ -50,6 +50,11 @@ func NewRequestPasswordResetUseCase(
 	notifier PasswordResetNotifier,
 	logger *slog.Logger,
 ) *RequestPasswordResetUseCase {
+	// 通知先が無いと、存在するアドレスの依頼だけが nil 参照で失敗するため、配線の誤りは起動時に検出する
+	if notifier == nil {
+		panic("usecase: NewRequestPasswordResetUseCase の notifier が nil です")
+	}
+
 	return &RequestPasswordResetUseCase{
 		accounts: accounts, tokens: tokens, digester: digester, tx: tx,
 		notifier: notifier, logger: logger,
