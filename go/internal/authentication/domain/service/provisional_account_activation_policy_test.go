@@ -70,6 +70,25 @@ func authorizeCases(t *testing.T) []authorizeCase {
 			wantErr: domainerrors.ErrProvisionalAccountNotFound,
 		},
 		{
+			name: "有効化済みかつ学校コード不一致ならErrStudentNumberSchoolMismatch",
+			account: newProvisionalAccount(t, func(in *entity.NewAccountInput) {
+				in.PasswordResetRequired = false
+				in.ActivatedAt = &activatedAt
+			}),
+			schoolID: policyHighSchoolID, schoolCode: otherPolicySchoolCode,
+			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
+		},
+		{
+			name: "有効化済みかつ所属高校が違えばErrStudentNumberSchoolMismatch",
+			account: newProvisionalAccount(t, func(in *entity.NewAccountInput) {
+				in.PasswordResetRequired = false
+				in.ActivatedAt = &activatedAt
+				in.HighSchoolID = &otherSchoolID
+			}),
+			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
+			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
+		},
+		{
 			name: "有効化済みならErrProvisionalAccountAlreadyActivated",
 			account: newProvisionalAccount(t, func(in *entity.NewAccountInput) {
 				in.PasswordResetRequired = false
