@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -254,6 +256,9 @@ func TestRegistrationHandler_SignUp(t *testing.T) {
 	t.Run("生徒コードの形式不正で422", testSignUpInvalidStudentNumber)
 	t.Run("空白だけの生徒コードは形式不正にならず通常登録になる", testSignUpBlankStudentNumber)
 	t.Run("パスワード未入力で422", testSignUpPasswordBlank)
+	t.Run("氏名・氏名カナは100文字までで超えると422", testSignUpNameLength)
+	t.Run("メールアドレスは255文字までで超えると422", testSignUpEmailLength)
+	t.Run("有効化でも文字数の上限を超えると422", testSignUpActivationLength)
 	t.Run("必須項目が未入力だとすべて422で返す", testSignUpRequiredFields)
 	t.Run("氏名・氏名カナが未入力でもUseCaseへ渡る", testSignUpNamesOptional)
 	t.Run("JSONとして読めない本文で422", testSignUpMalformedBody)
@@ -438,6 +443,115 @@ func testSignUpBlankStudentNumber(t *testing.T) {
 		if w.Code != http.StatusCreated || env.accounts.createCalls != 1 || env.notifier.calls != 0 {
 			t.Errorf("student_number %q: status=%d Create %d回 通知 %d回, want 201・通常登録",
 				blank, w.Code, env.accounts.createCalls, env.notifier.calls)
+		}
+	}
+}
+
+// lengthCase は、項目の文字数の境界の入力と、期待する結果です。
+type lengthCase struct {
+	name    string
+	field   string
+	value   string
+	wantMsg string
+}
+
+func lengthCases() []lengthCase {
+	return []lengthCase{
+		{"氏名100文字", "name", strings.Repeat("あ", 100), ""},
+		{"氏名101文字", "name", strings.Repeat("あ", 101), "氏名は100文字以内で入力してください"},
+		{"氏名カナ100文字", "name_kana", strings.Repeat("ア", 100), ""},
+		{
+			"氏名カナ101文字", "name_kana", strings.Repeat("ア", 101),
+			"氏名カナは100文字以内で入力してください",
+		},
+		{"メールアドレス255文字", "email", strings.Repeat("a", 243) + "@example.com", ""},
+		{
+			"メールアドレス256文字", "email", strings.Repeat("a", 244) + "@example.com",
+			"メールアドレスは255文字以内で入力してください",
+		},
+	}
+}
+
+// requireLength は、入力の文字数に応じて、201（上限以内）か422（上限超過）になることを確かめます。
+func requireLength(t *testing.T, tc lengthCase, w *httptest.ResponseRecorder, wantStatus int) {
+	t.Helper()
+
+	if w.Code != wantStatus {
+		t.Errorf("%s: status = %d, want %d（%s）", tc.name, w.Code, wantStatus, w.Body.String())
+
+		return
+	}
+
+	if tc.wantMsg != "" && !reflect.DeepEqual(errorMessages(t, w), []string{tc.wantMsg}) {
+		t.Errorf("%s: errors = %v, want [%s]", tc.name, errorMessages(t, w), tc.wantMsg)
+	}
+}
+
+// 氏名・氏名カナは100文字までで超えると422
+func testSignUpNameLength(t *testing.T) {
+	for _, tc := range lengthCases() {
+		if tc.field == "email" {
+			continue
+		}
+
+		env := newSignUpEnv(t)
+
+		w := do(env.router, http.MethodPost, teacherSignUpPath,
+			signUpBody(t, with(teacherFields(), tc.field, tc.value)))
+
+		want := http.StatusCreated
+		if tc.wantMsg != "" {
+			want = http.StatusUnprocessableEntity
+		}
+
+		requireLength(t, tc, w, want)
+
+		if tc.wantMsg != "" && env.accounts.createCalls != 0 {
+			t.Errorf("%s: Create %d回, want 0回", tc.name, env.accounts.createCalls)
+		}
+	}
+}
+
+// メールアドレスは255文字までで超えると422
+func testSignUpEmailLength(t *testing.T) {
+	for _, tc := range lengthCases() {
+		if tc.field != "email" {
+			continue
+		}
+
+		env := newSignUpEnv(t)
+
+		w := do(env.router, http.MethodPost, teacherSignUpPath,
+			signUpBody(t, with(teacherFields(), tc.field, tc.value)))
+
+		want := http.StatusCreated
+		if tc.wantMsg != "" {
+			want = http.StatusUnprocessableEntity
+		}
+
+		requireLength(t, tc, w, want)
+	}
+}
+
+// 有効化でも文字数の上限を超えると422
+func testSignUpActivationLength(t *testing.T) {
+	for _, tc := range lengthCases() {
+		if tc.wantMsg == "" {
+			continue
+		}
+
+		env := newSignUpEnv(t)
+		fields := with(without(teacherFields(), "grade_id"), "user_role_name", "student")
+		fields["student_number"] = "ABC-001"
+		fields[tc.field] = tc.value
+
+		w := do(env.router, http.MethodPost, studentSignUpPath, signUpBody(t, fields))
+
+		requireLength(t, tc, w, http.StatusUnprocessableEntity)
+
+		if env.accounts.activateID != 0 || env.notifier.calls != 0 {
+			t.Errorf("%s: Activate ID %d・通知 %d回, want 0・0回", tc.name,
+				env.accounts.activateID, env.notifier.calls)
 		}
 	}
 }
