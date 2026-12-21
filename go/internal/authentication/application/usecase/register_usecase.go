@@ -3,7 +3,6 @@ package usecase
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/yuta20253/edu-platform/go/internal/authentication/application"
@@ -107,11 +106,6 @@ func (u *RegisterUseCase) register(
 	}
 
 	return u.create(ctx, in)
-}
-
-// isSpecified は、生徒コードが指定されたか（nil・空白だけでないか）を返します。
-func isSpecified(studentNumber *string) bool {
-	return studentNumber != nil && strings.TrimSpace(*studentNumber) != ""
 }
 
 // validate は、メールアドレス・パスワードの形式とロールの存在を検証します。

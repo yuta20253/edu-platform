@@ -111,3 +111,8 @@ func validateActivationNames(cmd dto.RegisterCommand) error {
 
 	return newFieldErrors(fields...)
 }
+
+// isSpecified は、生徒コードが指定されたか（nil・空白だけでないか）を返します。
+func isSpecified(studentNumber *string) bool {
+	return studentNumber != nil && strings.TrimSpace(*studentNumber) != ""
+}
