@@ -171,6 +171,30 @@ func TestAccountRepository_ActivateProvisionalAccount(t *testing.T) {
 	})
 }
 
+// 有効化済みの行は更新されず、ErrProvisionalAccountAlreadyActivated になる
+func TestAccountRepository_ActivateProvisionalAccount_AlreadyActivated(t *testing.T) {
+	db, r := setup(t)
+	first := time.Now().UTC().Add(-time.Hour).Truncate(time.Microsecond)
+	id := insertUser(t, db, r, map[string]any{
+		"encrypted_password": "first-hash", "name": "先", "name_kana": "サキ", "activated_at": first,
+	})
+
+	err := gormrepo.NewAccountRepository(db).ActivateProvisionalAccount(
+		context.Background(), id, repository.ActivateAccountParams{
+			Email: mustEmail(t, "late"+testdb.Unique(t)+"@example.com"), PasswordHash: "late-hash",
+			Name: "後", NameKana: "アト", ActivatedAt: time.Now().UTC(),
+		})
+	if !errors.Is(err, domainerrors.ErrProvisionalAccountAlreadyActivated) {
+		t.Fatalf("ActivateProvisionalAccount() error = %v, want 有効化済みのエラー", err)
+	}
+
+	row := reload(t, db, id)
+	if row.EncryptedPassword != "first-hash" || row.Name == nil || *row.Name != "先" ||
+		row.ActivatedAt == nil || !row.ActivatedAt.Equal(first) {
+		t.Errorf("row = %+v, want 先に有効化した内容のまま", row)
+	}
+}
+
 func TestAccountRepository_UpdateJTI(t *testing.T) {
 	t.Run("jtiが更新される", func(t *testing.T) {
 		db, r := setup(t)

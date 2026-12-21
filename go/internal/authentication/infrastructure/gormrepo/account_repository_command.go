@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/entity"
+	domainerrors "github.com/yuta20253/edu-platform/go/internal/authentication/domain/errors"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/repository"
 )
 
@@ -40,22 +41,30 @@ func (r *accountRepository) Create(
 }
 
 // ActivateProvisionalAccount は、仮アカウントを入力内容で更新し、activated_at を設定します。
+// 未有効化かつ退会していない行だけを更新するため、検索から更新までの間に別のリクエストが先に
+// 有効化していた場合は、何も更新せず ErrProvisionalAccountAlreadyActivated を返します。
 // メールアドレスの重複は ErrEmailAlreadyTaken へ変換します。
 func (r *accountRepository) ActivateProvisionalAccount(
 	ctx context.Context,
 	accountID uint,
 	params repository.ActivateAccountParams,
 ) error {
-	err := r.conn(ctx).Model(&UserModel{}).Where("id = ?", accountID).Updates(map[string]any{
-		"email":                   params.Email.String(),
-		"encrypted_password":      params.PasswordHash,
-		"name":                    params.Name,
-		"name_kana":               params.NameKana,
-		"activated_at":            params.ActivatedAt,
-		"password_reset_required": false,
-	}).Error
-	if err != nil {
-		return convertEmailDuplicate(err, "仮アカウントの有効化に失敗しました")
+	result := r.conn(ctx).Model(&UserModel{}).
+		Where("id = ? AND activated_at IS NULL AND deleted_at IS NULL", accountID).
+		Updates(map[string]any{
+			"email":                   params.Email.String(),
+			"encrypted_password":      params.PasswordHash,
+			"name":                    params.Name,
+			"name_kana":               params.NameKana,
+			"activated_at":            params.ActivatedAt,
+			"password_reset_required": false,
+		})
+	if result.Error != nil {
+		return convertEmailDuplicate(result.Error, "仮アカウントの有効化に失敗しました")
+	}
+
+	if result.RowsAffected == 0 {
+		return domainerrors.ErrProvisionalAccountAlreadyActivated
 	}
 
 	return nil

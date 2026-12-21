@@ -43,6 +43,7 @@ type AccountRepository interface {
 	// メールアドレスの重複は ErrEmailAlreadyTaken を返します。
 	Create(ctx context.Context, params CreateAccountParams) (*entity.Account, error)
 	// ActivateProvisionalAccount は仮アカウントを入力内容で更新し、activated_at を設定します。
+	// 既に有効化済み（または退会済み）で更新されなかった場合は ErrProvisionalAccountAlreadyActivated を返します。
 	ActivateProvisionalAccount(ctx context.Context, accountID uint, params ActivateAccountParams) error
 	// UpdateJTI は jti を更新します。
 	UpdateJTI(ctx context.Context, accountID uint, newJTI string) error
