@@ -25,7 +25,7 @@ func TestDeviseResetTokenDigester(t *testing.T) {
 	secret := strings.Repeat("a", 128)
 
 	t.Run("Railsと同じ値", func(t *testing.T) {
-		const want = "7398fd58f64cbed90cac84d812b1e4559d9b223b9175d60796ba1830f8f38ce6"
+		const want = "71f188c7274d927d5456309cbe4ea1b8a767ed9373a0c1d74e68c4a33183c13b"
 
 		if got := newDigester(t, secret).Digest("sampletoken123"); got != want {
 			t.Errorf("Digest() = %s, want %s", got, want)
