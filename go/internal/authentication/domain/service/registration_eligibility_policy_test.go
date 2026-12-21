@@ -46,9 +46,9 @@ func validateCases(t *testing.T) []validateCase {
 			gradeID: uintPtr(2), gradeOK: true, wantErr: domainerrors.ErrRegistrationRequirementNotMet,
 		},
 		{
-			name: "高校が実在しないとErrRegistrationRequirementNotMet", roleName: valueobject.RoleNameStudent,
+			name: "高校が実在しないとErrHighSchoolNotFound", roleName: valueobject.RoleNameStudent,
 			highSchoolID: uintPtr(1), gradeID: uintPtr(2), gradeOK: true,
-			wantErr: domainerrors.ErrRegistrationRequirementNotMet,
+			wantErr: domainerrors.ErrHighSchoolNotFound,
 		},
 		{
 			name: "studentで学年が未指定だとErrRegistrationRequirementNotMet", roleName: valueobject.RoleNameStudent,
@@ -56,10 +56,10 @@ func validateCases(t *testing.T) []validateCase {
 			wantErr: domainerrors.ErrRegistrationRequirementNotMet,
 		},
 		{
-			name:         "teacherで学年が高校に属さないとErrRegistrationRequirementNotMet",
+			name:         "teacherで学年が高校に属さないとErrGradeNotFound",
 			roleName:     valueobject.RoleNameTeacher,
 			highSchoolID: uintPtr(1), gradeID: uintPtr(2), highSchoolOK: true,
-			wantErr: domainerrors.ErrRegistrationRequirementNotMet,
+			wantErr: domainerrors.ErrGradeNotFound,
 		},
 		{
 			name:     "csv_managed校のstudentで生徒コードが無いとErrRegistrationRequirementNotMet",

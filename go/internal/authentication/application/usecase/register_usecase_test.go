@@ -38,6 +38,7 @@ const (
 type registerTx struct {
 	calls     int
 	completed bool
+	active    bool
 	err       error
 }
 
@@ -49,6 +50,9 @@ func (f *registerTx) WithinTransaction(
 	if f.err != nil {
 		return f.err
 	}
+
+	f.active = true
+	defer func() { f.active = false }()
 
 	if err := fn(context.WithValue(ctx, inTxKey{}, true)); err != nil {
 		return err
@@ -222,6 +226,21 @@ func (f failingHasher) Hash(string) (string, error) { return "", f.err }
 
 func (failingHasher) Verify(string, string) (bool, error) { return false, nil }
 
+// txAwareHasher は、Hash がトランザクションの実行中に呼ばれたかを記録する service.PasswordHasher の偽物です。
+type txAwareHasher struct {
+	tx         *registerTx
+	calls      int
+	calledInTx bool
+	fakeHasher
+}
+
+func (h *txAwareHasher) Hash(raw string) (string, error) {
+	h.calls++
+	h.calledInTx = h.calledInTx || h.tx.active
+
+	return h.fakeHasher.Hash(raw)
+}
+
 // registerNotifier は、通知の内容と、呼び出しの時点を記録する偽物です。
 type registerNotifier struct {
 	tx  *registerTx
@@ -383,6 +402,7 @@ func runNormalRegistrationCases(t *testing.T) {
 	t.Run("通常登録でteacherが作成される", testRegisterTeacher)
 	t.Run("通常登録でadminが作成される", testRegisterAdmin)
 	t.Run("通常登録でパスワードがハッシュ化されて作成される", testRegisterHashesPassword)
+	t.Run("通知先がnilだとコンストラクタがpanicする", testNewRegisterUseCaseNilNotifier)
 	t.Run("生徒が空白だけの生徒コードを送っても通常登録になる", testRegisterBlankStudentNumber)
 	t.Run("csv_managed校の生徒が空白だけの生徒コードを送るとErrRegistrationRequirementNotMet",
 		testRegisterBlankStudentNumberCSV)
@@ -393,8 +413,8 @@ func runNormalRegistrationCases(t *testing.T) {
 	t.Run("不正なロール名でErrInvalidRole", testRegisterInvalidRole)
 	t.Run("メールアドレスの形式不正で422", testRegisterInvalidEmail)
 	t.Run("ロール別必須項目の欠如でErrRegistrationRequirementNotMet", testRegisterRequirementMissing)
-	t.Run("高校が実在しないとErrRegistrationRequirementNotMet", testRegisterHighSchoolNotFound)
-	t.Run("学年が選択した高校に属さないとErrRegistrationRequirementNotMet", testRegisterGradeNotInSchool)
+	t.Run("高校が実在しないとErrHighSchoolNotFound", testRegisterHighSchoolNotFound)
+	t.Run("学年が選択した高校に属さないとErrGradeNotFound", testRegisterGradeNotInSchool)
 	t.Run("メールアドレス重複でErrEmailAlreadyTaken", testRegisterEmailTaken)
 	t.Run("高校・学年の参照はトランザクションの外で行われる", testRegisterLookupsOutsideTx)
 	t.Run("Domain Errorが422のAppErrorに変換される", testRegisterDomainErrorToUnprocessable)
@@ -642,24 +662,24 @@ func testRegisterRequirementMissing(t *testing.T) {
 	}
 }
 
-// 高校が実在しないとErrRegistrationRequirementNotMet
+// 高校が実在しないとErrHighSchoolNotFound
 func testRegisterHighSchoolNotFound(t *testing.T) {
 	f := newRegisterFixture(t)
 	f.highSchools.found = false
 
 	_, err := f.useCase.Execute(context.Background(), baseCommand(valueobject.RoleNameTeacher))
 
-	requireDomainError(t, err, domainerrors.ErrRegistrationRequirementNotMet)
+	requireDomainError(t, err, domainerrors.ErrHighSchoolNotFound)
 }
 
-// 学年が選択した高校に属さないとErrRegistrationRequirementNotMet
+// 学年が選択した高校に属さないとErrGradeNotFound
 func testRegisterGradeNotInSchool(t *testing.T) {
 	f := newRegisterFixture(t)
 	f.grades.exists = false
 
 	_, err := f.useCase.Execute(context.Background(), baseCommand(valueobject.RoleNameTeacher))
 
-	requireDomainError(t, err, domainerrors.ErrRegistrationRequirementNotMet)
+	requireDomainError(t, err, domainerrors.ErrGradeNotFound)
 }
 
 // メールアドレス重複でErrEmailAlreadyTaken
@@ -746,8 +766,10 @@ func runActivationCases(t *testing.T) {
 	t.Run("有効化で生徒コードの形式が不正なら422", testActivateInvalidStudentNumber)
 	t.Run("有効化で氏名が空なら422", testActivateBlankName)
 	t.Run("有効化で高校が未指定ならErrRegistrationRequirementNotMet", testActivateHighSchoolMissing)
-	t.Run("有効化で高校が実在しないとErrRegistrationRequirementNotMet", testActivateHighSchoolNotFound)
+	t.Run("有効化で高校が実在しないとErrHighSchoolNotFound", testActivateHighSchoolNotFound)
 	t.Run("有効化でメールアドレス重複ならErrEmailAlreadyTaken", testActivateEmailTaken)
+	t.Run("有効化のパスワードのハッシュ化はトランザクションの外で行われる", testActivateHashesOutsideTx)
+	t.Run("永続化の時点で有効化済みならErrProvisionalAccountAlreadyActivated", testActivateRaceAlreadyActivated)
 	t.Run("有効化に失敗したら通知しない", testActivateFailureDoesNotNotify)
 	t.Run("有効化の検索・高校・ハッシュ化のエラーは422にせず返す", testActivateDependencyErrors)
 }
@@ -1053,14 +1075,14 @@ func testActivateHighSchoolMissing(t *testing.T) {
 	}
 }
 
-// 有効化で高校が実在しないとErrRegistrationRequirementNotMet
+// 有効化で高校が実在しないとErrHighSchoolNotFound
 func testActivateHighSchoolNotFound(t *testing.T) {
 	f := newRegisterFixture(t)
 	f.highSchools.found = false
 
 	_, err := f.useCase.Execute(context.Background(), activationCommand())
 
-	requireDomainError(t, err, domainerrors.ErrRegistrationRequirementNotMet)
+	requireDomainError(t, err, domainerrors.ErrHighSchoolNotFound)
 }
 
 // 有効化でメールアドレス重複ならErrEmailAlreadyTaken
@@ -1071,6 +1093,50 @@ func testActivateEmailTaken(t *testing.T) {
 	_, err := f.useCase.Execute(context.Background(), activationCommand())
 
 	requireDomainError(t, err, domainerrors.ErrEmailAlreadyTaken)
+}
+
+// 有効化のパスワードのハッシュ化はトランザクションの外で行われる
+func testActivateHashesOutsideTx(t *testing.T) {
+	f := newRegisterFixture(t)
+	hasher := &txAwareHasher{tx: f.tx}
+	f = f.withHasher(hasher)
+
+	f.execute(t, activationCommand())
+
+	if hasher.calls != 1 || hasher.calledInTx {
+		t.Errorf("ハッシュ化 %d回・トランザクション内=%v, want 1回・外", hasher.calls, hasher.calledInTx)
+	}
+}
+
+// 永続化の時点で有効化済みならErrProvisionalAccountAlreadyActivated（同時に有効化された場合）
+func testActivateRaceAlreadyActivated(t *testing.T) {
+	f := newRegisterFixture(t)
+	f.accounts.activateErr = domainerrors.ErrProvisionalAccountAlreadyActivated
+
+	_, err := f.useCase.Execute(context.Background(), activationCommand())
+
+	requireDomainError(t, err, domainerrors.ErrProvisionalAccountAlreadyActivated)
+
+	if f.notifier.calls != 0 {
+		t.Errorf("通知 %d回, want 0回", f.notifier.calls)
+	}
+}
+
+// 通知先がnilだとコンストラクタがpanicする
+func testNewRegisterUseCaseNilNotifier(t *testing.T) {
+	f := newRegisterFixture(t)
+
+	defer func() {
+		if recover() == nil {
+			t.Error("panic しなかった, want panic")
+		}
+	}()
+
+	usecase.NewRegisterUseCase(
+		f.roles, f.highSchools, f.grades, f.accounts,
+		&service.RegistrationEligibilityPolicy{}, &service.ProvisionalAccountActivationPolicy{},
+		fakeHasher{}, f.tx, f.assembler, nil,
+	)
 }
 
 // 有効化に失敗したら通知しない
@@ -1164,4 +1230,16 @@ func testRegisterDomainErrorMessages(t *testing.T) {
 
 	_, err = activated.useCase.Execute(context.Background(), activationCommand())
 	requireUnprocessable(t, err, "このアカウントは既に有効化されています")
+
+	noSchool := newRegisterFixture(t)
+	noSchool.highSchools.found = false
+
+	_, err = noSchool.useCase.Execute(context.Background(), baseCommand(valueobject.RoleNameTeacher))
+	requireUnprocessable(t, err, "学校が見つかりません")
+
+	noGrade := newRegisterFixture(t)
+	noGrade.grades.exists = false
+
+	_, err = noGrade.useCase.Execute(context.Background(), baseCommand(valueobject.RoleNameTeacher))
+	requireUnprocessable(t, err, "学年が見つかりません")
 }

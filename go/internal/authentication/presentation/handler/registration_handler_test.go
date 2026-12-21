@@ -254,6 +254,7 @@ func TestRegistrationHandler_SignUp(t *testing.T) {
 	t.Run("メールアドレスの形式不正で422", testSignUpInvalidEmail)
 	t.Run("氏名カナがカタカナでないと422", testSignUpNameKanaNotKatakana)
 	t.Run("生徒コードの形式不正で422", testSignUpInvalidStudentNumber)
+	t.Run("生徒以外が形式不正の生徒コードを送っても無視して通常登録になる", testSignUpNonStudentMalformedNumber)
 	t.Run("空白だけの生徒コードは形式不正にならず通常登録になる", testSignUpBlankStudentNumber)
 	t.Run("パスワード未入力で422", testSignUpPasswordBlank)
 	t.Run("氏名・氏名カナは100文字までで超えると422", testSignUpNameLength)
@@ -428,6 +429,19 @@ func testSignUpInvalidStudentNumber(t *testing.T) {
 			t.Errorf("student_number %q: status=%d errors=%v, want 422・%v",
 				number, w.Code, errorMessages(t, w), want)
 		}
+	}
+}
+
+// 生徒以外が形式不正の生徒コードを送っても無視して通常登録になる（Rails現行は生徒のみ検証する）
+func testSignUpNonStudentMalformedNumber(t *testing.T) {
+	env := newSignUpEnv(t)
+	fields := teacherFields()
+	fields["student_number"] = "abc"
+
+	w := do(env.router, http.MethodPost, studentSignUpPath, signUpBody(t, fields))
+
+	if w.Code != http.StatusCreated || env.accounts.createCalls != 1 {
+		t.Errorf("status=%d Create %d回, want 201・通常登録", w.Code, env.accounts.createCalls)
 	}
 }
 

@@ -155,6 +155,29 @@ func TestAccountRepository_ActivateProvisionalAccount(t *testing.T) {
 		}
 	})
 
+	t.Run("有効化済みの行は更新されずErrProvisionalAccountAlreadyActivated", func(t *testing.T) {
+		db, r := setup(t)
+		first := time.Now().UTC().Add(-time.Hour).Truncate(time.Microsecond)
+		id := insertUser(t, db, r, map[string]any{
+			"encrypted_password": "first-hash", "name": "先", "name_kana": "サキ", "activated_at": first,
+		})
+
+		err := gormrepo.NewAccountRepository(db).ActivateProvisionalAccount(
+			context.Background(), id, repository.ActivateAccountParams{
+				Email: mustEmail(t, "late"+testdb.Unique(t)+"@example.com"), PasswordHash: "late-hash",
+				Name: "後", NameKana: "アト", ActivatedAt: time.Now().UTC(),
+			})
+		if !errors.Is(err, domainerrors.ErrProvisionalAccountAlreadyActivated) {
+			t.Fatalf("ActivateProvisionalAccount() error = %v, want ErrProvisionalAccountAlreadyActivated", err)
+		}
+
+		row := reload(t, db, id)
+		if row.EncryptedPassword != "first-hash" || row.Name == nil || *row.Name != "先" ||
+			row.ActivatedAt == nil || !row.ActivatedAt.Equal(first) {
+			t.Errorf("row = %+v, want 先に有効化した内容のまま", row)
+		}
+	})
+
 	t.Run("メールアドレスの重複はErrEmailAlreadyTaken", func(t *testing.T) {
 		db, r := setup(t)
 		other := insertUser(t, db, r, nil)
