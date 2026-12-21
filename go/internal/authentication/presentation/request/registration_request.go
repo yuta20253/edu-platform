@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log/slog"
-	"net/http"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -43,15 +41,6 @@ const (
 	fieldStudentNumber        = "student_number"
 )
 
-// katakanaFormat は、氏名カナの形式です。カタカナ・長音・中黒・空白（半角・全角）だけを許します
-// （Rails の NameValidatable::KATAKANA_REGEX と同じ規則）。
-// Ruby の \s は垂直タブを含むため、Go の \s に \v を足します。
-var katakanaFormat = regexp.MustCompile(`\A[\p{Katakana}ー・\s\v\x{3000}]+\z`)
-
-// studentNumberFormat は、生徒コードの形式です。学校コードとコード本体を、
-// 英大文字・数字だけでハイフンでつなぎます。
-var studentNumberFormat = regexp.MustCompile(`\A[A-Z0-9]+-[A-Z0-9]+\z`)
-
 // requiredMessages は、binding:"required" に違反した項目の入力エラーです。
 var requiredMessages = map[string]apperror.FieldError{
 	"Email":                {Field: fieldEmail, Message: emailBlankMessage},
@@ -79,35 +68,6 @@ type SignUpUserParams struct {
 	HighSchoolID         *uint   `json:"high_school_id"`
 	GradeID              *uint   `json:"grade_id"`
 	StudentNumber        *string `json:"student_number"`
-}
-
-// missingUserError は、user キーが無いときの400のエラーです。
-type missingUserError struct{}
-
-func (missingUserError) Error() string { return missingUserMessage }
-
-// StatusCode は400を返します。
-func (missingUserError) StatusCode() int { return http.StatusBadRequest }
-
-// LogLevel は slog.LevelInfo を返します。
-func (missingUserError) LogLevel() slog.Level { return slog.LevelInfo }
-
-// signUpValidationError は、422を返し、errors に入力エラーの文言をすべて並べるエラーです。
-type signUpValidationError struct {
-	*apperror.ValidationError
-	messages []string
-}
-
-// Messages は、入力エラーの文言を返します。
-func (e *signUpValidationError) Messages() []string { return e.messages }
-
-func newSignUpValidationError(fields []apperror.FieldError) *signUpValidationError {
-	messages := make([]string, 0, len(fields))
-	for _, field := range fields {
-		messages = append(messages, field.Message)
-	}
-
-	return &signUpValidationError{ValidationError: apperror.NewValidation(fields), messages: messages}
 }
 
 // Validate は、bindErr（ShouldBindJSON の結果。成功なら nil）と、氏名カナ・生徒コードの形式を検証します。
@@ -186,3 +146,12 @@ func (p SignUpUserParams) formatErrors() []apperror.FieldError {
 
 	return fields
 }
+
+// katakanaFormat は、氏名カナの形式です。カタカナ・長音・中黒・空白（半角・全角）だけを許します
+// （Rails の NameValidatable::KATAKANA_REGEX と同じ規則）。
+// Ruby の \s は垂直タブを含むため、Go の \s に \v を足します。
+var katakanaFormat = regexp.MustCompile(`\A[\p{Katakana}ー・\s\v\x{3000}]+\z`)
+
+// studentNumberFormat は、生徒コードの形式です。学校コードとコード本体を、
+// 英大文字・数字だけでハイフンでつなぎます。
+var studentNumberFormat = regexp.MustCompile(`\A[A-Z0-9]+-[A-Z0-9]+\z`)

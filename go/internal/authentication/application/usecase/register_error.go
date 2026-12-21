@@ -1,0 +1,83 @@
+package usecase
+
+import (
+	"errors"
+
+	domainerrors "github.com/yuta20253/edu-platform/go/internal/authentication/domain/errors"
+	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
+)
+
+// registerDomainErrors は、422にするDomain Errorです。
+var registerDomainErrors = []error{
+	domainerrors.ErrInvalidRole,
+	domainerrors.ErrRegistrationRequirementNotMet,
+	domainerrors.ErrPasswordConfirmationMismatch,
+	domainerrors.ErrPasswordTooShort,
+	domainerrors.ErrPasswordTooLong,
+	domainerrors.ErrProvisionalAccountNotFound,
+	domainerrors.ErrProvisionalAccountAlreadyActivated,
+	domainerrors.ErrStudentNumberSchoolMismatch,
+	domainerrors.ErrEmailAlreadyTaken,
+}
+
+// registerValidationError は、422を返し、errors に入力エラーの文言をすべて並べるエラーです。
+// Domain Error から作ったときは、errors.Is で元のDomain Errorを辿れます。
+type registerValidationError struct {
+	*apperror.ValidationError
+	messages []string
+	cause    error
+}
+
+// Messages は、入力エラーの文言を返します。
+func (e *registerValidationError) Messages() []string { return e.messages }
+
+// Unwrap は、元のDomain Errorを返します。入力項目のエラーでは nil です。
+func (e *registerValidationError) Unwrap() error { return e.cause }
+
+// newFieldErrors は、項目ごとの入力エラーから registerValidationError を作ります。
+func newFieldErrors(fields ...apperror.FieldError) *registerValidationError {
+	messages := make([]string, 0, len(fields))
+	for _, field := range fields {
+		messages = append(messages, field.Message)
+	}
+
+	return &registerValidationError{
+		ValidationError: apperror.NewValidation(fields), messages: messages,
+	}
+}
+
+// newDomainValidationError は、Domain Error から registerValidationError を作ります。
+// Field は空で、Message は Domain Error の文言です。
+// 生徒コードの不存在・学校不一致は、生徒コードの実在や所属学校を推測させないため、同じ文言にします。
+func newDomainValidationError(domainErr error) *registerValidationError {
+	message := domainErr.Error()
+	if errors.Is(domainErr, domainerrors.ErrProvisionalAccountNotFound) ||
+		errors.Is(domainErr, domainerrors.ErrStudentNumberSchoolMismatch) {
+		message = wrongStudentNumberText
+	}
+
+	err := newFieldErrors(apperror.FieldError{Message: message})
+	err.cause = domainErr
+
+	return err
+}
+
+// toRegisterError は、入力エラー・Domain Error を422のエラーにし、それ以外はそのまま返します。
+func toRegisterError(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	var validation *registerValidationError
+	if errors.As(err, &validation) {
+		return err
+	}
+
+	for _, domainErr := range registerDomainErrors {
+		if errors.Is(err, domainErr) {
+			return newDomainValidationError(domainErr)
+		}
+	}
+
+	return err
+}
