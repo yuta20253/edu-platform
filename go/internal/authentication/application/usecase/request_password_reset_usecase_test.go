@@ -151,9 +151,9 @@ func testRequestNormalizesEmail(t *testing.T) {
 func testRequestInternalError(t *testing.T) {
 	cause := errors.New("down")
 	tests := map[string]func(*requestFixture){
-		"検索":  func(f *requestFixture) { f.accounts.findErr = cause },
-		"生成":  func(f *requestFixture) { f.tokens.err = cause },
-		"保存":  func(f *requestFixture) { f.accounts.saveErr = cause },
+		"検索":   func(f *requestFixture) { f.accounts.findErr = cause },
+		"生成":   func(f *requestFixture) { f.tokens.err = cause },
+		"保存":   func(f *requestFixture) { f.accounts.saveErr = cause },
 		"コミット": func(f *requestFixture) { f.tx.err = cause },
 	}
 
