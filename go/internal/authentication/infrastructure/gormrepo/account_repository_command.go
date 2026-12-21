@@ -43,6 +43,7 @@ func (r *accountRepository) Create(
 // ActivateProvisionalAccount は、仮アカウントを入力内容で更新し、activated_at を設定します。
 // 未有効化かつ退会していない行だけを更新するため、検索から更新までの間に別のリクエストが先に
 // 有効化していた場合は、何も更新せず ErrProvisionalAccountAlreadyActivated を返します。
+// 元のメールアドレス宛に発行したリセットトークンで有効化後のパスワードを変えられないよう、トークンを消します。
 // メールアドレスの重複は ErrEmailAlreadyTaken へ変換します。
 func (r *accountRepository) ActivateProvisionalAccount(
 	ctx context.Context,
@@ -58,6 +59,8 @@ func (r *accountRepository) ActivateProvisionalAccount(
 			"name_kana":               params.NameKana,
 			"activated_at":            params.ActivatedAt,
 			"password_reset_required": false,
+			"reset_password_token":    nil,
+			"reset_password_sent_at":  nil,
 		})
 	if result.Error != nil {
 		return convertEmailDuplicate(result.Error, "仮アカウントの有効化に失敗しました")
