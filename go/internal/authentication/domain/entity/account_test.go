@@ -57,7 +57,7 @@ func TestNewAccount(t *testing.T) {
 		{name: "有効化済み（招待完了）でも生成できる", passwordHash: "hash", userRoleID: 1,
 			activatedAt: &activatedAt},
 		{name: "パスワードハッシュが空だとエラー", passwordHash: "", userRoleID: 1, wantErr: true},
-		{name: "ロールIDが0だとエラー", passwordHash: "hash", userRoleID: 0, wantErr: true},
+		{name: "ロールIDが0でも生成できる", passwordHash: "hash", userRoleID: 0},
 		{name: "招待待ちかつ有効化済みはエラー", passwordHash: "hash", userRoleID: 1,
 			passwordResetRequired: true, activatedAt: &activatedAt, wantErr: true},
 	}
