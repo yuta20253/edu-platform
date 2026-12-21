@@ -79,7 +79,8 @@ func newDomainValidationError(domainErr error) *registerValidationError {
 
 	fields := []apperror.FieldError{{Message: message}}
 	if errors.Is(domainErr, domainerrors.ErrAccountRoleMissing) {
-		fields = append([]apperror.FieldError{{Message: service.ErrStudentNumberNotAllowed.Error()}}, fields...)
+		notAllowed := apperror.FieldError{Message: service.ErrStudentNumberNotAllowed.Error()}
+		fields = append([]apperror.FieldError{notAllowed}, fields...)
 	}
 
 	err := newFieldErrors(fields...)

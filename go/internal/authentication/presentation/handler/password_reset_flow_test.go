@@ -196,6 +196,7 @@ func testResetFlowCompletes(t *testing.T) {
 
 func testResetFlowRoleless(t *testing.T) {
 	f := newResetFlow(t)
+	number := "X-" + strings.ToUpper(testdb.Unique(t))
 	tests := []struct {
 		name   string
 		values map[string]any
@@ -203,7 +204,7 @@ func testResetFlowRoleless(t *testing.T) {
 	}{
 		{"生徒コードなし", map[string]any{"user_role_id": nil},
 			`{"errors":["ロールを入力してください"]`},
-		{"生徒コードあり", map[string]any{"user_role_id": nil, "student_number": "X-" + strings.ToUpper(testdb.Unique(t))},
+		{"生徒コードあり", map[string]any{"user_role_id": nil, "student_number": number},
 			`{"errors":["生徒コードは入力しないでください","ロールを入力してください"]`},
 	}
 
@@ -274,7 +275,8 @@ func TestStaleInvitationToken(t *testing.T) {
 	w := do(f.router, http.MethodPost, studentSignUpPath, signUpBody(t, f.activationFields(t)))
 	requireStatus(t, w, http.StatusCreated)
 
-	if status, body := f.change(issued.RawToken, "another123"); status != http.StatusUnprocessableEntity {
+	status, body := f.change(issued.RawToken, "another123")
+	if status != http.StatusUnprocessableEntity {
 		t.Errorf("PATCH status = %d, body = %s, want 422", status, body)
 	}
 
