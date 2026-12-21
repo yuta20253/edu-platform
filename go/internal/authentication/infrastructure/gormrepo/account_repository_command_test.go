@@ -195,6 +195,26 @@ func TestAccountRepository_ActivateProvisionalAccount_AlreadyActivated(t *testin
 	}
 }
 
+// 有効化すると、発行済みのリセットトークンは使えなくなる
+func TestActivateProvisionalAccount(t *testing.T) {
+	db, r := setup(t)
+	id := insertAccountWithToken(t, db, r, "digest-"+testdb.Unique(t))
+
+	err := gormrepo.NewAccountRepository(db).ActivateProvisionalAccount(
+		context.Background(), id, repository.ActivateAccountParams{
+			Email: mustEmail(t, "activated"+testdb.Unique(t)+"@example.com"), PasswordHash: "hash-2",
+			Name: "山田", NameKana: "ヤマダ", ActivatedAt: time.Now().UTC(),
+		})
+	if err != nil {
+		t.Fatalf("ActivateProvisionalAccount() error = %v", err)
+	}
+
+	row := reload(t, db, id)
+	if row.ResetPasswordToken != nil || row.ResetPasswordSentAt != nil {
+		t.Errorf("row = %+v, want リセットトークンと発行日時がNULL", row)
+	}
+}
+
 func TestAccountRepository_UpdateJTI(t *testing.T) {
 	t.Run("jtiが更新される", func(t *testing.T) {
 		db, r := setup(t)
