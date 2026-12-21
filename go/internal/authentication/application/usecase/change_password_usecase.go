@@ -85,14 +85,20 @@ func (u *ChangePasswordUseCase) change(ctx context.Context, cmd dto.ChangePasswo
 func (u *ChangePasswordUseCase) preparePassword(
 	cmd dto.ChangePasswordCommand,
 ) (newPasswordInput, error) {
-	if cmd.Password != cmd.PasswordConfirmation {
-		return newPasswordInput{}, domainerrors.ErrPasswordConfirmationMismatch
-	}
-
-	// 未入力は、文字数が足りないものとして扱う
 	password, err := valueobject.NewRawPassword(cmd.Password)
 	if err != nil {
+		if cmd.PasswordConfirmation != "" {
+			return newPasswordInput{}, domainerrors.ErrPasswordConfirmationMismatch
+		}
+
+		// 確認用も含めて未入力の場合は、文字数が足りないものとして扱う
 		return newPasswordInput{lengthErr: domainerrors.ErrPasswordTooShort}, nil
+	}
+
+	// 確認用パスワードが未入力のときも、パスワードと一致しないものとして扱う
+	confirmation, err := valueobject.NewRawPassword(cmd.PasswordConfirmation)
+	if err != nil || !password.Matches(confirmation) {
+		return newPasswordInput{}, domainerrors.ErrPasswordConfirmationMismatch
 	}
 
 	if err = password.ValidateLength(); err != nil {
