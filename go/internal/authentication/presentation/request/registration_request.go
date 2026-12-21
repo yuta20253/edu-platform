@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-playground/validator/v10"
 
@@ -22,12 +23,22 @@ const (
 	roleBlankMessage            = "ロールを入力してください"
 	nameKanaNotKatakanaMessage  = "氏名カナはカタカナで入力してください"
 	studentNumberFormatMessage  = "生徒コードの形式が正しくありません"
+	nameTooLongMessage          = "氏名は100文字以内で入力してください"
+	nameKanaTooLongMessage      = "氏名カナは100文字以内で入力してください"
+	emailTooLongMessage         = "メールアドレスは255文字以内で入力してください"
+)
+
+// 項目の文字数（rune 数）の上限です。DBの列の長さに合わせています。
+const (
+	maxNameLength  = 100
+	maxEmailLength = 255
 )
 
 // FieldError.Field の値です（JSONのキーと同じ）。
 const (
 	fieldPasswordConfirmation = "password_confirmation"
 	fieldUserRoleName         = "user_role_name"
+	fieldName                 = "name"
 	fieldNameKana             = "name_kana"
 	fieldStudentNumber        = "student_number"
 )
@@ -140,9 +151,25 @@ func (r SignUpRequest) Validate(bindErr error) error {
 	return newSignUpValidationError(fields)
 }
 
-// formatErrors は、入力のある氏名カナ・生徒コードの形式の不備を返します。
+// formatErrors は、メールアドレス・氏名・氏名カナの文字数の超過と、
+// 入力のある氏名カナ・生徒コードの形式の不備を返します。
+// 氏名・氏名カナが空のときは、文字数を検証しません。
 func (p SignUpUserParams) formatErrors() []apperror.FieldError {
 	var fields []apperror.FieldError
+
+	if utf8.RuneCountInString(strings.TrimSpace(p.Email)) > maxEmailLength {
+		fields = append(fields, apperror.FieldError{Field: fieldEmail, Message: emailTooLongMessage})
+	}
+
+	if utf8.RuneCountInString(p.Name) > maxNameLength {
+		fields = append(fields, apperror.FieldError{Field: fieldName, Message: nameTooLongMessage})
+	}
+
+	if utf8.RuneCountInString(p.NameKana) > maxNameLength {
+		fields = append(fields, apperror.FieldError{
+			Field: fieldNameKana, Message: nameKanaTooLongMessage,
+		})
+	}
 
 	if strings.TrimSpace(p.NameKana) != "" && !katakanaFormat.MatchString(p.NameKana) {
 		fields = append(fields, apperror.FieldError{
