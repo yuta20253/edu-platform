@@ -399,6 +399,7 @@ func runNormalRegistrationCases(t *testing.T) {
 	t.Run("高校・学年の参照はトランザクションの外で行われる", testRegisterLookupsOutsideTx)
 	t.Run("Domain Errorが422のAppErrorに変換される", testRegisterDomainErrorToUnprocessable)
 	t.Run("想定外のエラーは422にせず返す", testRegisterUnexpectedError)
+	t.Run("Domain Errorの本文が現行のユーザー向けの文言になる", testRegisterDomainErrorMessages)
 	t.Run("通常登録の高校・学年・ハッシュ化・トランザクションのエラーは422にせず返す", testRegisterDependencyErrors)
 }
 
@@ -1145,4 +1146,22 @@ func testActivateDependencyErrors(t *testing.T) {
 
 		requireWrapped(t, tt.name, err, cause, f)
 	}
+}
+
+// Domain Errorの本文が現行のユーザー向けの文言になる
+func testRegisterDomainErrorMessages(t *testing.T) {
+	duplicate := newRegisterFixture(t)
+	duplicate.accounts.createErr = domainerrors.ErrEmailAlreadyTaken
+
+	_, err := duplicate.useCase.Execute(context.Background(), baseCommand(valueobject.RoleNameTeacher))
+	requireUnprocessable(t, err, "メールアドレスはすでに存在します")
+
+	_, err = newRegisterFixture(t).useCase.Execute(context.Background(), baseCommand("guardian"))
+	requireUnprocessable(t, err, "無効なユーザーロールです")
+
+	activated := newRegisterFixture(t)
+	activated.accounts.provisional.PasswordResetRequired = false
+
+	_, err = activated.useCase.Execute(context.Background(), activationCommand())
+	requireUnprocessable(t, err, "このアカウントは既に有効化されています")
 }
