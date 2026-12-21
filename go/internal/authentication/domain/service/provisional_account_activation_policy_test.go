@@ -87,6 +87,12 @@ func authorizeCases(t *testing.T) []authorizeCase {
 			schoolID: policyHighSchoolID, schoolCode: otherPolicySchoolCode,
 			wantErr: domainerrors.ErrStudentNumberSchoolMismatch,
 		},
+		{
+			name:     "ロール無し",
+			account:  newProvisionalAccount(t, func(in *entity.NewAccountInput) { in.UserRoleID = 0 }),
+			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
+			wantErr: domainerrors.ErrAccountRoleMissing,
+		},
 	}
 }
 
@@ -122,6 +128,16 @@ func activatedAuthorizeCases(t *testing.T) []authorizeCase {
 			account: newProvisionalAccount(t, func(in *entity.NewAccountInput) {
 				in.PasswordResetRequired = false
 				in.ActivatedAt = &activatedAt
+			}),
+			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
+			wantErr: domainerrors.ErrProvisionalAccountAlreadyActivated,
+		},
+		{
+			name: "有効化済みでロールが無ければErrProvisionalAccountAlreadyActivated",
+			account: newProvisionalAccount(t, func(in *entity.NewAccountInput) {
+				in.PasswordResetRequired = false
+				in.ActivatedAt = &activatedAt
+				in.UserRoleID = 0
 			}),
 			schoolID: policyHighSchoolID, schoolCode: policySchoolCode,
 			wantErr: domainerrors.ErrProvisionalAccountAlreadyActivated,
