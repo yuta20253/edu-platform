@@ -84,6 +84,21 @@ func TestRequestPasswordReset(t *testing.T) {
 	t.Run("アドレスの正規化", testRequestNormalizesEmail)
 	t.Run("内部エラー", testRequestInternalError)
 	t.Run("通知の失敗", testRequestNotifyError)
+	t.Run("通知先がnil", testNewRequestPasswordResetUseCaseNilNotifier)
+}
+
+// 通知先が無いと存在するアドレスだけが失敗するため、起動時に検出する
+func testNewRequestPasswordResetUseCaseNilNotifier(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("NewRequestPasswordResetUseCase() が panic しない")
+		}
+	}()
+
+	f := newRequestFixture(t)
+	usecase.NewRequestPasswordResetUseCase(
+		f.accounts, f.tokens, fakeDigester{}, f.tx, nil, slog.New(slog.DiscardHandler),
+	)
 }
 
 func testRequestSavesAndNotifies(t *testing.T) {
