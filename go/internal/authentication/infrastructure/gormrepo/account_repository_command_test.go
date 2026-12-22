@@ -195,6 +195,31 @@ func TestAccountRepository_ActivateProvisionalAccount_AlreadyActivated(t *testin
 	}
 }
 
+// 招待を完了した（パスワードを設定した）アカウントは更新されず、ErrProvisionalAccountAlreadyActivated になる
+func TestAccountRepository_ActivateProvisionalAccount_InvitationCompleted(t *testing.T) {
+	db, r := setup(t)
+	id := insertUser(t, db, r, map[string]any{
+		"encrypted_password": "set-hash", "name": "設定済み", "name_kana": "セッテイズミ",
+		"password_reset_required": false,
+	})
+	before := reload(t, db, id)
+
+	err := gormrepo.NewAccountRepository(db).ActivateProvisionalAccount(
+		context.Background(), id, repository.ActivateAccountParams{
+			Email: mustEmail(t, "late"+testdb.Unique(t)+"@example.com"), PasswordHash: "late-hash",
+			Name: "後", NameKana: "アト", ActivatedAt: time.Now().UTC(),
+		})
+	if !errors.Is(err, domainerrors.ErrProvisionalAccountAlreadyActivated) {
+		t.Fatalf("ActivateProvisionalAccount() error = %v, want 有効化済みのエラー", err)
+	}
+
+	row := reload(t, db, id)
+	if row.Email != before.Email || row.EncryptedPassword != "set-hash" || row.ActivatedAt != nil ||
+		row.Name == nil || *row.Name != "設定済み" {
+		t.Errorf("row = %+v, want 変更前 %+v のまま", row, before)
+	}
+}
+
 // 有効化すると、発行済みのリセットトークンは使えなくなる
 func TestActivateProvisionalAccount(t *testing.T) {
 	db, r := setup(t)
