@@ -18,6 +18,8 @@ import (
 const passwordResetRequestedMessage = "パスワード変更メールを送信しました。"
 
 // PasswordResetNotifier は、パスワードリセットメールの送信を依頼します。
+// 送信の失敗は実装が記録し、呼び出し側へはエラーを返しません（依頼の結果から、アカウントの有無を
+// 推測させないため）。UseCase は戻り値を使いません。
 type PasswordResetNotifier interface {
 	NotifyPasswordResetRequested(ctx context.Context, mail PasswordResetMail) error
 }
