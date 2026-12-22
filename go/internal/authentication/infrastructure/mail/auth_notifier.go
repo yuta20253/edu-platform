@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strings"
+	"sync"
 
 	"github.com/yuta20253/edu-platform/go/internal/authentication/application/usecase"
 )
@@ -35,17 +36,63 @@ type NopSender struct{}
 // Send は何もせず nil を返します。
 func (NopSender) Send(context.Context, string, string, string) error { return nil }
 
+// 送信のワーカー数とキューの大きさの既定値です。
+const (
+	defaultWorkers   = 4
+	defaultQueueSize = 64
+)
+
 // AuthNotifier は認証のメールを組み立て、Sender へ送信を委ねます。
-// 送信はベストエフォートで、リクエストとは別の goroutine で行います。
+// 送信はベストエフォートで、リクエストとは別の、数を絞ったワーカーで行います。
+// キューが満杯のときと、Shutdown の後は、送らずに記録します。
+// 終了時は Shutdown を呼び、送信中とキュー内のメールを待ちます。
 type AuthNotifier struct {
 	frontendURL string
 	sender      Sender
 	logger      *slog.Logger
+	workers     int
+	queue       chan message
+
+	mu      sync.Mutex
+	started bool
+	closed  bool
+	wg      sync.WaitGroup
+}
+
+// Option は AuthNotifier の設定です。
+type Option func(*AuthNotifier)
+
+// WithWorkers は、同時に送るワーカーの数と、送信待ちのキューの大きさを指定します。
+// 1未満の値は既定値のままにします。
+func WithWorkers(workers, queueSize int) Option {
+	return func(n *AuthNotifier) {
+		if workers > 0 {
+			n.workers = workers
+		}
+
+		if queueSize > 0 {
+			n.queue = make(chan message, queueSize)
+		}
+	}
 }
 
 // NewAuthNotifier は AuthNotifier を返します。frontendURL はリンクの基点です。
-func NewAuthNotifier(frontendURL string, sender Sender, logger *slog.Logger) *AuthNotifier {
-	return &AuthNotifier{frontendURL: frontendURL, sender: sender, logger: logger}
+func NewAuthNotifier(
+	frontendURL string,
+	sender Sender,
+	logger *slog.Logger,
+	opts ...Option,
+) *AuthNotifier {
+	n := &AuthNotifier{
+		frontendURL: frontendURL, sender: sender, logger: logger,
+		workers: defaultWorkers, queue: make(chan message, defaultQueueSize),
+	}
+
+	for _, opt := range opts {
+		opt(n)
+	}
+
+	return n
 }
 
 // message は、送信する1通と、ログに出してはいけない値です。
@@ -87,23 +134,87 @@ func (n *AuthNotifier) NotifyAccountActivated(
 	return nil
 }
 
-// send は、別の goroutine で m を送ります。
-// 送信はリクエストが終わった後も続けるため、リクエストの ctx は引き継ぎません。
+// send は、m を送信のキューに入れます。
+// リクエストを待たせないため、キューが満杯のときは、送らずに記録します。
 func (n *AuthNotifier) send(m message) {
-	go func() {
-		ctx := context.Background()
+	n.mu.Lock()
+	defer n.mu.Unlock()
 
-		// 送信基盤の panic でプロセスを落とさない
-		defer func() {
-			if r := recover(); r != nil {
-				n.logFailure(ctx, "メールの送信中にpanicが発生しました", m, fmt.Sprint(r))
+	if n.closed {
+		n.logFailure(context.Background(), "終了処理の後のため、メールを送信しませんでした", m, "shutdown")
+
+		return
+	}
+
+	n.startWorkers()
+
+	select {
+	case n.queue <- m:
+	default:
+		n.logFailure(context.Background(), "送信のキューが満杯のため、メールを送信しませんでした", m, "queue full")
+	}
+}
+
+// startWorkers は、初回の送信でワーカーを起こします。n.mu を持った状態で呼びます。
+func (n *AuthNotifier) startWorkers() {
+	if n.started {
+		return
+	}
+
+	n.started = true
+
+	n.wg.Add(n.workers)
+
+	for range n.workers {
+		go func() {
+			defer n.wg.Done()
+
+			for m := range n.queue {
+				n.deliver(m)
 			}
 		}()
+	}
+}
 
-		if err := n.sender.Send(ctx, m.to, m.subject, m.body); err != nil {
-			n.logFailure(ctx, "メールの送信に失敗しました", m, err.Error())
+// Shutdown は、新しい送信を受け付けなくし、送信中とキュー内のメールが終わるまで待ちます。
+// ctx が先に終わった場合は、その理由を返します（残りのメールは送られない場合があります）。
+func (n *AuthNotifier) Shutdown(ctx context.Context) error {
+	n.mu.Lock()
+	if !n.closed {
+		n.closed = true
+		close(n.queue)
+	}
+	n.mu.Unlock()
+
+	done := make(chan struct{})
+
+	go func() {
+		n.wg.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("メールの送信の完了を待てませんでした: %w", ctx.Err())
+	}
+}
+
+// deliver は m を送ります。送信はリクエストが終わった後も続けるため、リクエストの ctx は引き継ぎません。
+func (n *AuthNotifier) deliver(m message) {
+	ctx := context.Background()
+
+	// 送信基盤の panic でプロセスを落とさない
+	defer func() {
+		if r := recover(); r != nil {
+			n.logFailure(ctx, "メールの送信中にpanicが発生しました", m, fmt.Sprint(r))
 		}
 	}()
+
+	if err := n.sender.Send(ctx, m.to, m.subject, m.body); err != nil {
+		n.logFailure(ctx, "メールの送信に失敗しました", m, err.Error())
+	}
 }
 
 // logFailure は、原因からメールアドレスとトークンを伏せて記録します。
