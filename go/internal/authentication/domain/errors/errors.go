@@ -11,6 +11,8 @@ var (
 	ErrAccountNotFound = errors.New("アカウントが見つかりません")
 	// ErrInvalidRole は指定されたロール名が存在しない（guardianを含む）ことを表します。
 	ErrInvalidRole = errors.New("無効なユーザーロールです")
+	// ErrAccountRoleMissing はアカウントにロールが無いことを表します。
+	ErrAccountRoleMissing = errors.New("ロールを入力してください")
 	// ErrEmailAlreadyTaken は登録時にメールアドレスが既存ユーザーと重複することを表します。
 	ErrEmailAlreadyTaken = errors.New("メールアドレスはすでに存在します")
 	// ErrHighSchoolNotFound は指定された高校が実在しないことを表します。

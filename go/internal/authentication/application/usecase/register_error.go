@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	domainerrors "github.com/yuta20253/edu-platform/go/internal/authentication/domain/errors"
+	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/service"
 	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
 )
 
@@ -36,6 +37,7 @@ var registerDomainErrors = []error{
 	domainerrors.ErrProvisionalAccountAlreadyActivated,
 	domainerrors.ErrStudentNumberSchoolMismatch,
 	domainerrors.ErrEmailAlreadyTaken,
+	domainerrors.ErrAccountRoleMissing,
 }
 
 // registerValidationError は、422を返し、errors に入力エラーの文言をすべて並べるエラーです。
@@ -67,6 +69,7 @@ func newFieldErrors(fields ...apperror.FieldError) *registerValidationError {
 // newDomainValidationError は、Domain Error から registerValidationError を作ります。
 // Field は空で、Message は Domain Error の文言です。
 // 生徒コードの不存在・学校不一致は、生徒コードの実在や所属学校を推測させないため、同じ文言にします。
+// ロールが無い仮アカウントは生徒として扱えないため、生徒コードの指定も違反として先に並べます。
 func newDomainValidationError(domainErr error) *registerValidationError {
 	message := domainErr.Error()
 	if errors.Is(domainErr, domainerrors.ErrProvisionalAccountNotFound) ||
@@ -74,7 +77,13 @@ func newDomainValidationError(domainErr error) *registerValidationError {
 		message = wrongStudentNumberText
 	}
 
-	err := newFieldErrors(apperror.FieldError{Message: message})
+	fields := []apperror.FieldError{{Message: message}}
+	if errors.Is(domainErr, domainerrors.ErrAccountRoleMissing) {
+		notAllowed := apperror.FieldError{Message: service.ErrStudentNumberNotAllowed.Error()}
+		fields = append([]apperror.FieldError{notAllowed}, fields...)
+	}
+
+	err := newFieldErrors(fields...)
 	err.cause = domainErr
 
 	return err

@@ -772,6 +772,7 @@ func runActivationCases(t *testing.T) {
 	t.Run("永続化の時点で有効化済みならErrProvisionalAccountAlreadyActivated", testActivateRaceAlreadyActivated)
 	t.Run("有効化に失敗したら通知しない", testActivateFailureDoesNotNotify)
 	t.Run("有効化の検索・高校・ハッシュ化のエラーは422にせず返す", testActivateDependencyErrors)
+	t.Run("ロール無し", testActivateRoleMissing)
 }
 
 // 有効化で正しい生徒コード・学校コードなら成功する
@@ -1242,4 +1243,22 @@ func testRegisterDomainErrorMessages(t *testing.T) {
 
 	_, err = noGrade.useCase.Execute(context.Background(), baseCommand(valueobject.RoleNameTeacher))
 	requireUnprocessable(t, err, "学年が見つかりません")
+}
+
+// ロール無し
+func testActivateRoleMissing(t *testing.T) {
+	f := newRegisterFixture(t)
+	f.accounts.provisional.UserRoleID = 0
+
+	_, err := f.useCase.Execute(context.Background(), activationCommand())
+
+	requireUnprocessable(t, err, "生徒コードは入力しないでください", "ロールを入力してください")
+
+	if !errors.Is(err, domainerrors.ErrAccountRoleMissing) {
+		t.Errorf("error = %v, want ErrAccountRoleMissing", err)
+	}
+
+	if f.accounts.activateCalls != 0 || f.notifier.calls != 0 {
+		t.Errorf("Activate %d回・通知 %d回, want 0回・0回", f.accounts.activateCalls, f.notifier.calls)
+	}
 }

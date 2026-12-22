@@ -14,6 +14,7 @@ type ProvisionalAccountActivationPolicy struct{}
 //   - 生徒コードの学校コードが highSchoolSchoolCode と違う、または account の所属高校が
 //     highSchoolID と違う（未設定を含む）なら ErrStudentNumberSchoolMismatch
 //   - account が仮登録でない（有効化済み）なら ErrProvisionalAccountAlreadyActivated
+//   - account にロールが無いなら ErrAccountRoleMissing
 //
 // 学校の照合を有効化済みの判定より先に行い、他校の生徒コードの有効化状態を推測させません。
 func (ProvisionalAccountActivationPolicy) Authorize(
@@ -33,6 +34,10 @@ func (ProvisionalAccountActivationPolicy) Authorize(
 
 	if !account.IsProvisional() {
 		return domainerrors.ErrProvisionalAccountAlreadyActivated
+	}
+
+	if account.UserRoleID == 0 {
+		return domainerrors.ErrAccountRoleMissing
 	}
 
 	return nil

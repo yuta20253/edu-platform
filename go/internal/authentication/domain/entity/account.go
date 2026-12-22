@@ -13,7 +13,8 @@ type Account struct {
 	ID           uint
 	Email        valueobject.Email
 	PasswordHash string
-	UserRoleID   uint
+	// UserRoleID の0は、ロールが無いことを表します。
+	UserRoleID uint
 	// JTI は現在有効なセッション識別子です。
 	JTI           string
 	HighSchoolID  *uint
@@ -45,9 +46,9 @@ type NewAccountInput struct {
 }
 
 // NewAccount は不変条件を満たした Account を生成します。
-// Email が空（valueobject.Email のゼロ値）、PasswordHash が空、UserRoleID が0、
+// Email が空（valueobject.Email のゼロ値）、PasswordHash が空、
 // PasswordResetRequired が真かつ ActivatedAt が非nilのいずれかの場合はエラーを返します。
-// ID が0（未保存の Account）は許します。
+// ID が0（未保存の Account）と、UserRoleID が0（ロールが無い）は許します。
 func NewAccount(in NewAccountInput) (*Account, error) {
 	if in.Email.String() == "" {
 		return nil, errors.New("メールアドレスが空です")
@@ -55,10 +56,6 @@ func NewAccount(in NewAccountInput) (*Account, error) {
 
 	if in.PasswordHash == "" {
 		return nil, errors.New("パスワードハッシュが空です")
-	}
-
-	if in.UserRoleID == 0 {
-		return nil, errors.New("ロールIDが0です")
 	}
 
 	if in.PasswordResetRequired && in.ActivatedAt != nil {
