@@ -41,8 +41,9 @@ func (r *accountRepository) Create(
 }
 
 // ActivateProvisionalAccount は、仮アカウントを入力内容で更新し、activated_at を設定します。
-// 未有効化かつ退会していない行だけを更新するため、検索から更新までの間に別のリクエストが先に
-// 有効化していた場合は、何も更新せず ErrProvisionalAccountAlreadyActivated を返します。
+// 未有効化・招待待ち（仮アカウントのまま）・退会していない行だけを更新するため、
+// 検索から更新までの間に別のリクエストが先に有効化していた場合や、招待リンクでパスワードの設定が
+// 済んでいた場合は、何も更新せず ErrProvisionalAccountAlreadyActivated を返します。
 // 元のメールアドレス宛に発行したリセットトークンで有効化後のパスワードを変えられないよう、トークンを消します。
 // メールアドレスの重複は ErrEmailAlreadyTaken へ変換します。
 func (r *accountRepository) ActivateProvisionalAccount(
@@ -51,7 +52,8 @@ func (r *accountRepository) ActivateProvisionalAccount(
 	params repository.ActivateAccountParams,
 ) error {
 	result := r.conn(ctx).Model(&UserModel{}).
-		Where("id = ? AND activated_at IS NULL AND deleted_at IS NULL", accountID).
+		Where("id = ? AND activated_at IS NULL AND password_reset_required = ? AND deleted_at IS NULL",
+			accountID, true).
 		Updates(map[string]any{
 			"email":                   params.Email.String(),
 			"encrypted_password":      params.PasswordHash,
