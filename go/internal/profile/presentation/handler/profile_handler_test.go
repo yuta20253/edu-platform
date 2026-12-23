@@ -152,6 +152,29 @@ func TestProfileHandler_UpdateProfile_BlankNames(t *testing.T) {
 	}
 }
 
+func TestProfileHandler_UpdateProfile_BlankNameKanaMessages(t *testing.T) {
+	e := newEnv(t)
+
+	for _, tt := range []struct {
+		name, kana string
+		want       []string
+	}{
+		{name: "空文字は2件", kana: ``,
+			want: []string{"氏名カナを入力してください", "氏名カナはカタカナで入力してください"}},
+		{name: "ノーブレークスペースだけは2件", kana: `\u00a0`,
+			want: []string{"氏名カナを入力してください", "氏名カナはカタカナで入力してください"}},
+		{name: "半角空白だけは1件", kana: ` `, want: []string{"氏名カナを入力してください"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w := e.patch(`{"name":"a","name_kana":"` + tt.kana + `","gender":"male"}`)
+
+			if w.Code != http.StatusUnprocessableEntity || !reflect.DeepEqual(errorMessages(t, w), tt.want) {
+				t.Errorf("status = %d, errors = %v, want 422, %v", w.Code, errorMessages(t, w), tt.want)
+			}
+		})
+	}
+}
+
 func TestProfileHandler_UpdateProfile_NameKanaTooLong(t *testing.T) {
 	tooLong := strings.Repeat("ア", 101)
 
@@ -463,6 +486,7 @@ func TestProfileHandler_UpdateProfile_PhoneNumberNullAndEmpty(t *testing.T) {
 		name    string
 		body    string
 		wantNil bool
+		want    string
 	}{
 		{name: "キーなしはNULL", body: `{"name":"a","name_kana":"ア","gender":"male"}`, wantNil: true},
 		{name: "nullはNULL", wantNil: true,
@@ -489,8 +513,8 @@ func TestProfileHandler_UpdateProfile_PhoneNumberNullAndEmpty(t *testing.T) {
 			if tt.wantNil && (stored != nil || responded != nil) {
 				t.Errorf("保存 = %v, 応答 = %v, want ともにnull", stored, responded)
 			}
-			if !tt.wantNil && (stored == nil || *stored != "" || responded != "") {
-				t.Errorf("保存 = %v, 応答 = %v, want ともに空文字", stored, responded)
+			if !tt.wantNil && (stored == nil || *stored != tt.want || responded != tt.want) {
+				t.Errorf("保存 = %v, 応答 = %v, want ともに %q", stored, responded, tt.want)
 			}
 		})
 	}

@@ -58,10 +58,11 @@ func TestProfileAccount_ValidateName(t *testing.T) {
 }
 
 func TestProfileAccount_ValidateNameKana(t *testing.T) {
+	blank, invalid := application.ErrNameKanaBlank, application.ErrInvalidNameKana
 	tests := []struct {
 		name string
 		in   string
-		want error
+		want []error
 	}{
 		{name: "カタカナ", in: "ヤマダ タロウ"},
 		{name: "長音符", in: "ソーダ"},
@@ -70,22 +71,28 @@ func TestProfileAccount_ValidateNameKana(t *testing.T) {
 		{name: "改行とタブ", in: "ヤマダ\n\tタロウ"},
 		{name: "末尾の改行", in: "ヤマダ\n"},
 		{name: "半角カナの文字", in: "ﾔﾏﾀ"},
-		{name: "空文字", in: "", want: application.ErrNameKanaBlank},
-		{name: "半角空白だけ", in: "  ", want: application.ErrNameKanaBlank},
-		{name: "全角空白だけ", in: "　", want: application.ErrNameKanaBlank},
-		{name: "漢字を含む", in: "山田タロウ", want: application.ErrInvalidNameKana},
-		{name: "ひらがなを含む", in: "やまだ", want: application.ErrInvalidNameKana},
-		{name: "半角の長音符", in: "ﾔｰ", want: application.ErrInvalidNameKana},
-		{name: "半角の濁点", in: "\uff9e", want: application.ErrInvalidNameKana},
-		{name: "英字を含む", in: "ヤマダA", want: application.ErrInvalidNameKana},
-		{name: "ノーブレークスペースを含む", in: "ヤマダ\u00a0", want: application.ErrInvalidNameKana},
+		{name: "空文字", in: "", want: []error{blank, invalid}},
+		{name: "ノーブレークスペースだけ", in: "\u00a0", want: []error{blank, invalid}},
+		{name: "半角空白だけ", in: "  ", want: []error{blank}},
+		{name: "全角空白だけ", in: "　", want: []error{blank}},
+		{name: "漢字を含む", in: "山田タロウ", want: []error{invalid}},
+		{name: "ひらがなを含む", in: "やまだ", want: []error{invalid}},
+		{name: "半角の長音符", in: "ﾔｰ", want: []error{invalid}},
+		{name: "半角の濁点", in: "\uff9e", want: []error{invalid}},
+		{name: "英字を含む", in: "ヤマダA", want: []error{invalid}},
+		{name: "ノーブレークスペースを含む", in: "ヤマダ\u00a0", want: []error{invalid}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := (application.ProfileAccount{NameKana: tt.in}).ValidateNameKana()
-			if !errors.Is(got, tt.want) || (tt.want == nil) != (got == nil) {
-				t.Errorf("ValidateNameKana(%q) = %v, want %v", tt.in, got, tt.want)
+			if len(got) != len(tt.want) {
+				t.Fatalf("ValidateNameKana(%q) = %v, want %v", tt.in, got, tt.want)
+			}
+			for i := range got {
+				if !errors.Is(got[i], tt.want[i]) {
+					t.Errorf("ValidateNameKana(%q)[%d] = %v, want %v", tt.in, i, got[i], tt.want[i])
+				}
 			}
 		})
 	}
