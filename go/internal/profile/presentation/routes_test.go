@@ -59,7 +59,9 @@ func TestRegisterRoutes_PatchProfile_RequiresAuth(t *testing.T) {
 	router := newRouter()
 
 	t.Run("未認証は401", func(t *testing.T) {
-		if w := serve(router, http.MethodPatch, "/api/v1/profile", false); w.Code != http.StatusUnauthorized {
+		w := serve(router, http.MethodPatch, "/api/v1/profile", false)
+
+		if w.Code != http.StatusUnauthorized {
 			t.Errorf("status = %d, want 401", w.Code)
 		}
 	})
@@ -74,7 +76,8 @@ func TestRegisterRoutes_PatchProfile_RequiresAuth(t *testing.T) {
 
 	t.Run("PATCH /api/v1/profile だけが登録される", func(t *testing.T) {
 		routes := router.Routes()
-		if len(routes) != 1 || routes[0].Method != http.MethodPatch || routes[0].Path != "/api/v1/profile" {
+		if len(routes) != 1 || routes[0].Method != http.MethodPatch ||
+			routes[0].Path != "/api/v1/profile" {
 			t.Errorf("Routes() = %v, want PATCH /api/v1/profile のみ", routes)
 		}
 	})

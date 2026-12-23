@@ -97,7 +97,8 @@ func TestNewContext_Wires(t *testing.T) {
 	body := `{"name":"a","name_kana":"ア","gender":"male"}`
 
 	if w := patch(router, body, true); w.Code != http.StatusOK || users.calls != 2 {
-		t.Errorf("status = %d, FindCurrentUser = %d回, want 200, 2回（%s）", w.Code, users.calls, w.Body.String())
+		t.Errorf("status = %d, FindCurrentUser = %d回, want 200, 2回（%s）",
+			w.Code, users.calls, w.Body.String())
 	}
 }
 
@@ -179,7 +180,8 @@ func TestContext_RegisterRoutes_RequiresAuth(t *testing.T) {
 		w := patch(router, body, true)
 
 		if w.Code != http.StatusOK || users.calls == 0 {
-			t.Errorf("status = %d, FindCurrentUser = %d回, want 200（%s）", w.Code, users.calls, w.Body.String())
+			t.Errorf("status = %d, FindCurrentUser = %d回, want 200（%s）",
+				w.Code, users.calls, w.Body.String())
 		}
 	})
 }
@@ -189,8 +191,10 @@ func TestTypeAliases_AreReexported(t *testing.T) {
 		name         string
 		alias, mount reflect.Type
 	}{
-		{"ProfileSummary", reflect.TypeFor[profile.ProfileSummary](), reflect.TypeFor[application.ProfileSummary]()},
-		{"AddressView", reflect.TypeFor[profile.AddressView](), reflect.TypeFor[application.AddressView]()},
+		{"ProfileSummary", reflect.TypeFor[profile.ProfileSummary](),
+			reflect.TypeFor[application.ProfileSummary]()},
+		{"AddressView", reflect.TypeFor[profile.AddressView](),
+			reflect.TypeFor[application.AddressView]()},
 		{"CurrentUserReader", reflect.TypeFor[profile.CurrentUserReader](),
 			reflect.TypeFor[application.CurrentUserReader]()},
 		{"CurrentUserView", reflect.TypeFor[profile.CurrentUserView](),
@@ -199,7 +203,8 @@ func TestTypeAliases_AreReexported(t *testing.T) {
 			reflect.TypeFor[application.PersonalInfoView]()},
 		{"TeacherPermissionView", reflect.TypeFor[profile.TeacherPermissionView](),
 			reflect.TypeFor[application.TeacherPermissionView]()},
-		{"UserRoleView", reflect.TypeFor[profile.UserRoleView](), reflect.TypeFor[application.UserRoleView]()},
+		{"UserRoleView", reflect.TypeFor[profile.UserRoleView](),
+			reflect.TypeFor[application.UserRoleView]()},
 		{"HighSchoolView", reflect.TypeFor[profile.HighSchoolView](),
 			reflect.TypeFor[application.HighSchoolView]()},
 		{"GradeView", reflect.TypeFor[profile.GradeView](), reflect.TypeFor[application.GradeView]()},
