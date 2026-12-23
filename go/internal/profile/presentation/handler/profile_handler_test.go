@@ -1,6 +1,8 @@
 package handler
 
 import (
+	"io"
+	"log/slog"
 	"net/http"
 	"reflect"
 	"strings"
@@ -9,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/yuta20253/edu-platform/go/internal/shared/middleware"
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
 )
 
@@ -67,6 +70,7 @@ func TestProfileHandler_UpdateProfile_Unauthenticated(t *testing.T) {
 	e := newEnv(t)
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
+	router.Use(middleware.ErrorHandler(slog.New(slog.NewTextHandler(io.Discard, nil))))
 	router.PATCH(patchPath, e.handler.UpdateProfile)
 
 	w := patchTo(router, validBody(0))
@@ -237,18 +241,14 @@ func testUserRulesGrade(t *testing.T) {
 
 func testUserRulesSchoolClassMismatch(t *testing.T) {
 	e := newEnv(t)
-	testdb.CreateTables(t, e.tx, testdb.SchoolClasses)
 	grade1, grade2 := insertGrade(t, e), insertGrade(t, e)
-	classID := testdb.Insert(t, e.tx, testdb.SchoolClasses, map[string]any{"grade_id": grade2, "name": "組"})
-	if err := e.tx.Exec("UPDATE users SET grade_id = ?, school_class_id = ? WHERE id = ?",
-		grade1, classID, e.userID).Error; err != nil {
-		t.Fatalf("usersの更新に失敗しました: %v", err)
-	}
+	setGradeAndClass(t, e, grade1, grade2)
 
 	assertUnprocessable(t, e, "学級の学年が一致しません")
 
 	// 一致すれば更新できる
-	if err := e.tx.Exec("UPDATE users SET grade_id = ? WHERE id = ?", grade2, e.userID).Error; err != nil {
+	if err := e.tx.Exec("UPDATE users SET grade_id = ? WHERE id = ?", grade2, e.userID).
+		Error; err != nil {
 		t.Fatalf("usersの更新に失敗しました: %v", err)
 	}
 	if w := e.patch(validBody(0)); w.Code != http.StatusOK {
@@ -256,15 +256,24 @@ func testUserRulesSchoolClassMismatch(t *testing.T) {
 	}
 }
 
-func testUserRulesAll(t *testing.T) {
-	e := newEnv(t)
-	testdb.CreateTables(t, e.tx, testdb.SchoolClasses)
-	grade1, grade2 := insertGrade(t, e), insertGrade(t, e)
-	classID := testdb.Insert(t, e.tx, testdb.SchoolClasses, map[string]any{"grade_id": grade2, "name": "組"})
-	if err := e.tx.Exec("UPDATE users SET grade_id = ?, school_class_id = ? WHERE id = ?",
-		grade1, classID, e.userID).Error; err != nil {
+// setGradeAndClass は、ユーザーの学年を userGrade、学級を classGrade の学年に属する学級にします。
+func setGradeAndClass(t *testing.T, e *env, userGrade, classGrade uint) {
+	t.Helper()
+
+	classID := testdb.Insert(t, e.tx, testdb.SchoolClasses, map[string]any{
+		"grade_id": classGrade, "name": "組",
+	})
+	err := e.tx.Exec("UPDATE users SET grade_id = ?, school_class_id = ? WHERE id = ?",
+		userGrade, classID, e.userID).Error
+	if err != nil {
 		t.Fatalf("usersの更新に失敗しました: %v", err)
 	}
+}
+
+func testUserRulesAll(t *testing.T) {
+	e := newEnv(t)
+	grade1, grade2 := insertGrade(t, e), insertGrade(t, e)
+	setGradeAndClass(t, e, grade1, grade2)
 	e.users.base.HighSchool = nil
 	e.users.base.Grade = nil
 
@@ -456,7 +465,8 @@ func TestProfileHandler_UpdateProfile_PhoneNumberNullAndEmpty(t *testing.T) {
 		wantNil bool
 	}{
 		{name: "キーなしはNULL", body: `{"name":"a","name_kana":"ア","gender":"male"}`, wantNil: true},
-		{name: "nullはNULL", body: `{"name":"a","name_kana":"ア","gender":"male","phone_number":null}`, wantNil: true},
+		{name: "nullはNULL", wantNil: true,
+			body: `{"name":"a","name_kana":"ア","gender":"male","phone_number":null}`},
 		{name: "空文字は空文字", body: `{"name":"a","name_kana":"ア","gender":"male","phone_number":""}`},
 	}
 
@@ -609,9 +619,9 @@ func TestProfileHandler_UpdateProfile_LooseTypes(t *testing.T) {
 			w := e.patch(tt.body)
 
 			if tt.messages != nil {
-				if w.Code != http.StatusUnprocessableEntity || !reflect.DeepEqual(errorMessages(t, w), tt.messages) {
-					t.Errorf("status = %d, errors = %v, want 422, %v",
-						w.Code, errorMessages(t, w), tt.messages)
+				got := errorMessages(t, w)
+				if w.Code != http.StatusUnprocessableEntity || !reflect.DeepEqual(got, tt.messages) {
+					t.Errorf("status = %d, errors = %v, want 422, %v", w.Code, got, tt.messages)
 				}
 			} else if w.Code != http.StatusOK {
 				t.Fatalf("status = %d, want 200（%s）", w.Code, w.Body.String())

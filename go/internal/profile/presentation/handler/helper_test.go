@@ -22,8 +22,6 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
 )
 
-func ptr[T any](v T) *T { return &v }
-
 // fakeAddresses は、実在する住所IDの集合を持ち、呼び出しを記録する AddressDirectory の偽物です。
 type fakeAddresses struct {
 	existing map[uint]application.AddressView
@@ -155,7 +153,8 @@ func newRouter(userID uint, h *ProfileHandler) *gin.Engine {
 func (e *env) addAddress(t *testing.T) uint {
 	t.Helper()
 
-	prefID := testdb.Insert(t, e.tx, testdb.Prefectures, map[string]any{"name": "県" + testdb.Unique(t)})
+	prefName := "県" + testdb.Unique(t)
+	prefID := testdb.Insert(t, e.tx, testdb.Prefectures, map[string]any{"name": prefName})
 	id := testdb.Insert(t, e.tx, testdb.Addresses, map[string]any{
 		"prefecture_id": prefID, "postal_code": "060-0001", "city": "市",
 	})
@@ -267,7 +266,8 @@ func (e *env) infoRows(t *testing.T, userID uint) []infoRow {
 
 	var rows []infoRow
 	err := e.tx.Raw(
-		"SELECT id, phone_number, birthday, gender FROM user_personal_infos WHERE user_id = ? ORDER BY id",
+		"SELECT id, phone_number, birthday, gender FROM user_personal_infos"+
+			" WHERE user_id = ? ORDER BY id",
 		userID,
 	).Scan(&rows).Error
 	if err != nil {
