@@ -13,7 +13,7 @@ func EvaluateProfileCompletion(account ProfileAccount, info *PersonalInfo) Profi
 	}
 
 	completed := account.AddressID != nil &&
-		info.PhoneNumber != nil && *info.PhoneNumber != "" &&
+		info.PhoneNumber != nil && !isBlank(*info.PhoneNumber) &&
 		info.Birthday != nil &&
 		info.Gender != ""
 
