@@ -261,6 +261,15 @@ func TestEvaluateProfileCompletion(t *testing.T) {
 		}
 	}
 
+	withPhone := func(phone *string) func() *application.PersonalInfo {
+		return func() *application.PersonalInfo {
+			i := full()
+			i.PhoneNumber = phone
+
+			return i
+		}
+	}
+
 	tests := []struct {
 		name    string
 		account application.ProfileAccount
@@ -270,36 +279,11 @@ func TestEvaluateProfileCompletion(t *testing.T) {
 		{name: "すべて登録済み", account: account, info: full, want: true},
 		{name: "個人情報が未登録", account: account, info: func() *application.PersonalInfo { return nil }},
 		{name: "住所なし", account: application.ProfileAccount{}, info: full},
-		{name: "電話番号がnil", account: account, info: func() *application.PersonalInfo {
-			i := full()
-			i.PhoneNumber = nil
-
-			return i
-		}},
-		{name: "電話番号が空文字", account: account, info: func() *application.PersonalInfo {
-			i := full()
-			i.PhoneNumber = ptr("")
-
-			return i
-		}},
-		{name: "電話番号が半角空白だけ", account: account, info: func() *application.PersonalInfo {
-			i := full()
-			i.PhoneNumber = ptr("  ")
-
-			return i
-		}},
-		{name: "電話番号が全角空白だけ", account: account, info: func() *application.PersonalInfo {
-			i := full()
-			i.PhoneNumber = ptr("　")
-
-			return i
-		}},
-		{name: "電話番号が改行だけ", account: account, info: func() *application.PersonalInfo {
-			i := full()
-			i.PhoneNumber = ptr("\n")
-
-			return i
-		}},
+		{name: "電話番号がnil", account: account, info: withPhone(nil)},
+		{name: "電話番号が空文字", account: account, info: withPhone(ptr(""))},
+		{name: "電話番号が半角空白だけ", account: account, info: withPhone(ptr("  "))},
+		{name: "電話番号が全角空白だけ", account: account, info: withPhone(ptr("　"))},
+		{name: "電話番号が改行だけ", account: account, info: withPhone(ptr("\n"))},
 		{name: "生年月日なし", account: account, info: func() *application.PersonalInfo {
 			i := full()
 			i.Birthday = nil
