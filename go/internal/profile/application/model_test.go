@@ -282,6 +282,24 @@ func TestEvaluateProfileCompletion(t *testing.T) {
 
 			return i
 		}},
+		{name: "電話番号が半角空白だけ", account: account, info: func() *application.PersonalInfo {
+			i := full()
+			i.PhoneNumber = ptr("  ")
+
+			return i
+		}},
+		{name: "電話番号が全角空白だけ", account: account, info: func() *application.PersonalInfo {
+			i := full()
+			i.PhoneNumber = ptr("　")
+
+			return i
+		}},
+		{name: "電話番号が改行だけ", account: account, info: func() *application.PersonalInfo {
+			i := full()
+			i.PhoneNumber = ptr("\n")
+
+			return i
+		}},
 		{name: "生年月日なし", account: account, info: func() *application.PersonalInfo {
 			i := full()
 			i.Birthday = nil
