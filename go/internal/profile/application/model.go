@@ -126,9 +126,9 @@ type PersonalInfo struct {
 // TableName は、対応するテーブル名を返します。
 func (PersonalInfo) TableName() string { return "user_personal_infos" }
 
-// ValidatePhoneNumber は、電話番号が nil・空文字、またはASCIIの数字10〜11桁であることを検証します。
+// ValidatePhoneNumber は、電話番号が nil・空白だけ（空文字を含む）、またはASCIIの数字10〜11桁であることを検証します。
 func (i PersonalInfo) ValidatePhoneNumber() error {
-	if i.PhoneNumber == nil || *i.PhoneNumber == "" {
+	if i.PhoneNumber == nil || isBlank(*i.PhoneNumber) {
 		return nil
 	}
 
