@@ -127,6 +127,9 @@ func TestPersonalInfo_ValidatePhoneNumber(t *testing.T) {
 	}{
 		{name: "nil", in: nil},
 		{name: "空文字", in: ptr("")},
+		{name: "半角空白だけ", in: ptr("  ")},
+		{name: "全角空白だけ", in: ptr("　")},
+		{name: "改行だけ", in: ptr("\n")},
 		{name: "10桁", in: ptr("0312345678")},
 		{name: "11桁", in: ptr("09012345678")},
 		{name: "9桁", in: ptr("031234567"), want: application.ErrInvalidPhoneNumber},

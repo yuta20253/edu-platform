@@ -492,6 +492,10 @@ func TestProfileHandler_UpdateProfile_PhoneNumberNullAndEmpty(t *testing.T) {
 		{name: "nullはNULL", wantNil: true,
 			body: `{"name":"a","name_kana":"ア","gender":"male","phone_number":null}`},
 		{name: "空文字は空文字", body: `{"name":"a","name_kana":"ア","gender":"male","phone_number":""}`},
+		{name: "空白だけはそのまま保存", want: "  ",
+			body: `{"name":"a","name_kana":"ア","gender":"male","phone_number":"  "}`},
+		{name: "全角空白だけはそのまま保存", want: "　",
+			body: `{"name":"a","name_kana":"ア","gender":"male","phone_number":"　"}`},
 	}
 
 	for _, tt := range tests {
