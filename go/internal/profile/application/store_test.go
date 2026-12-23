@@ -33,7 +33,8 @@ func TestProfileAccountStore_FindByUserID(t *testing.T) {
 		}
 		if got.GradeID == nil || *got.GradeID != gradeID ||
 			got.SchoolClassID == nil || *got.SchoolClassID != classID {
-			t.Errorf("GradeID = %v, SchoolClassID = %v, want %d, %d", got.GradeID, got.SchoolClassID, gradeID, classID)
+			t.Errorf("GradeID = %v, SchoolClassID = %v, want %d, %d",
+				got.GradeID, got.SchoolClassID, gradeID, classID)
 		}
 	})
 
@@ -86,14 +87,17 @@ func TestProfileAccountStore_Update_ZeroValuesReplace(t *testing.T) {
 func TestProfileAccountStore_Update_DoesNotTouchOtherColumns(t *testing.T) {
 	tx := mustBegin(t)
 	gradeID := insertGrade(t, tx, 1)
-	userID := insertUser(t, tx, map[string]any{"email": "keep@example.com", "jti": "keep" + testdb.Unique(t)})
+	userID := insertUser(t, tx, map[string]any{
+		"email": "keep@example.com", "jti": "keep" + testdb.Unique(t),
+	})
 	other := insertUser(t, tx, map[string]any{"name": "他人"})
 	before := mustUserRow(t, tx, userID)
 
 	// 読み取り専用の列に値があっても書き込まない
-	err := application.NewProfileAccountStore(tx).Update(context.Background(), &application.ProfileAccount{
+	account := &application.ProfileAccount{
 		UserID: userID, Name: "新", NameKana: "シン", GradeID: &gradeID,
-	})
+	}
+	err := application.NewProfileAccountStore(tx).Update(context.Background(), account)
 	if err != nil {
 		t.Fatalf("Update() error = %v", err)
 	}
@@ -103,7 +107,8 @@ func TestProfileAccountStore_Update_DoesNotTouchOtherColumns(t *testing.T) {
 		t.Errorf("email・jti = %q・%q, want %q・%q", got.Email, got.Jti, before.Email, before.Jti)
 	}
 	var stored *uint
-	if err := tx.Raw("SELECT grade_id FROM users WHERE id = ?", userID).Scan(&stored).Error; err != nil {
+	err = tx.Raw("SELECT grade_id FROM users WHERE id = ?", userID).Scan(&stored).Error
+	if err != nil {
 		t.Fatalf("grade_idの取得に失敗しました: %v", err)
 	}
 	if stored != nil {
@@ -208,7 +213,9 @@ func TestPersonalInfoStore_PhoneNumber_NullAndEmpty(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			userID := insertUser(t, tx, nil)
-			info := &application.PersonalInfo{UserID: userID, PhoneNumber: tt.phone, Gender: application.GenderMale}
+			info := &application.PersonalInfo{
+				UserID: userID, PhoneNumber: tt.phone, Gender: application.GenderMale,
+			}
 			if err := store.Create(context.Background(), info); err != nil {
 				t.Fatalf("Create() error = %v", err)
 			}
@@ -284,8 +291,9 @@ func TestPersonalInfoStore_Update_ReplacesAllColumns(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("行数 = %d, want 1", len(rows))
 	}
-	if rows[0].PhoneNumber != nil || rows[0].Birthday != nil || rows[0].Gender == nil || *rows[0].Gender != 2 {
-		t.Errorf("Update後の行 = %+v, want phone_number・birthdayがNULL、genderが2", rows[0])
+	row := rows[0]
+	if row.PhoneNumber != nil || row.Birthday != nil || row.Gender == nil || *row.Gender != 2 {
+		t.Errorf("Update後の行 = %+v, want phone_number・birthdayがNULL、genderが2", row)
 	}
 }
 
@@ -319,7 +327,8 @@ func TestPersonalInfoStore_Update_ScopedByUserID(t *testing.T) {
 	}
 
 	got := mustInfoRows(t, tx, owner)[0]
-	if got.PhoneNumber == nil || *got.PhoneNumber != "09012345678" || got.Gender == nil || *got.Gender != 0 {
+	if got.PhoneNumber == nil || *got.PhoneNumber != "09012345678" ||
+		got.Gender == nil || *got.Gender != 0 {
 		t.Errorf("他ユーザーの行 = %+v, want 変更されない", got)
 	}
 }
@@ -330,17 +339,22 @@ func TestUpdateProfile_Commit(t *testing.T) {
 	userID := insertUser(t, tx, nil)
 	birthday := time.Date(2005, 4, 3, 0, 0, 0, 0, time.UTC)
 
-	err := application.UpdateProfile(context.Background(), tx,
-		&application.ProfileAccount{UserID: userID, Name: "新氏名", NameKana: "シンシメイ", AddressID: &addressID},
-		&application.PersonalInfo{
-			UserID: userID, PhoneNumber: ptr("0312345678"), Birthday: &birthday, Gender: application.GenderMale,
-		})
+	account := &application.ProfileAccount{
+		UserID: userID, Name: "新氏名", NameKana: "シンシメイ", AddressID: &addressID,
+	}
+	info := &application.PersonalInfo{
+		UserID: userID, PhoneNumber: ptr("0312345678"), Birthday: &birthday,
+		Gender: application.GenderMale,
+	}
+
+	err := application.UpdateProfile(context.Background(), tx, account, info)
 	if err != nil {
 		t.Fatalf("UpdateProfile() error = %v", err)
 	}
 
 	user := mustUserRow(t, tx, userID)
-	if user.Name != "新氏名" || user.NameKana != "シンシメイ" || user.AddressID == nil || *user.AddressID != addressID {
+	if user.Name != "新氏名" || user.NameKana != "シンシメイ" ||
+		user.AddressID == nil || *user.AddressID != addressID {
 		t.Errorf("usersの行 = %+v", user)
 	}
 	rows := mustInfoRows(t, tx, userID)

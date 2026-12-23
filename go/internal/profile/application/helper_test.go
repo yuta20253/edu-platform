@@ -47,7 +47,9 @@ func insertGrade(t *testing.T, tx *gorm.DB, year int) uint {
 		"name": "高校" + u, "prefecture_id": prefID,
 	})
 
-	return testdb.Insert(t, tx, testdb.Grades, map[string]any{"high_school_id": schoolID, "year": year})
+	return testdb.Insert(t, tx, testdb.Grades, map[string]any{
+		"high_school_id": schoolID, "year": year,
+	})
 }
 
 // insertSchoolClass は、学級を作って id を返します。
