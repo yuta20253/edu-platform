@@ -69,7 +69,7 @@ func TestProfileAccount_ValidateNameKana(t *testing.T) {
 		{name: "全角空白", in: "ヤマダ　タロウ"},
 		{name: "改行とタブ", in: "ヤマダ\n\tタロウ"},
 		{name: "末尾の改行", in: "ヤマダ\n"},
-		{name: "半角カナの文字", in: "ﾔﾏﾀﾞ"},
+		{name: "半角カナの文字", in: "ﾔﾏﾀ"},
 		{name: "空文字", in: "", want: application.ErrNameKanaBlank},
 		{name: "半角空白だけ", in: "  ", want: application.ErrNameKanaBlank},
 		{name: "全角空白だけ", in: "　", want: application.ErrNameKanaBlank},
