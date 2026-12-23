@@ -7,10 +7,10 @@ import (
 	"strings"
 )
 
-// rubyToI は、Rubyの String#to_i（10進）と同じ変換をします。
+// parseIntPrefix は、文字列の先頭にある10進の整数部分を読み取ります。
 // 先頭のASCII空白を読み飛ばし、符号と0dの接頭辞を許し、数字の間の1つのアンダースコアを許します。
 // 先頭が数字でなければ0です。
-func rubyToI(s string) *big.Int {
+func parseIntPrefix(s string) *big.Int {
 	i := 0
 	for i < len(s) && strings.IndexByte(" \t\n\v\f\r", s[i]) >= 0 {
 		i++
@@ -33,16 +33,17 @@ func rubyToI(s string) *big.Int {
 			digits.WriteByte(s[i])
 		case s[i] == '_' && digits.Len() > 0 && i+1 < len(s) && isDigit(s[i+1]):
 		default:
-			return rubyInt(digits.String(), negative)
+			return digitsToInt(digits.String(), negative)
 		}
 	}
 
-	return rubyInt(digits.String(), negative)
+	return digitsToInt(digits.String(), negative)
 }
 
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
-func rubyInt(digits string, negative bool) *big.Int {
+// digitsToInt は、10進の数字列を符号付きの整数にします。
+func digitsToInt(digits string, negative bool) *big.Int {
 	n, ok := new(big.Int).SetString(digits, 10)
 	if !ok {
 		return new(big.Int)
@@ -55,10 +56,10 @@ func rubyInt(digits string, negative bool) *big.Int {
 	return n
 }
 
-// rubyFloatToS は、Rubyの Float#to_s と同じ文字列にします。
+// floatToString は、小数を10進表記の文字列にします。
 // 最短の桁数で表し、10進の指数が -4 より大きく 15 以下のときは固定小数点、
 // それ以外は 1.0e+15 の形の指数表記にします。
-func rubyFloatToS(f float64) string {
+func floatToString(f float64) string {
 	switch {
 	case math.IsInf(f, 1):
 		return "Infinity"

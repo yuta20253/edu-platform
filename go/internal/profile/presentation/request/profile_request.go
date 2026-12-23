@@ -56,7 +56,7 @@ func (s *LooseString) UnmarshalJSON(data []byte) error {
 }
 
 // LooseInt は、整数として受ける項目です。値の有無を持ちます。
-// 整数はそのまま、小数は小数点以下を切り捨て、文字列は先頭の整数部分（Rubyの to_i）にします。
+// 整数はそのまま、小数は小数点以下を切り捨て、文字列は先頭の整数部分（先頭の整数部分を読み取る）にします。
 // 空文字・空白だけの文字列・null・真偽値・オブジェクト・配列・キー無しは、未指定です。
 // int64に入らない値も保持します。
 type LooseInt struct {
@@ -83,7 +83,7 @@ func (i *LooseInt) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		if !isBlank(v) {
-			i.value = rubyToI(v)
+			i.value = parseIntPrefix(v)
 		}
 	case kindNumber:
 		i.value = numberToInt(string(data))
@@ -159,7 +159,7 @@ func isIntegerLiteral(lit string) bool {
 	return !strings.ContainsAny(lit, ".eE")
 }
 
-// numberToString は、JSONの数値を、Rubyの to_s と同じ10進表記の文字列にします。
+// numberToString は、JSONの数値を、10進表記の文字列にします。
 func numberToString(lit string) string {
 	if isIntegerLiteral(lit) {
 		n, _ := new(big.Int).SetString(lit, 10)
@@ -169,7 +169,7 @@ func numberToString(lit string) string {
 
 	f, _ := strconv.ParseFloat(lit, 64)
 
-	return rubyFloatToS(f)
+	return floatToString(f)
 }
 
 // numberToInt は、JSONの数値を、小数点以下を切り捨てた整数にします。有限でない値は nil です。
