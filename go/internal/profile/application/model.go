@@ -79,7 +79,8 @@ func (a ProfileAccount) ValidateNameKana() []error {
 		errs = append(errs, ErrNameKanaBlank)
 	}
 
-	if a.NameKana == "" || strings.ContainsFunc(a.NameKana, func(r rune) bool { return !isNameKanaRune(r) }) {
+	hasInvalidRune := strings.ContainsFunc(a.NameKana, func(r rune) bool { return !isNameKanaRune(r) })
+	if a.NameKana == "" || hasInvalidRune {
 		errs = append(errs, ErrInvalidNameKana)
 	}
 
