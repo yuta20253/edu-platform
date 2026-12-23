@@ -2,6 +2,7 @@ package profile_test
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -215,4 +216,21 @@ func TestTypeAliases_AreReexported(t *testing.T) {
 			t.Errorf("%s は application の型の別名ではありません（%v と %v）", p.name, p.alias, p.mount)
 		}
 	}
+}
+
+// decodeUser は、レスポンスの user オブジェクトを返します。
+func decodeUser(t *testing.T, w *httptest.ResponseRecorder) map[string]any {
+	t.Helper()
+
+	var body map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("レスポンスがJSONでない: %v（%q）", err, w.Body.String())
+	}
+
+	user, ok := body["user"].(map[string]any)
+	if !ok {
+		t.Fatalf("user = %v, want オブジェクト", body["user"])
+	}
+
+	return user
 }
