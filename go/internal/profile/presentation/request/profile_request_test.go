@@ -75,60 +75,62 @@ func TestLooseString_UnmarshalJSON(t *testing.T) {
 	})
 }
 
+func bigFromString(s string) *big.Int {
+	n, _ := new(big.Int).SetString(s, 10)
+
+	return n
+}
+
+type looseIntCase struct {
+	name string
+	json string
+	want *big.Int
+}
+
+var looseIntCases = []looseIntCase{
+	{name: "整数", json: `123`, want: big.NewInt(123)},
+	{name: "負の整数", json: `-5`, want: big.NewInt(-5)},
+	{name: "-0", json: `-0`, want: big.NewInt(0)},
+	{name: "int64に入らない整数", json: `12345678901234567890`, want: bigFromString("12345678901234567890")},
+	{name: "小数は切り捨て", json: `1.5`, want: big.NewInt(1)},
+	{name: "負の小数は0へ切り捨て", json: `-1.9`, want: big.NewInt(-1)},
+	{name: "整数値の小数", json: `100.0`, want: big.NewInt(100)},
+	{name: "指数表記", json: `1e3`, want: big.NewInt(1000)},
+	{name: "1未満の指数表記", json: `1E-7`, want: big.NewInt(0)},
+	{name: "大きい指数表記", json: `1e20`, want: bigFromString("100000000000000000000")},
+	{name: "桁あふれは未指定", json: `1e400`, want: nil},
+	{name: "文字列の整数", json: `"12"`, want: big.NewInt(12)},
+	{name: "先頭の整数部分", json: `"12abc"`, want: big.NewInt(12)},
+	{name: "数字で始まらない文字列は0", json: `"abc"`, want: big.NewInt(0)},
+	{name: "空文字は未指定", json: `""`, want: nil},
+	{name: "空白だけは未指定", json: `" "`, want: nil},
+	{name: "全角空白だけは未指定", json: `"　"`, want: nil},
+	{name: "小数の文字列", json: `"1.5"`, want: big.NewInt(1)},
+	{name: "指数表記の文字列", json: `"1e3"`, want: big.NewInt(1)},
+	{name: "符号つき", json: `"-3"`, want: big.NewInt(-3)},
+	{name: "プラス符号", json: `"+4"`, want: big.NewInt(4)},
+	{name: "先頭の空白", json: `" 12"`, want: big.NewInt(12)},
+	{name: "先頭の改行", json: `"\n12"`, want: big.NewInt(12)},
+	{name: "先頭のノーブレークスペースは0", json: `"\u00a012"`, want: big.NewInt(0)},
+	{name: "末尾の空白", json: `"12 "`, want: big.NewInt(12)},
+	{name: "アンダースコア区切り", json: `"1_000"`, want: big.NewInt(1000)},
+	{name: "連続するアンダースコアで打ち切り", json: `"1__0"`, want: big.NewInt(1)},
+	{name: "末尾のアンダースコア", json: `"1_"`, want: big.NewInt(1)},
+	{name: "先頭のアンダースコアは0", json: `"_1"`, want: big.NewInt(0)},
+	{name: "符号の後の空白は0", json: `"- 3"`, want: big.NewInt(0)},
+	{name: "0xの接頭辞は0", json: `"0x1A"`, want: big.NewInt(0)},
+	{name: "0dの接頭辞", json: `"0d12"`, want: big.NewInt(12)},
+	{name: "先頭の0", json: `"007"`, want: big.NewInt(7)},
+	{name: "全角数字は0", json: `"１２"`, want: big.NewInt(0)},
+	{name: "巨大な文字列", json: `"99999999999999999999"`, want: bigFromString("99999999999999999999")},
+	{name: "null", json: `null`, want: nil},
+	{name: "真偽値", json: `true`, want: nil},
+	{name: "オブジェクト", json: `{"a":1}`, want: nil},
+	{name: "配列", json: `[1]`, want: nil},
+}
+
 func TestLooseInt_UnmarshalJSON(t *testing.T) {
-	big10 := func(s string) *big.Int {
-		n, _ := new(big.Int).SetString(s, 10)
-
-		return n
-	}
-
-	tests := []struct {
-		name string
-		json string
-		want *big.Int
-	}{
-		{name: "整数", json: `123`, want: big.NewInt(123)},
-		{name: "負の整数", json: `-5`, want: big.NewInt(-5)},
-		{name: "-0", json: `-0`, want: big.NewInt(0)},
-		{name: "int64に入らない整数", json: `12345678901234567890`, want: big10("12345678901234567890")},
-		{name: "小数は切り捨て", json: `1.5`, want: big.NewInt(1)},
-		{name: "負の小数は0へ切り捨て", json: `-1.9`, want: big.NewInt(-1)},
-		{name: "整数値の小数", json: `100.0`, want: big.NewInt(100)},
-		{name: "指数表記", json: `1e3`, want: big.NewInt(1000)},
-		{name: "1未満の指数表記", json: `1E-7`, want: big.NewInt(0)},
-		{name: "大きい指数表記", json: `1e20`, want: big10("100000000000000000000")},
-		{name: "桁あふれは未指定", json: `1e400`, want: nil},
-		{name: "文字列の整数", json: `"12"`, want: big.NewInt(12)},
-		{name: "先頭の整数部分", json: `"12abc"`, want: big.NewInt(12)},
-		{name: "数字で始まらない文字列は0", json: `"abc"`, want: big.NewInt(0)},
-		{name: "空文字は未指定", json: `""`, want: nil},
-		{name: "空白だけは未指定", json: `" "`, want: nil},
-		{name: "全角空白だけは未指定", json: `"　"`, want: nil},
-		{name: "小数の文字列", json: `"1.5"`, want: big.NewInt(1)},
-		{name: "指数表記の文字列", json: `"1e3"`, want: big.NewInt(1)},
-		{name: "符号つき", json: `"-3"`, want: big.NewInt(-3)},
-		{name: "プラス符号", json: `"+4"`, want: big.NewInt(4)},
-		{name: "先頭の空白", json: `" 12"`, want: big.NewInt(12)},
-		{name: "先頭の改行", json: `"\n12"`, want: big.NewInt(12)},
-		{name: "先頭のノーブレークスペースは0", json: `"\u00a012"`, want: big.NewInt(0)},
-		{name: "末尾の空白", json: `"12 "`, want: big.NewInt(12)},
-		{name: "アンダースコア区切り", json: `"1_000"`, want: big.NewInt(1000)},
-		{name: "連続するアンダースコアで打ち切り", json: `"1__0"`, want: big.NewInt(1)},
-		{name: "末尾のアンダースコア", json: `"1_"`, want: big.NewInt(1)},
-		{name: "先頭のアンダースコアは0", json: `"_1"`, want: big.NewInt(0)},
-		{name: "符号の後の空白は0", json: `"- 3"`, want: big.NewInt(0)},
-		{name: "0xの接頭辞は0", json: `"0x1A"`, want: big.NewInt(0)},
-		{name: "0dの接頭辞", json: `"0d12"`, want: big.NewInt(12)},
-		{name: "先頭の0", json: `"007"`, want: big.NewInt(7)},
-		{name: "全角数字は0", json: `"１２"`, want: big.NewInt(0)},
-		{name: "巨大な文字列", json: `"99999999999999999999"`, want: big10("99999999999999999999")},
-		{name: "null", json: `null`, want: nil},
-		{name: "真偽値", json: `true`, want: nil},
-		{name: "オブジェクト", json: `{"a":1}`, want: nil},
-		{name: "配列", json: `[1]`, want: nil},
-	}
-
-	for _, tt := range tests {
+	for _, tt := range looseIntCases {
 		t.Run(tt.name, func(t *testing.T) {
 			var got request.LooseInt
 			if err := json.Unmarshal([]byte(tt.json), &got); err != nil {
