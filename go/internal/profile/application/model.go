@@ -68,19 +68,22 @@ func (a ProfileAccount) ValidateName() error {
 	return nil
 }
 
-// ValidateNameKana は、氏名カナが空でなく、カタカナ・長音符・中黒・空白だけでできていることを検証します。
-func (a ProfileAccount) ValidateNameKana() error {
+// ValidateNameKana は、氏名カナがカタカナ・長音符・中黒・空白だけでできていることを検証します。
+// 空白（ノーブレークスペースなどを含む）だけなら ErrNameKanaBlank、
+// 空文字または使えない文字を含むなら ErrInvalidNameKana を、この順にすべて返します。
+// 半角・全角の空白だけなら ErrNameKanaBlank の1件だけです。
+func (a ProfileAccount) ValidateNameKana() []error {
+	var errs []error
+
 	if isBlank(a.NameKana) {
-		return ErrNameKanaBlank
+		errs = append(errs, ErrNameKanaBlank)
 	}
 
-	for _, r := range a.NameKana {
-		if !isNameKanaRune(r) {
-			return ErrInvalidNameKana
-		}
+	if a.NameKana == "" || strings.ContainsFunc(a.NameKana, func(r rune) bool { return !isNameKanaRune(r) }) {
+		errs = append(errs, ErrInvalidNameKana)
 	}
 
-	return nil
+	return errs
 }
 
 // ValidateNameKanaLength は、氏名カナが100文字（rune数）以内であることを検証します。

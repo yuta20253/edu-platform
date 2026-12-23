@@ -573,7 +573,7 @@ func TestProfileHandler_UpdateProfile_InvalidBody(t *testing.T) {
 			w := e.patch(body)
 
 			want := []string{
-				"氏名を入力してください", "氏名カナを入力してください", "性別は一覧にありません",
+				"氏名を入力してください", "氏名カナを入力してください", "氏名カナはカタカナで入力してください", "性別は一覧にありません",
 			}
 			if w.Code != http.StatusUnprocessableEntity || !reflect.DeepEqual(errorMessages(t, w), want) {
 				t.Errorf("本文 %q: status = %d, errors = %v, want 422, %v",

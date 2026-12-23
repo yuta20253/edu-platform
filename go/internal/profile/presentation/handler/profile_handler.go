@@ -188,7 +188,7 @@ func (h *ProfileHandler) validateInput(
 	var errs []error
 
 	errs = appendErr(errs, account.ValidateName())
-	errs = appendErr(errs, account.ValidateNameKana())
+	errs = append(errs, account.ValidateNameKana()...)
 	errs = appendErr(errs, info.ValidatePhoneNumber())
 	errs = appendErr(errs, info.ValidateGender())
 
