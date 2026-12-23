@@ -132,7 +132,8 @@ func TestFindProfileSummary_NoPersonalInfo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FindProfileSummary() error = %v", err)
 	}
-	if got.PersonalInfoID != nil || got.PhoneNumber != nil || got.Birthday != nil || got.Gender != nil {
+	if got.PersonalInfoID != nil || got.PhoneNumber != nil ||
+		got.Birthday != nil || got.Gender != nil {
 		t.Errorf("個人情報 = %+v, want すべてnil", got)
 	}
 	if got.ProfileCompleted {
