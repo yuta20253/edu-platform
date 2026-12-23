@@ -17,6 +17,8 @@ const nameKanaMaxLength = 100
 // ProfileAccount は、users テーブルのうち、プロフィールの更新が読み書きする列だけを持つモデルです。
 // email・パスワード・ロールなど、認証に関する列は持ちません。
 // GradeID・SchoolClassID は、学級と学年の一致の検証に使う読み取り専用の列です。
+// users は deleted_at の列を持ちますが、このモデルは持ちません。このContextは削除を行わず、
+// 削除は認証側の責務です。論理削除済みの行も区別せずに扱います。
 type ProfileAccount struct {
 	UserID        uint      `gorm:"column:id;primaryKey"`
 	Name          string    `gorm:"column:name"`
