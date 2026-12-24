@@ -54,12 +54,22 @@ func mustBegin(t *testing.T) *gorm.DB {
 	return testdb.Begin(t, db)
 }
 
+// insertUser は、高校・学年を持つユーザーを挿入して id を返します。
+// 高校・学年の有無は、更新前の検証で users の行から読むため、既定で設定します。
 func insertUser(t *testing.T, tx *gorm.DB, values map[string]any) uint {
 	t.Helper()
 
+	u := testdb.Unique(t)
+	prefID := testdb.Insert(t, tx, testdb.Prefectures, map[string]any{"name": "県" + u})
+	schoolID := testdb.Insert(t, tx, testdb.HighSchools, map[string]any{
+		"name": "高校" + u, "prefecture_id": prefID,
+	})
+	gradeID := testdb.Insert(t, tx, testdb.Grades, map[string]any{"high_school_id": schoolID, "year": 1})
+
 	row := map[string]any{
-		"email": "u" + testdb.Unique(t) + "@example.com", "encrypted_password": "x",
+		"email": "u" + u + "@example.com", "encrypted_password": "x",
 		"jti": testdb.Unique(t), "name": "氏名", "name_kana": "シメイ",
+		"high_school_id": schoolID, "grade_id": gradeID,
 	}
 	for k, v := range values {
 		row[k] = v

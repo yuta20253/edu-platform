@@ -124,6 +124,7 @@ func newEnv(t *testing.T) *env {
 		},
 	}
 	e.userID = insertUser(t, tx, nil)
+	e.setHighSchoolAndGrade(t, insertGrade(t, e))
 
 	e.handler = NewProfileHandler(
 		tx, application.NewProfileAccountStore(tx), application.NewPersonalInfoStore(tx),
@@ -288,6 +289,30 @@ func insertGrade(t *testing.T, e *env) uint {
 	})
 
 	return testdb.Insert(t, e.tx, testdb.Grades, map[string]any{"high_school_id": schoolID, "year": 1})
+}
+
+// setHighSchoolAndGrade は、ユーザーの学年を gradeID、高校をその学年の高校にします。
+func (e *env) setHighSchoolAndGrade(t *testing.T, gradeID uint) {
+	t.Helper()
+
+	err := e.tx.Exec("UPDATE users SET grade_id = ?, high_school_id = "+
+		"(SELECT high_school_id FROM grades WHERE id = ?) WHERE id = ?",
+		gradeID, gradeID, e.userID).Error
+	if err != nil {
+		t.Fatalf("usersの更新に失敗しました: %v", err)
+	}
+}
+
+// clearHighSchool・clearGrade は、ユーザーの高校・学年を未設定にします。
+func (e *env) clearHighSchool(t *testing.T) { t.Helper(); e.clearColumn(t, "high_school_id") }
+func (e *env) clearGrade(t *testing.T)      { t.Helper(); e.clearColumn(t, "grade_id") }
+
+func (e *env) clearColumn(t *testing.T, column string) {
+	t.Helper()
+
+	if err := e.tx.Exec("UPDATE users SET "+column+" = NULL WHERE id = ?", e.userID).Error; err != nil {
+		t.Fatalf("usersの更新に失敗しました: %v", err)
+	}
 }
 
 func itoa(id uint) string { return strconv.FormatUint(uint64(id), 10) }

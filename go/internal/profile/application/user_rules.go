@@ -1,6 +1,8 @@
 package application
 
 // UserRuleFacts は、ユーザーの検証（高校・学年・学級）の判定に使う事実です。
+// 各事実は、取得元を1つにします。ロールは認証 Context の事実なので FindCurrentUser の結果から、
+// 高校・学年・学級は users の行（と学級）から読みます。
 type UserRuleFacts struct {
 	// Role は user_roles の名前（student・teacher・admin）です。
 	Role string

@@ -218,6 +218,27 @@ func TestProfileHandler_UpdateProfile_UserRules(t *testing.T) {
 	t.Run("高校・学年・学級が同時に不正なら、この順に全件", testUserRulesAll)
 	t.Run("管理者には高校・学年の検証が適用されない", testUserRulesAdmin)
 	t.Run("氏名カナの長さと同時に失敗したら、長さが先", testUserRulesAfterNameKanaLength)
+	t.Run("高校・学年の有無は users の行で決まる（FindCurrentUser の結果は見ない）", testUserRulesFromUsersRow)
+}
+
+// testUserRulesFromUsersRow は、高校・学年の有無を users の行の列だけで判定することを確かめます。
+// ロールは認証 Context の事実なので FindCurrentUser から読みますが、高校・学年は
+// 学年・学級と同じ users の行から読みます（同じ事実を2か所から読まない）。
+func testUserRulesFromUsersRow(t *testing.T) {
+	// users の行に高校・学年が無ければ、FindCurrentUser が返していても不正
+	e := newEnv(t)
+	e.clearHighSchool(t)
+	e.clearGrade(t)
+	assertUnprocessable(t, e, "高校を入力してください", "学年を入力してください")
+
+	// users の行に高校・学年があれば、FindCurrentUser が返さなくても更新できる
+	e = newEnv(t)
+	e.users.base.HighSchool = nil
+	e.users.base.Grade = nil
+
+	if w := e.patch(validBody(0)); w.Code != http.StatusOK {
+		t.Errorf("status = %d, want 200（%s）", w.Code, w.Body.String())
+	}
 }
 
 func assertUnprocessable(t *testing.T, e *env, want ...string) {
@@ -240,7 +261,7 @@ func testUserRulesHighSchool(t *testing.T) {
 	for _, role := range []string{"teacher", "student"} {
 		e := newEnv(t)
 		e.users.base.UserRole.Name = role
-		e.users.base.HighSchool = nil
+		e.clearHighSchool(t)
 
 		assertUnprocessable(t, e, "高校を入力してください")
 	}
@@ -248,14 +269,14 @@ func testUserRulesHighSchool(t *testing.T) {
 
 func testUserRulesGrade(t *testing.T) {
 	e := newEnv(t)
-	e.users.base.Grade = nil
+	e.clearGrade(t)
 
 	assertUnprocessable(t, e, "学年を入力してください")
 
 	// 教員は学年が無くても更新できる
 	e = newEnv(t)
 	e.users.base.UserRole.Name = "teacher"
-	e.users.base.Grade = nil
+	e.clearGrade(t)
 
 	if w := e.patch(validBody(0)); w.Code != http.StatusOK {
 		t.Errorf("教員: status = %d, want 200（%s）", w.Code, w.Body.String())
@@ -294,21 +315,29 @@ func setGradeAndClass(t *testing.T, e *env, userGrade, classGrade uint) {
 }
 
 func testUserRulesAll(t *testing.T) {
+	// 学年が無ければ、学級と学年の一致は判定しない（同じ行の事実なので、学年なしと不一致は同時に起きない）。
+	// そのため、学年は設定したまま、高校なし・学級の学年の不一致を同時に起こす。
 	e := newEnv(t)
 	grade1, grade2 := insertGrade(t, e), insertGrade(t, e)
 	setGradeAndClass(t, e, grade1, grade2)
-	e.users.base.HighSchool = nil
-	e.users.base.Grade = nil
+	e.clearHighSchool(t)
 
-	assertUnprocessable(t, e,
-		"高校を入力してください", "学年を入力してください", "学級の学年が一致しません")
+	assertUnprocessable(t, e, "高校を入力してください", "学級の学年が一致しません")
+
+	// 学年が無ければ、「学年を入力してください」だけで、学級の学年の不一致は出ない
+	e = newEnv(t)
+	setGradeAndClass(t, e, insertGrade(t, e), insertGrade(t, e))
+	e.clearHighSchool(t)
+	e.clearGrade(t)
+
+	assertUnprocessable(t, e, "高校を入力してください", "学年を入力してください")
 }
 
 func testUserRulesAdmin(t *testing.T) {
 	e := newEnv(t)
 	e.users.base.UserRole.Name = "admin"
-	e.users.base.HighSchool = nil
-	e.users.base.Grade = nil
+	e.clearHighSchool(t)
+	e.clearGrade(t)
 
 	if w := e.patch(validBody(0)); w.Code != http.StatusOK {
 		t.Errorf("status = %d, want 200（%s）", w.Code, w.Body.String())
@@ -317,7 +346,7 @@ func testUserRulesAdmin(t *testing.T) {
 
 func testUserRulesAfterNameKanaLength(t *testing.T) {
 	e := newEnv(t)
-	e.users.base.HighSchool = nil
+	e.clearHighSchool(t)
 
 	w := e.patch(`{"name":"a","name_kana":"` + strings.Repeat("ア", 101) + `","gender":"male"}`)
 

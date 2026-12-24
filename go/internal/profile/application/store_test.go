@@ -18,10 +18,26 @@ func TestProfileAccountStore_FindByUserID(t *testing.T) {
 	tx := mustBegin(t)
 	gradeID := insertGrade(t, tx, 1)
 	classID := insertSchoolClass(t, tx, gradeID)
+	var highSchoolID uint
+	if err := tx.Raw("SELECT high_school_id FROM grades WHERE id = ?", gradeID).
+		Scan(&highSchoolID).Error; err != nil {
+		t.Fatalf("学年の高校の取得に失敗しました: %v", err)
+	}
 	userID := insertUser(t, tx, map[string]any{
-		"name": "氏名", "name_kana": "シメイ", "grade_id": gradeID, "school_class_id": classID,
+		"name": "氏名", "name_kana": "シメイ", "high_school_id": highSchoolID,
+		"grade_id": gradeID, "school_class_id": classID,
 	})
 	store := application.NewProfileAccountStore(tx)
+
+	t.Run("高校が取得できる", func(t *testing.T) {
+		got, err := store.FindByUserID(context.Background(), userID)
+		if err != nil {
+			t.Fatalf("FindByUserID() error = %v", err)
+		}
+		if got.HighSchoolID == nil || *got.HighSchoolID != highSchoolID {
+			t.Errorf("HighSchoolID = %v, want %d", got.HighSchoolID, highSchoolID)
+		}
+	})
 
 	t.Run("氏名・氏名カナ・住所・学年・学級が取得できる", func(t *testing.T) {
 		got, err := store.FindByUserID(context.Background(), userID)

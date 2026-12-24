@@ -105,8 +105,8 @@ func (h *ProfileHandler) validateUserRules(
 	errs := appendErr(nil, account.ValidateNameKanaLength())
 	errs = append(errs, application.ValidateUserRules(application.UserRuleFacts{
 		Role:               view.UserRole.Name,
-		HasHighSchool:      view.HighSchool != nil,
-		HasGrade:           view.Grade != nil,
+		HasHighSchool:      current.HighSchoolID != nil,
+		HasGrade:           current.GradeID != nil,
 		GradeID:            current.GradeID,
 		SchoolClassGradeID: classGradeID,
 	})...)
