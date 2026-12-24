@@ -38,6 +38,8 @@ const (
 	UserRoles Table = "user_roles"
 	// Users は users テーブルです。
 	Users Table = "users"
+	// UserPersonalInfos は user_personal_infos テーブルです。
+	UserPersonalInfos Table = "user_personal_infos"
 )
 
 // RequireDSN は、環境変数 TEST_DATABASE_DSN を返します。
@@ -209,6 +211,19 @@ const (
 		"CONSTRAINT `fk_rails_7385bee23b` FOREIGN KEY (`high_school_id`)" +
 		" REFERENCES `high_schools` (`id`)" +
 		")" + tableOptions
+	userPersonalInfosDDL = "CREATE TABLE IF NOT EXISTS `user_personal_infos` (" +
+		"`id` bigint NOT NULL AUTO_INCREMENT," +
+		"`user_id` bigint NOT NULL," +
+		"`phone_number` varchar(255) DEFAULT NULL," +
+		"`birthday` date DEFAULT NULL," +
+		"`gender` int DEFAULT NULL," +
+		"`deleted_at` datetime(6) DEFAULT NULL," +
+		"`created_at` datetime(6) NOT NULL," +
+		"`updated_at` datetime(6) NOT NULL," +
+		"PRIMARY KEY (`id`)," +
+		"KEY `index_user_personal_infos_on_user_id` (`user_id`)," +
+		"CONSTRAINT `fk_rails_b351ba5654` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)" +
+		")" + tableOptions
 )
 
 // definition は、table の CREATE TABLE 文と、外部キーの参照先のテーブルを返します。
@@ -230,6 +245,8 @@ func definition(t testing.TB, table Table) (string, []Table) {
 		return userRolesDDL, nil
 	case Users:
 		return usersDDL, []Table{Addresses, Grades, HighSchools, SchoolClasses, UserRoles}
+	case UserPersonalInfos:
+		return userPersonalInfosDDL, []Table{Users}
 	default:
 		t.Fatalf("テーブル%sの定義がありません", table)
 

@@ -586,3 +586,54 @@ func requireUserRolesAndSchoolClasses(t *testing.T, db *gorm.DB) {
 }
 
 func ptr(s string) *string { return &s }
+
+func TestCreateTables_UserPersonalInfosDefinition(t *testing.T) {
+	db := openScratchDB(t)
+	// 参照先のusersは呼び出しで指定しない。先に作られていなければ外部キーの定義でDDLが失敗する
+	testdb.CreateTables(t, db, testdb.UserPersonalInfos)
+
+	if !mustTableExists(t, db, "users") {
+		t.Error("UserPersonalInfosの指定で参照先のusersが作られていません")
+	}
+
+	columns := mustColumns(t, db, "user_personal_infos")
+	want := []usersColumn{
+		{column: "id", typ: "bigint"},
+		{column: "user_id", typ: "bigint"},
+		{column: "phone_number", typ: "varchar(255)", null: true},
+		{column: "birthday", typ: "date", null: true},
+		{column: "gender", typ: "int", null: true},
+		{column: "deleted_at", typ: "datetime(6)", null: true},
+		{column: "created_at", typ: "datetime(6)"},
+		{column: "updated_at", typ: "datetime(6)"},
+	}
+	if len(columns) != len(want) {
+		t.Errorf("user_personal_infosの列数 = %d, want %d", len(columns), len(want))
+	}
+	for _, w := range want {
+		got, ok := columns[w.column]
+		if !ok {
+			t.Errorf("user_personal_infosに列%sがありません", w.column)
+
+			continue
+		}
+		wantNull := "NO"
+		if w.null {
+			wantNull = "YES"
+		}
+		if got.ColumnType != w.typ || got.IsNullable != wantNull || got.ColumnDefault != nil {
+			t.Errorf("user_personal_infos.%s = %s・NULL可%s・既定値%v, want %s・NULL可%s・既定値なし",
+				w.column, got.ColumnType, got.IsNullable, got.ColumnDefault, w.typ, wantNull)
+		}
+	}
+
+	// user_idには索引のみで、一意制約は無い
+	if uniques := mustUniqueIndexColumns(t, db, "user_personal_infos"); uniques["user_id"] {
+		t.Errorf("user_personal_infosの一意インデックス = %v, want user_idを含まない", uniques)
+	}
+
+	wantFK := [2]string{"user_id", "users"}
+	if got := mustForeignKeys(t, db, "user_personal_infos")["fk_rails_b351ba5654"]; got != wantFK {
+		t.Errorf("user_personal_infosの外部キーfk_rails_b351ba5654 = %v, want %v", got, wantFK)
+	}
+}
