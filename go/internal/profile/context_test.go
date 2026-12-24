@@ -64,7 +64,9 @@ func insertUser(t *testing.T, tx *gorm.DB, values map[string]any) uint {
 	schoolID := testdb.Insert(t, tx, testdb.HighSchools, map[string]any{
 		"name": "高校" + u, "prefecture_id": prefID,
 	})
-	gradeID := testdb.Insert(t, tx, testdb.Grades, map[string]any{"high_school_id": schoolID, "year": 1})
+	gradeID := testdb.Insert(t, tx, testdb.Grades, map[string]any{
+		"high_school_id": schoolID, "year": 1,
+	})
 
 	row := map[string]any{
 		"email": "u" + u + "@example.com", "encrypted_password": "x",

@@ -310,7 +310,8 @@ func (e *env) clearGrade(t *testing.T)      { t.Helper(); e.clearColumn(t, "grad
 func (e *env) clearColumn(t *testing.T, column string) {
 	t.Helper()
 
-	if err := e.tx.Exec("UPDATE users SET "+column+" = NULL WHERE id = ?", e.userID).Error; err != nil {
+	err := e.tx.Exec("UPDATE users SET "+column+" = NULL WHERE id = ?", e.userID).Error
+	if err != nil {
 		t.Fatalf("usersの更新に失敗しました: %v", err)
 	}
 }
