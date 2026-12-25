@@ -293,3 +293,56 @@ func TestUpdateTeacherPermission_protect(t *testing.T) {
 		}
 	})
 }
+
+func TestUpdateTeacherPermission_staleVersion(t *testing.T) {
+	version := ptr(targetVersion)
+
+	t.Run("版が古くても自己更新が先に返りUpdateしない", func(t *testing.T) {
+		e := newUpdateEnv(t)
+		e.repo.updateErr = domainerror.ErrOptimisticLockConflict
+
+		_, err := e.exec(teacherOp(operatorID), operatorID, "own_grade", version)
+		e.wantNoUpdate(t, err, domainerrors.ErrSelfUpdateNotAllowed)
+	})
+
+	t.Run("版が古くても最後の有効教員が先に返りUpdateしない", func(t *testing.T) {
+		e := newUpdateEnv(t)
+		e.repo.updateErr = domainerror.ErrOptimisticLockConflict
+		e.users.count = 0
+
+		_, err := e.exec(teacherOp(operatorID), targetID, "own_grade", version)
+		e.wantNoUpdate(t, err, domainerrors.ErrLastActiveTeacherProtected)
+	})
+}
+
+func TestUpdateTeacherPermission_adminTarget(t *testing.T) {
+	admin := dto.Operator{Kind: dto.OperatorKindAdmin, UserID: 1}
+	school := uint(1)
+
+	tests := []struct {
+		name  string
+		attrs *application.UserAttributes // nil なら属性が返らない（不存在）
+	}{
+		{name: "教員でない", attrs: &application.UserAttributes{
+			UserID: targetID, Role: "student", HighSchoolID: &school,
+		}},
+		{name: "無効化済み", attrs: &application.UserAttributes{
+			UserID: targetID, Role: "teacher", HighSchoolID: &school, Deactivated: true,
+		}},
+		{name: "所属校なし", attrs: &application.UserAttributes{UserID: targetID, Role: "teacher"}},
+		{name: "不存在"},
+	}
+
+	for _, tt := range tests {
+		t.Run("管理者経路で対象が"+tt.name+"ならErrTargetTeacherNotFound", func(t *testing.T) {
+			e := newUpdateEnv(t)
+			delete(e.users.attrs, targetID)
+			if tt.attrs != nil {
+				e.users.attrs[targetID] = *tt.attrs
+			}
+
+			_, err := e.exec(admin, targetID, "own_grade", ptr(targetVersion))
+			e.wantNoUpdate(t, err, usecase.ErrTargetTeacherNotFound)
+		})
+	}
+}
