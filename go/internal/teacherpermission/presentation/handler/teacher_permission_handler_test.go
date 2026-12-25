@@ -379,7 +379,7 @@ func TestUpdate(t *testing.T) {
 		}
 	})
 
-	t.Run("同じ版で2回更新すると2回目は409", func(t *testing.T) {
+	t.Run("競合は409", func(t *testing.T) {
 		rec := e.patch(e.operator, e.target, validBody)
 
 		wantErrors(t, rec, http.StatusConflict, "他のユーザーによってデータが更新されています。再読み込みしてください")
