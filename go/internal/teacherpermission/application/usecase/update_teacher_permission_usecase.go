@@ -97,6 +97,11 @@ func (u *UpdateTeacherPermissionUseCase) update(
 		return dto.UpdateTeacherPermissionResult{}, ErrLockVersionRequired
 	}
 
+	// 権限レコードが無い対象は更新できない
+	if record.Permission == nil {
+		return dto.UpdateTeacherPermissionResult{}, ErrTargetTeacherNotFound
+	}
+
 	if err = u.protect(ctx, cmd, schoolID, operator, record.Permission); err != nil {
 		return dto.UpdateTeacherPermissionResult{}, err
 	}

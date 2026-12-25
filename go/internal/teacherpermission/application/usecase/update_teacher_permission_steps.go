@@ -59,8 +59,7 @@ func (u *UpdateTeacherPermissionUseCase) targetSchool(
 }
 
 // protect は、自己更新・最後の有効教員を判定します。管理者は判定しません。
-// 対象に権限レコードが無い場合は、保護の対象にならない（操作者本人でも、最後の教員でもない）ため、
-// 呼び出し側が ErrTargetTeacherNotFound にします。
+// target は、権限レコードがあることを呼び出し側が確かめたものです。
 func (u *UpdateTeacherPermissionUseCase) protect(
 	ctx context.Context,
 	cmd dto.UpdateTeacherPermissionCommand,
@@ -68,10 +67,6 @@ func (u *UpdateTeacherPermissionUseCase) protect(
 	operator service.Operator,
 	target *entity.TeacherPermission,
 ) error {
-	if target == nil {
-		return ErrTargetTeacherNotFound
-	}
-
 	hasOther := false
 
 	if cmd.Operator.Kind != dto.OperatorKindAdmin {
