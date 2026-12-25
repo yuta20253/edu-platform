@@ -97,3 +97,23 @@ func TestGuard(t *testing.T) {
 		}
 	})
 }
+
+func TestProtectTarget_order(t *testing.T) {
+	var guard service.TeacherPermissionUpdateGuard
+
+	t.Run("自己更新と最後の教員が両方当てはまる場合は自己更新が先", func(t *testing.T) {
+		operator := teacherOperator(permission(t, 1, true))
+
+		err := guard.ProtectTarget(operator, permission(t, 1, true), false)
+		if !errors.Is(err, domainerrors.ErrSelfUpdateNotAllowed) {
+			t.Errorf("ProtectTarget() = %v, want ErrSelfUpdateNotAllowed", err)
+		}
+	})
+
+	t.Run("操作者の権限レコードが無ければErrPermissionDenied", func(t *testing.T) {
+		err := guard.ProtectTarget(teacherOperator(nil), permission(t, 2, true), true)
+		if !errors.Is(err, domainerrors.ErrPermissionDenied) {
+			t.Errorf("ProtectTarget() = %v, want ErrPermissionDenied", err)
+		}
+	})
+}
