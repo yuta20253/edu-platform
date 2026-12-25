@@ -299,8 +299,12 @@ func TestUpdate(t *testing.T) {
 		teacher := f.user(t, nil)
 		id := f.permission(t, teacher, 0, false, 2)
 
-		if err := f.repo.Update(ctx, target(t, id, teacher, "all_grades", true, 2)); err != nil {
+		p := target(t, id, teacher, "all_grades", true, 2)
+		if err := f.repo.Update(ctx, p); err != nil {
 			t.Fatalf("Update() error = %v", err)
+		}
+		if p.LockVersion != 3 {
+			t.Errorf("LockVersion = %d, want 3", p.LockVersion)
 		}
 		if got := f.row(t, id); got != (row{GradeScope: 1, ManageOtherTeachers: true, LockVersion: 3}) {
 			t.Errorf("row = %+v, want {1 true 3}", got)
@@ -323,9 +327,13 @@ func TestUpdate(t *testing.T) {
 		teacher := f.user(t, nil)
 		id := f.permission(t, teacher, 1, true, 5)
 
-		err := f.repo.Update(ctx, target(t, id, teacher, "own_grade", false, 4))
+		p := target(t, id, teacher, "own_grade", false, 4)
+		err := f.repo.Update(ctx, p)
 		if !errors.Is(err, domainerror.ErrOptimisticLockConflict) {
 			t.Fatalf("Update() error = %v, want ErrOptimisticLockConflict", err)
+		}
+		if p.LockVersion != 4 {
+			t.Errorf("LockVersion = %d, want unchanged 4", p.LockVersion)
 		}
 		if got := f.row(t, id); got != (row{GradeScope: 1, ManageOtherTeachers: true, LockVersion: 5}) {
 			t.Errorf("row = %+v, want unchanged {1 true 5}", got)

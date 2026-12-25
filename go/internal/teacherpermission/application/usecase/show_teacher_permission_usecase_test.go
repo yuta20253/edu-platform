@@ -52,7 +52,14 @@ func (r *fakeRepo) FindByTeacherID(
 func (r *fakeRepo) Update(_ context.Context, p *entity.TeacherPermission) error {
 	r.updated = append(r.updated, *p)
 
-	return r.updateErr
+	if r.updateErr != nil {
+		return r.updateErr
+	}
+
+	// 実Repositoryと同じく、成功時は引数の版を更新後の値に進める
+	p.LockVersion++
+
+	return nil
 }
 
 func (r *fakeRepo) FindGradeScopeByTeacherID(
