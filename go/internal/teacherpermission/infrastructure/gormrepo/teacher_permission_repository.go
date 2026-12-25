@@ -14,7 +14,8 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/teacherpermission/domain/valueobject"
 )
 
-// teacherRoleName は、教員を表す user_roles.name の整数です（Railsのenum: admin=0・student=1・teacher=2・guardian=3）。
+// teacherRoleName は、教員を表す user_roles.name の整数です。
+// Railsのenumは admin=0・student=1・teacher=2・guardian=3 です。
 const teacherRoleName = 2
 
 // grade_scope 列の整数と、valueobject.GradeScope の文字列の対応です（Railsのenumと一致させる）。
@@ -45,9 +46,10 @@ type teacherRow struct {
 	LockVersion         *int
 }
 
-const teacherRowColumns = "users.id AS user_id, users.name, users.name_kana, users.high_school_id, " +
-	"teacher_permissions.id AS permission_id, teacher_permissions.grade_scope, " +
-	"teacher_permissions.manage_other_teachers, teacher_permissions.lock_version"
+const teacherRowColumns = "users.id AS user_id, users.name, users.name_kana, " +
+	"users.high_school_id, teacher_permissions.id AS permission_id, " +
+	"teacher_permissions.grade_scope, teacher_permissions.manage_other_teachers, " +
+	"teacher_permissions.lock_version"
 
 // activeTeachers は、同校の有効な教員の users を起点に、teacher_permissions を左結合したクエリです。
 // deleted_at の絞り込みはGORMの論理削除に頼らず、明示します。

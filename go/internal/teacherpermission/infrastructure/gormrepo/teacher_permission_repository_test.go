@@ -110,7 +110,8 @@ func (f *fixture) row(t *testing.T, id uint) row {
 
 	var r row
 	err := f.tx.Raw(
-		"SELECT grade_scope, manage_other_teachers, lock_version FROM teacher_permissions WHERE id = ?", id,
+		"SELECT grade_scope, manage_other_teachers, lock_version"+
+			" FROM teacher_permissions WHERE id = ?", id,
 	).Scan(&r).Error
 	if err != nil {
 		t.Fatalf("teacher_permissionsの取得に失敗しました: %v", err)
@@ -141,6 +142,31 @@ func equalIDs(got, want []uint) bool {
 	return true
 }
 
+// listAll は、1ページ目を20件で取得します。
+func (f *fixture) listAll(t *testing.T) []repository.TeacherPermissionRecord {
+	t.Helper()
+
+	got, _, err := f.repo.ListBySchool(context.Background(), f.school, 1, 20)
+	if err != nil {
+		t.Fatalf("ListBySchool() error = %v", err)
+	}
+
+	return got
+}
+
+// checkPage は、1ページ1件で page を取得し、教員のIDの並びと総件数2を確かめます。
+func (f *fixture) checkPage(t *testing.T, page int, want []uint) {
+	t.Helper()
+
+	got, total, err := f.repo.ListBySchool(context.Background(), f.school, page, 1)
+	if err != nil {
+		t.Fatalf("ListBySchool() error = %v", err)
+	}
+	if total != 2 || !equalIDs(ids(got), want) {
+		t.Errorf("page %d: ids = %v, total = %d, want %v, 2", page, ids(got), total, want)
+	}
+}
+
 func TestListBySchool(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
@@ -149,10 +175,13 @@ func TestListBySchool(t *testing.T) {
 	noPerm := f.user(t, map[string]any{"name": "権限なし", "name_kana": "い"})
 	withPerm := f.user(t, map[string]any{"name": "権限あり", "name_kana": "あ"})
 	permID := f.permission(t, withPerm, 1, true, 3)
-	f.user(t, map[string]any{"deleted_at": time.Now().UTC()})
-	f.user(t, map[string]any{"user_role_id": f.roles[roleStudent]})
-	f.user(t, map[string]any{"user_role_id": f.roles[0]})
-	f.user(t, map[string]any{"high_school_id": f.other})
+	// 対象外: 無効・生徒・管理者・他校
+	for _, v := range []map[string]any{
+		{"deleted_at": time.Now().UTC()}, {"user_role_id": f.roles[roleStudent]},
+		{"user_role_id": f.roles[0]}, {"high_school_id": f.other},
+	} {
+		f.user(t, v)
+	}
 
 	t.Run("同校の有効な教員だけを返す", func(t *testing.T) {
 		got, total, err := f.repo.ListBySchool(ctx, f.school, 1, 20)
@@ -175,40 +204,23 @@ func TestListBySchool(t *testing.T) {
 	})
 
 	t.Run("権限レコードの無い教員も返す", func(t *testing.T) {
-		got, _, err := f.repo.ListBySchool(ctx, f.school, 1, 20)
-		if err != nil {
-			t.Fatalf("ListBySchool() error = %v", err)
-		}
+		got := f.listAll(t)
 		if got[1].TeacherID != noPerm || got[1].Permission != nil || got[1].TeacherName != "権限なし" {
 			t.Errorf("record = %+v, want Permission nil for teacher %d", got[1], noPerm)
 		}
 	})
 
 	t.Run("name_kana昇順", func(t *testing.T) {
-		got, _, err := f.repo.ListBySchool(ctx, f.school, 1, 20)
-		if err != nil {
-			t.Fatalf("ListBySchool() error = %v", err)
-		}
+		got := f.listAll(t)
 		if !equalIDs(ids(got), []uint{withPerm, noPerm}) {
 			t.Errorf("ids = %v, want [%d %d]", ids(got), withPerm, noPerm)
 		}
 	})
 
 	t.Run("ページ境界", func(t *testing.T) {
-		tests := []struct {
-			page int
-			want []uint
-		}{{page: 1, want: []uint{withPerm}}, {page: 2, want: []uint{noPerm}}, {page: 3, want: nil}}
-
-		for _, tt := range tests {
-			got, total, err := f.repo.ListBySchool(ctx, f.school, tt.page, 1)
-			if err != nil {
-				t.Fatalf("ListBySchool() error = %v", err)
-			}
-			if total != 2 || !equalIDs(ids(got), tt.want) {
-				t.Errorf("page %d: ids = %v, total = %d, want %v, 2", tt.page, ids(got), total, tt.want)
-			}
-		}
+		f.checkPage(t, 1, []uint{withPerm})
+		f.checkPage(t, 2, []uint{noPerm})
+		f.checkPage(t, 3, nil)
 	})
 }
 
@@ -258,7 +270,9 @@ func TestFindByTeacherID(t *testing.T) {
 }
 
 // target は、指定した版・値の TeacherPermission を作ります。
-func target(t *testing.T, id, teacherID uint, scope string, manage bool, version int) *entity.TeacherPermission {
+func target(
+	t *testing.T, id, teacherID uint, scope string, manage bool, version int,
+) *entity.TeacherPermission {
 	t.Helper()
 
 	gradeScope, err := valueobject.NewGradeScope(scope)
@@ -410,7 +424,8 @@ func TestFindPermissionByTeacherID(t *testing.T) {
 		if err != nil || got == nil {
 			t.Fatalf("FindPermissionByTeacherID() = %v, %v, want value", got, err)
 		}
-		if got.ID != id || got.GradeScope.String() != "own_grade" || !got.ManageOtherTeachers.CanManage() {
+		if got.ID != id || got.GradeScope.String() != "own_grade" ||
+			!got.ManageOtherTeachers.CanManage() {
 			t.Errorf("FindPermissionByTeacherID() = %+v, want id=%d own_grade true", got, id)
 		}
 	})
