@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -37,10 +38,11 @@ type env struct {
 	school uint
 	grade  uint
 
-	operator uint // manage_other_teachers を持つ操作者（all_grades・版1）
-	target   uint // 権限レコードのある更新対象（own_grade・false・版3）
-	noPerm   uint // 権限レコードが無い教員
-	targetPK uint // target の teacher_permissions.id
+	operator   uint // manage_other_teachers を持つ操作者（all_grades・版1）
+	target     uint // 権限レコードのある更新対象（own_grade・false・版3）
+	noPerm     uint // 権限レコードが無い教員
+	targetPK   uint // target の teacher_permissions.id
+	operatorPK uint // operator の teacher_permissions.id
 }
 
 // testAuth は、X-User-ID ヘッダーの値を current user にする、テスト用の認証Middlewareです。
@@ -93,7 +95,7 @@ func newEnv(t *testing.T) *env {
 	})
 
 	e.operator = e.teacher(t, "操作者", "そうさ", map[string]any{"grade_id": e.grade})
-	e.permission(t, e.operator, 1, true, 1)
+	e.operatorPK = e.permission(t, e.operator, 1, true, 1)
 	e.target = e.teacher(t, "対象", "たいしょう", nil)
 	e.targetPK = e.permission(t, e.target, 0, false, 3)
 	e.noPerm = e.teacher(t, "権限なし", "んなし", nil)
@@ -446,5 +448,69 @@ func TestUpdate_rules(t *testing.T) {
 
 		wantErrors(t, e.patch(e.operator, e.target, bad),
 			http.StatusUnprocessableEntity, "grade_scopeが不正です")
+	})
+}
+
+// staleBody は、行の版（target は3）と一致しない版を送るボディです。
+const staleBody = `{"teacher_permission":{"grade_scope":"all_grades",` +
+	`"manage_other_teachers":true,"lock_version":99}}`
+
+func TestUpdate_staleVersion(t *testing.T) {
+	t.Run("版が古くても自己更新は422が先に返る", func(t *testing.T) {
+		e := newEnv(t)
+
+		rec := e.patch(e.operator, e.operator, staleBody)
+
+		wantErrors(t, rec, http.StatusUnprocessableEntity, "自分自身は更新できません")
+		if got := e.row(t, e.operatorPK); got.LockVersion != 1 {
+			t.Errorf("lock_version = %d, want unchanged 1", got.LockVersion)
+		}
+	})
+
+	t.Run("保護ルールに当たらない古い版は409", func(t *testing.T) {
+		e := newEnv(t)
+
+		wantErrors(t, e.patch(e.operator, e.target, staleBody), http.StatusConflict, "")
+	})
+}
+
+// patchWithVersion は、grade_scope を all_grades、manage_other_teachers を true にして、
+// version を lock_version に送ります。
+func (e *env) patchWithVersion(target uint, version any) *httptest.ResponseRecorder {
+	body := fmt.Sprintf(`{"teacher_permission":{"grade_scope":"all_grades",`+
+		`"manage_other_teachers":true,"lock_version":%v}}`, version)
+
+	return e.patch(e.operator, target, body)
+}
+
+func TestUpdate_roundTrip(t *testing.T) {
+	t.Run("詳細で取得したlock_versionをそのまま送ると更新できる", func(t *testing.T) {
+		e := newEnv(t)
+		path := "/api/v1/teacher/permissions/" + strconv.Itoa(int(e.target))
+		detail := decode(t, e.do(http.MethodGet, path, e.operator, ""))
+		version := detail["teacher_permission"].(map[string]any)["lock_version"]
+
+		if rec := e.patchWithVersion(e.target, version); rec.Code != http.StatusOK {
+			t.Fatalf("PATCH = %d, want 200: %s", rec.Code, rec.Body.String())
+		}
+		// 同じ版でもう一度送ると、版が進んでいるため競合になる
+		if rec := e.patchWithVersion(e.target, version); rec.Code != http.StatusConflict {
+			t.Errorf("2回目の PATCH = %d, want 409", rec.Code)
+		}
+	})
+
+	t.Run("一覧で取得したlock_versionをそのまま送ると更新できる", func(t *testing.T) {
+		e := newEnv(t)
+
+		var version any
+		for _, item := range e.list(t, "")["teachers"].([]any) {
+			if m := item.(map[string]any); m["id"] == float64(e.target) {
+				version = m["teacher_permission"].(map[string]any)["lock_version"]
+			}
+		}
+
+		if rec := e.patchWithVersion(e.target, version); rec.Code != http.StatusOK {
+			t.Errorf("PATCH = %d, want 200: %s", rec.Code, rec.Body.String())
+		}
 	})
 }
