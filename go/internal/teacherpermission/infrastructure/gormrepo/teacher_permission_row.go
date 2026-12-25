@@ -21,6 +21,12 @@ type teacherRow struct {
 	LockVersion         *int
 }
 
+// grade_scope 列の整数と、valueobject.GradeScope の文字列の対応です（Railsのenumと一致させる）。
+const (
+	gradeScopeOwnGrade  = 0
+	gradeScopeAllGrades = 1
+)
+
 const teacherRowColumns = "users.id AS user_id, users.name, users.name_kana, " +
 	"users.high_school_id, teacher_permissions.id AS permission_id, " +
 	"teacher_permissions.grade_scope, teacher_permissions.manage_other_teachers, " +

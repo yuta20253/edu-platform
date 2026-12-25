@@ -14,12 +14,6 @@ import (
 // Railsのenumは admin=0・student=1・teacher=2・guardian=3 です。
 const teacherRoleName = 2
 
-// grade_scope 列の整数と、valueobject.GradeScope の文字列の対応です（Railsのenumと一致させる）。
-const (
-	gradeScopeOwnGrade  = 0
-	gradeScopeAllGrades = 1
-)
-
 type teacherPermissionRepository struct {
 	db *gorm.DB
 }
