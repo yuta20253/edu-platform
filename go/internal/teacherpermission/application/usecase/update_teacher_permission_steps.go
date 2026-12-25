@@ -88,6 +88,7 @@ func (u *UpdateTeacherPermissionUseCase) protect(
 
 // apply は、入力の版を更新条件として、権限を更新します。
 // 取得した版ではなく、リクエストが送ってきた版を使うため、古い版は競合として検出されます。
+// 成功後の permission.LockVersion は、Repository が更新後の値にします。
 func (u *UpdateTeacherPermissionUseCase) apply(
 	ctx context.Context,
 	record *repository.TeacherPermissionRecord,
@@ -101,9 +102,6 @@ func (u *UpdateTeacherPermissionUseCase) apply(
 	if err := u.permissions.Update(ctx, permission); err != nil {
 		return dto.UpdateTeacherPermissionResult{}, err
 	}
-
-	// 更新が成功すると、版は1つ進んでいる
-	permission.LockVersion++
 
 	return dto.UpdateTeacherPermissionResult{Permission: toSummary(*record)}, nil
 }

@@ -15,6 +15,7 @@ import (
 // 列を Select で明示するのは、structの Updates がゼロ値（own_grade=0・false）を更新しないためです。
 // lock_version は optimisticlock.Version が WHERE の条件に加え、成功時に1つ進めます。
 // Select で列を絞ると進める式まで除かれるため、lock_version も Select に含めます（値は式で上書きされます）。
+// 成功時は、引数の permission.LockVersion も更新後の値に進めます。
 func (r *teacherPermissionRepository) Update(
 	ctx context.Context,
 	permission *entity.TeacherPermission,
@@ -42,6 +43,8 @@ func (r *teacherPermissionRepository) Update(
 	if result.RowsAffected == 0 {
 		return domainerror.ErrOptimisticLockConflict
 	}
+
+	permission.LockVersion++
 
 	return nil
 }
