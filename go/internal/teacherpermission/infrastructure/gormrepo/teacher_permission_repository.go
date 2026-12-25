@@ -100,3 +100,25 @@ func (r *teacherPermissionRepository) FindByTeacherID(
 
 	return &record, nil
 }
+
+// findModel は、teacher_permissions を user_id で1件取得します。無ければ nil です。
+// users と結合しないため、所属校・有効性を問いません。
+func (r *teacherPermissionRepository) findModel(
+	ctx context.Context,
+	teacherID uint,
+) (*TeacherPermissionModel, error) {
+	var models []TeacherPermissionModel
+	err := gormtx.DBFromContext(ctx, r.db).
+		Where("user_id = ?", teacherID).
+		Limit(1).
+		Find(&models).Error
+	if err != nil {
+		return nil, fmt.Errorf("教員の権限の取得に失敗しました: %w", err)
+	}
+
+	if len(models) == 0 {
+		return nil, nil
+	}
+
+	return &models[0], nil
+}
