@@ -41,7 +41,8 @@ func newFixture(t *testing.T) *fixture {
 	}
 
 	var roles []uint
-	if err := tx.Raw("SELECT id FROM user_roles WHERE name = ?", roleTeacher).Scan(&roles).Error; err != nil {
+	err := tx.Raw("SELECT id FROM user_roles WHERE name = ?", roleTeacher).Scan(&roles).Error
+	if err != nil {
 		t.Fatalf("ロールの検索に失敗しました: %v", err)
 	}
 	if len(roles) > 0 {
@@ -55,7 +56,9 @@ func newFixture(t *testing.T) *fixture {
 	f.school = testdb.Insert(t, tx, testdb.HighSchools, map[string]any{
 		"name": "高校" + sfx, "prefecture_id": prefecture, "school_code": "S" + sfx,
 	})
-	f.grade = testdb.Insert(t, tx, testdb.Grades, map[string]any{"high_school_id": f.school, "year": 2})
+	f.grade = testdb.Insert(t, tx, testdb.Grades, map[string]any{
+		"high_school_id": f.school, "year": 2,
+	})
 
 	return f
 }
@@ -88,7 +91,9 @@ func TestFindTeacherPermission(t *testing.T) {
 		userID, id := f.teacher(t, 0, true)
 
 		got, err := f.tpc.FindTeacherPermission(ctx, userID)
-		want := teacherpermission.TeacherPermissionView{ID: id, GradeScope: "own_grade", ManageOtherTeachers: true}
+		want := teacherpermission.TeacherPermissionView{
+			ID: id, GradeScope: "own_grade", ManageOtherTeachers: true,
+		}
 		if err != nil || got == nil || *got != want {
 			t.Errorf("FindTeacherPermission() = %+v, %v, want %+v", got, err, want)
 		}

@@ -88,7 +88,9 @@ func newEnv(t *testing.T) *env {
 	e.school = testdb.Insert(t, tx, testdb.HighSchools, map[string]any{
 		"name": "高校" + sfx, "prefecture_id": prefecture, "school_code": "S" + sfx,
 	})
-	e.grade = testdb.Insert(t, tx, testdb.Grades, map[string]any{"high_school_id": e.school, "year": 1})
+	e.grade = testdb.Insert(t, tx, testdb.Grades, map[string]any{
+		"high_school_id": e.school, "year": 1,
+	})
 
 	e.operator = e.teacher(t, "操作者", "そうさ", map[string]any{"grade_id": e.grade})
 	e.permission(t, e.operator, 1, true, 1)
@@ -264,14 +266,16 @@ func TestShow(t *testing.T) {
 
 	t.Run("idが不正なら404", func(t *testing.T) {
 		for _, id := range []string{"abc", "0", "-1", "1.5"} {
-			if rec := e.do(http.MethodGet, "/api/v1/teacher/permissions/"+id, e.operator, ""); rec.Code != 404 {
+			rec := e.do(http.MethodGet, "/api/v1/teacher/permissions/"+id, e.operator, "")
+			if rec.Code != 404 {
 				t.Errorf("id=%s: status = %d, want 404", id, rec.Code)
 			}
 		}
 	})
 
 	t.Run("対象が存在すれば200", func(t *testing.T) {
-		rec := e.do(http.MethodGet, "/api/v1/teacher/permissions/"+strconv.Itoa(int(e.target)), e.operator, "")
+		path := "/api/v1/teacher/permissions/" + strconv.Itoa(int(e.target))
+		rec := e.do(http.MethodGet, path, e.operator, "")
 		body := decode(t, rec)
 		tp, _ := body["teacher_permission"].(map[string]any)
 
@@ -282,7 +286,8 @@ func TestShow(t *testing.T) {
 	})
 
 	t.Run("存在しない教員は404", func(t *testing.T) {
-		if rec := e.do(http.MethodGet, "/api/v1/teacher/permissions/9999999", e.operator, ""); rec.Code != 404 {
+		rec := e.do(http.MethodGet, "/api/v1/teacher/permissions/9999999", e.operator, "")
+		if rec.Code != 404 {
 			t.Errorf("status = %d, want 404", rec.Code)
 		}
 	})
@@ -315,7 +320,9 @@ func TestRoutes(t *testing.T) {
 
 // patch は、操作者 userID から教員 target の権限を更新するリクエストを送ります。
 func (e *env) patch(userID, target uint, body string) *httptest.ResponseRecorder {
-	return e.do(http.MethodPatch, "/api/v1/teacher/permissions/"+strconv.Itoa(int(target)), userID, body)
+	path := "/api/v1/teacher/permissions/" + strconv.Itoa(int(target))
+
+	return e.do(http.MethodPatch, path, userID, body)
 }
 
 // wantErrors は、レスポンスが status で、errors の先頭が message であることを確かめます。
@@ -354,7 +361,8 @@ func (e *env) row(t *testing.T, id uint) row {
 	return r
 }
 
-const validBody = `{"teacher_permission":{"grade_scope":"all_grades","manage_other_teachers":true,"lock_version":3}}`
+const validBody = `{"teacher_permission":{"grade_scope":"all_grades",` +
+	`"manage_other_teachers":true,"lock_version":3}}`
 
 func TestUpdate(t *testing.T) {
 	e := newEnv(t)
@@ -365,7 +373,8 @@ func TestUpdate(t *testing.T) {
 		if body := decode(t, rec); rec.Code != http.StatusOK || body["message"] != "権限更新に成功しました" {
 			t.Errorf("PATCH = %d, %v", rec.Code, body)
 		}
-		if got := e.row(t, e.targetPK); got != (row{GradeScope: 1, ManageOtherTeachers: true, LockVersion: 4}) {
+		want := row{GradeScope: 1, ManageOtherTeachers: true, LockVersion: 4}
+		if got := e.row(t, e.targetPK); got != want {
 			t.Errorf("row = %+v, want {1 true 4}", got)
 		}
 	})
@@ -408,10 +417,12 @@ func TestUpdate(t *testing.T) {
 
 func TestUpdate_rules(t *testing.T) {
 	e := newEnv(t)
-	body := `{"teacher_permission":{"grade_scope":"own_grade","manage_other_teachers":false,"lock_version":1}}`
+	body := `{"teacher_permission":{"grade_scope":"own_grade",` +
+		`"manage_other_teachers":false,"lock_version":1}}`
 
 	t.Run("自己更新は422", func(t *testing.T) {
-		wantErrors(t, e.patch(e.operator, e.operator, body), http.StatusUnprocessableEntity, "自分自身は更新できません")
+		wantErrors(t, e.patch(e.operator, e.operator, body),
+			http.StatusUnprocessableEntity, "自分自身は更新できません")
 	})
 
 	t.Run("権限の無い操作者は403", func(t *testing.T) {
@@ -433,6 +444,7 @@ func TestUpdate_rules(t *testing.T) {
 	t.Run("不正なgrade_scopeは422", func(t *testing.T) {
 		bad := `{"teacher_permission":{"grade_scope":"x","manage_other_teachers":false,"lock_version":3}}`
 
-		wantErrors(t, e.patch(e.operator, e.target, bad), http.StatusUnprocessableEntity, "grade_scopeが不正です")
+		wantErrors(t, e.patch(e.operator, e.target, bad),
+			http.StatusUnprocessableEntity, "grade_scopeが不正です")
 	})
 }

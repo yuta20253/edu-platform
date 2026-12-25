@@ -48,15 +48,21 @@ func newUpdateEnv(t *testing.T) *updateEnv {
 	school := uint(1)
 	repo := &fakeRepo{
 		records: map[uint]repository.TeacherPermissionRecord{
-			operatorID:     {TeacherID: operatorID, Permission: mustPermission(t, 50, operatorID, "all_grades", true, 1)},
+			operatorID: {
+				TeacherID: operatorID, Permission: mustPermission(t, 50, operatorID, "all_grades", true, 1),
+			},
 			noPermissionOp: {TeacherID: noPermissionOp},
-			deniedOp:       {TeacherID: deniedOp, Permission: mustPermission(t, 52, deniedOp, "all_grades", false, 1)},
+			deniedOp: {
+				TeacherID: deniedOp, Permission: mustPermission(t, 52, deniedOp, "all_grades", false, 1),
+			},
 			targetID: {
 				TeacherID: targetID, TeacherName: "対象", TeacherNameKana: "たいしょう",
 				Permission: mustPermission(t, 5, targetID, "all_grades", true, targetVersion),
 			},
 			noRecordTarget: {TeacherID: noRecordTarget},
-			otherSchoolID:  {TeacherID: otherSchoolID, Permission: mustPermission(t, 9, otherSchoolID, "own_grade", true, 0)},
+			otherSchoolID: {
+				TeacherID: otherSchoolID, Permission: mustPermission(t, 9, otherSchoolID, "own_grade", true, 0),
+			},
 		},
 		schools: map[uint]uint{
 			operatorID: 1, noPermissionOp: 1, deniedOp: 1, targetID: 1, noRecordTarget: 1, otherSchoolID: 2,
@@ -77,17 +83,22 @@ func newUpdateEnv(t *testing.T) *updateEnv {
 
 	return &updateEnv{
 		repo: repo, users: users, tx: tx,
-		uc: usecase.NewUpdateTeacherPermissionUseCase(repo, users, &service.TeacherPermissionUpdateGuard{}, tx),
+		uc: usecase.NewUpdateTeacherPermissionUseCase(
+			repo, users, &service.TeacherPermissionUpdateGuard{}, tx,
+		),
 	}
 }
 
-func teacherOp(id uint) dto.Operator { return dto.Operator{Kind: dto.OperatorKindTeacher, UserID: id} }
+func teacherOp(id uint) dto.Operator {
+	return dto.Operator{Kind: dto.OperatorKindTeacher, UserID: id}
+}
 
 func (e *updateEnv) exec(
 	op dto.Operator, target uint, scope string, version *int,
 ) (dto.UpdateTeacherPermissionResult, error) {
 	return e.uc.Execute(context.Background(), dto.UpdateTeacherPermissionCommand{
-		Operator: op, TeacherID: target, GradeScope: scope, ManageOtherTeachers: false, LockVersion: version,
+		Operator: op, TeacherID: target, GradeScope: scope,
+		ManageOtherTeachers: false, LockVersion: version,
 	})
 }
 
@@ -117,7 +128,8 @@ func TestUpdateTeacherPermission(t *testing.T) {
 		}
 		got := e.repo.updated[0]
 		// 取得した版（4）ではなく、入力の版（2）が渡る
-		if got.LockVersion != 2 || got.GradeScope.String() != "own_grade" || got.ManageOtherTeachers.CanManage() {
+		if got.LockVersion != 2 || got.GradeScope.String() != "own_grade" ||
+			got.ManageOtherTeachers.CanManage() {
 			t.Errorf("Update に渡した値 = %+v, want lock_version=2 own_grade false", got)
 		}
 		if e.tx.calls != 1 {
@@ -248,7 +260,8 @@ func TestUpdateTeacherPermission_protect(t *testing.T) {
 		_, err := e.exec(teacherOp(operatorID), targetID, "own_grade", version)
 		e.wantNoUpdate(t, err, domainerrors.ErrLastActiveTeacherProtected)
 		if e.users.gotCountSchool != 1 || e.users.gotExcl != targetID {
-			t.Errorf("CountActiveTeachers(%d, %d), want (1, %d)", e.users.gotCountSchool, e.users.gotExcl, targetID)
+			t.Errorf("CountActiveTeachers(%d, %d), want (1, %d)",
+				e.users.gotCountSchool, e.users.gotExcl, targetID)
 		}
 	})
 
@@ -274,7 +287,8 @@ func TestUpdateTeacherPermission_protect(t *testing.T) {
 		e.repo.updateErr = domainerror.ErrOptimisticLockConflict
 
 		_, err := e.exec(teacherOp(operatorID), targetID, "own_grade", version)
-		if statusOf(t, err) != http.StatusConflict || !errors.Is(err, domainerror.ErrOptimisticLockConflict) {
+		if statusOf(t, err) != http.StatusConflict ||
+			!errors.Is(err, domainerror.ErrOptimisticLockConflict) {
 			t.Errorf("Execute() error = %v, want 409", err)
 		}
 	})
