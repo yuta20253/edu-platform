@@ -464,6 +464,15 @@ func TestUpdate_inputOrder(t *testing.T) {
 			http.StatusUnprocessableEntity, "")
 	})
 
+	t.Run("許可するキーが1つでもあれば400にならない（値がnullでも）", func(t *testing.T) {
+		// Rails の params.expect は、lock_version だけ・値が null のキーだけでも通し、その後の検証で422にする
+		for _, body := range []string{
+			`{"teacher_permission":{"lock_version":4}}`, `{"teacher_permission":{"grade_scope":null}}`,
+		} {
+			wantErrors(t, e.patch(e.operator, e.target, body), http.StatusUnprocessableEntity, "")
+		}
+	})
+
 	t.Run("JSON構文エラーは、対象が無くても最初に400", func(t *testing.T) {
 		for _, body := range []string{`{`, `{"teacher_permission":{}} xyz`} {
 			wantErrors(t, e.patch(e.operator, notFound, body), http.StatusBadRequest,
