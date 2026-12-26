@@ -1,1 +1,2 @@
 p, teacher, /api/v1/teacher/*, *
+p, student, /api/v1/student/*, *
