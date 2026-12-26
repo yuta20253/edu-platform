@@ -24,7 +24,6 @@ import (
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
 
-	"github.com/yuta20253/edu-platform/go/internal/authentication"
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
 	"github.com/yuta20253/edu-platform/go/internal/shared/password"
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
@@ -447,7 +446,9 @@ const (
 	teacherRole = 2
 )
 
-var testPasswordHash = sync.OnceValues(func() (string, error) { return password.Hash(testPassword) })
+var testPasswordHash = sync.OnceValues(func() (string, error) {
+	return password.Hash(testPassword)
+})
 
 // testServer は、テスト用のトランザクション上に組み立てたルーターと、そこに用意した高校・学年です。
 type testServer struct {
@@ -795,7 +796,8 @@ func assertPasswordSetupToken(t *testing.T) {
 	}
 
 	job := newJobHandlers(s.app.userCtx)[user.InvitationEmailJobType]
-	if err := job(t.Context(), []byte(`{"user_id":`+strconv.FormatUint(uint64(id), 10)+`}`)); err != nil {
+	payload := []byte(`{"user_id":` + strconv.FormatUint(uint64(id), 10) + `}`)
+	if err = job(t.Context(), payload); err != nil {
 		t.Fatalf("招待メールのジョブ error = %v", err)
 	}
 
@@ -818,15 +820,10 @@ func assertGetCurrentUser(t *testing.T) {
 		t.Fatalf("GetCurrentUser() error = %v", err)
 	}
 
-	var (
-		school     *authentication.HighSchoolSummary        = got.HighSchool
-		grade      *authentication.GradeSummary             = got.Grade
-		permission *authentication.TeacherPermissionSummary = got.TeacherPermission
-		summary    authentication.ProfileSummary            = got.Profile
-		address    *authentication.AddressView              = summary.Address
-	)
+	school, grade, permission := got.HighSchool, got.Grade, got.TeacherPermission
+	summary := got.Profile
 
-	if got.AccountID != id || got.Email != email || summary.Name != "山田太郎" || address != nil {
+	if got.AccountID != id || got.Email != email || summary.Name != "山田太郎" || summary.Address != nil {
 		t.Errorf("GetCurrentUser() = %+v, want アカウント%dの情報", got, id)
 	}
 

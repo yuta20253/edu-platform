@@ -75,6 +75,33 @@ func assertAborted(
 	}
 }
 
+func assertEnforceFailure(t *testing.T) {
+	// リクエストの定義の項目数が Enforce の引数と合わないモデルは、判定がエラーになる
+	m, err := model.NewModelFromString(`
+[request_definition]
+r = sub, obj
+[policy_definition]
+p = sub, obj
+[policy_effect]
+e = some(where (p.eft == allow))
+[matchers]
+m = r.sub == p.sub && r.obj == p.obj
+`)
+	if err != nil {
+		t.Fatalf("NewModelFromString() error = %v", err)
+	}
+
+	enforcer, err := casbin.NewEnforcer(m)
+	if err != nil {
+		t.Fatalf("NewEnforcer() error = %v", err)
+	}
+
+	w, reached := serveWithRole(enforcer, "teacher", http.MethodGet, "/api/v1/teacher/permissions")
+
+	assertAborted(t, w, reached, http.StatusInternalServerError,
+		`{"errors":["internal server error"]}`)
+}
+
 func TestRequireRole(t *testing.T) {
 	const path = "/api/v1/teacher/permissions"
 
@@ -102,32 +129,7 @@ func TestRequireRole(t *testing.T) {
 		}
 	})
 
-	t.Run("判定の失敗は500", func(t *testing.T) {
-		// リクエストの定義の項目数が Enforce の引数と合わないモデルは、判定がエラーになる
-		m, err := model.NewModelFromString(`
-[request_definition]
-r = sub, obj
-[policy_definition]
-p = sub, obj
-[policy_effect]
-e = some(where (p.eft == allow))
-[matchers]
-m = r.sub == p.sub && r.obj == p.obj
-`)
-		if err != nil {
-			t.Fatalf("NewModelFromString() error = %v", err)
-		}
-
-		enforcer, err := casbin.NewEnforcer(m)
-		if err != nil {
-			t.Fatalf("NewEnforcer() error = %v", err)
-		}
-
-		w, reached := serveWithRole(enforcer, "teacher", http.MethodGet, path)
-
-		assertAborted(t, w, reached, http.StatusInternalServerError,
-			`{"errors":["internal server error"]}`)
-	})
+	t.Run("判定の失敗は500", assertEnforceFailure)
 
 	t.Run("GETとPATCHがワイルドカードに一致する", func(t *testing.T) {
 		for _, tt := range []struct{ method, path string }{
