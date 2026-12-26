@@ -482,6 +482,21 @@ func TestUpdate_malformedBody(t *testing.T) {
 		}
 	})
 
+	t.Run("grade_scope・manage_other_teachersの型違いは、キー名つきの422", func(t *testing.T) {
+		body := `{"teacher_permission":{"grade_scope":1,"manage_other_teachers":"yes","lock_version":4}}`
+		rec := e.patch(e.operator, e.target, body)
+
+		wantErrors(t, rec, http.StatusUnprocessableEntity, "")
+		for _, want := range []string{
+			`"field":"grade_scope","message":"grade_scopeの形式が正しくありません"`,
+			`"field":"manage_other_teachers","message":"manage_other_teachersの形式が正しくありません"`,
+		} {
+			if !strings.Contains(rec.Body.String(), want) {
+				t.Errorf("body = %s, want %s", rec.Body.String(), want)
+			}
+		}
+	})
+
 	t.Run("型が違う値は422で、内部の型名を出さない", func(t *testing.T) {
 		body := `{"teacher_permission":{"grade_scope":"own_grade",` +
 			`"manage_other_teachers":false,"lock_version":"abc"}}`
