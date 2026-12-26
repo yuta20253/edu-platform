@@ -109,7 +109,7 @@ func newRouter(tx *gorm.DB) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	repo := gormrepo.NewTeacherPermissionRepository(tx)
+	repo := gormrepo.NewTeacherPermissionRepository(tx, roleTeacher)
 	users := contextadapter.NewUserDirectory(user.NewContext(tx, logger, nil, nil, ""))
 	grades := contextadapter.NewGradeDirectory(masterdata.NewContext(tx, logger))
 	guard := &service.TeacherPermissionUpdateGuard{}

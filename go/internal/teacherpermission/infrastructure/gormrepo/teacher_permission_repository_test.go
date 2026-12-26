@@ -38,7 +38,11 @@ func newFixture(t *testing.T) *fixture {
 	testdb.CreateTables(t, db, testdb.TeacherPermissions)
 
 	tx := testdb.Begin(t, db)
-	f := &fixture{tx: tx, repo: gormrepo.NewTeacherPermissionRepository(tx), roles: map[int32]uint{}}
+	f := &fixture{
+		tx:    tx,
+		repo:  gormrepo.NewTeacherPermissionRepository(tx, roleTeacher),
+		roles: map[int32]uint{},
+	}
 
 	for _, name := range []int32{0, roleStudent, roleTeacher} {
 		f.roles[name] = findOrInsertRole(t, tx, name)
