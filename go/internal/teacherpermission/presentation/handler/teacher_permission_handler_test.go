@@ -394,6 +394,33 @@ func TestUpdate(t *testing.T) {
 		}
 	})
 
+	t.Run("grade_scope未送信は422", func(t *testing.T) {
+		body := `{"teacher_permission":{"manage_other_teachers":true,"lock_version":4}}`
+
+		wantErrors(t, e.patch(e.operator, e.target, body), http.StatusUnprocessableEntity, "")
+	})
+
+	t.Run("manage_other_teachers未送信は422", func(t *testing.T) {
+		body := `{"teacher_permission":{"grade_scope":"own_grade","lock_version":4}}`
+
+		wantErrors(t, e.patch(e.operator, e.target, body), http.StatusUnprocessableEntity, "")
+	})
+
+	t.Run("lock_version未送信は422", func(t *testing.T) {
+		body := `{"teacher_permission":{"grade_scope":"own_grade","manage_other_teachers":false}}`
+
+		wantErrors(t, e.patch(e.operator, e.target, body), http.StatusUnprocessableEntity,
+			"lock_versionは必須です")
+		if got := e.row(t, e.targetPK); got.LockVersion != 4 {
+			t.Errorf("lock_version = %d, want unchanged 4", got.LockVersion)
+		}
+	})
+}
+
+// TestUpdate_malformedBody は、形式が不正な本文が、内部の文言を出さずに返ることを確かめます。
+func TestUpdate_malformedBody(t *testing.T) {
+	e := newEnv(t)
+
 	t.Run("JSONとして読めない本文は400で、内部の文言を出さない", func(t *testing.T) {
 		for _, body := range []string{`{`, `not json`, `{"teacher_permission":`} {
 			rec := e.patch(e.operator, e.target, body)
@@ -415,28 +442,6 @@ func TestUpdate(t *testing.T) {
 		if !strings.Contains(rec.Body.String(), want) ||
 			strings.Contains(rec.Body.String(), "Go struct") {
 			t.Errorf("body = %s, want lock_versionの形式エラーのみ(内部の型名なし)", rec.Body.String())
-		}
-	})
-
-	t.Run("grade_scope未送信は422", func(t *testing.T) {
-		body := `{"teacher_permission":{"manage_other_teachers":true,"lock_version":4}}`
-
-		wantErrors(t, e.patch(e.operator, e.target, body), http.StatusUnprocessableEntity, "")
-	})
-
-	t.Run("manage_other_teachers未送信は422", func(t *testing.T) {
-		body := `{"teacher_permission":{"grade_scope":"own_grade","lock_version":4}}`
-
-		wantErrors(t, e.patch(e.operator, e.target, body), http.StatusUnprocessableEntity, "")
-	})
-
-	t.Run("lock_version未送信は422", func(t *testing.T) {
-		body := `{"teacher_permission":{"grade_scope":"own_grade","manage_other_teachers":false}}`
-
-		wantErrors(t, e.patch(e.operator, e.target, body), http.StatusUnprocessableEntity,
-			"lock_versionは必須です")
-		if got := e.row(t, e.targetPK); got.LockVersion != 4 {
-			t.Errorf("lock_version = %d, want unchanged 4", got.LockVersion)
 		}
 	})
 }
