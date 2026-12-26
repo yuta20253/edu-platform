@@ -15,6 +15,9 @@ const unitWithCourseColumns = "units.id, units.course_id, units.unit_name, units
 
 const joinCourses = "JOIN courses ON courses.id = units.course_id"
 
+// ErrUnitNotFound は、単元の該当が無いエラーです。
+var ErrUnitNotFound = errors.New("単元が見つかりません")
+
 // CountUnitsByIDs は、ids に一致する単元の件数を返します。論理削除済みも数えます。
 func CountUnitsByIDs(ctx context.Context, db *gorm.DB, unitIDs []uint) (int64, error) {
 	var n int64
@@ -52,10 +55,14 @@ func FindUnitsByIDs(
 }
 
 // FindUnitByID は、単元を1件、コースのレベルとあわせて返します。論理削除済みも返します。
-// 該当が無ければ、errors.Is で gorm.ErrRecordNotFound と判定できるエラーを返します。
+// 該当が無ければ ErrUnitNotFound を返します。
 func FindUnitByID(ctx context.Context, db *gorm.DB, unitID uint) (*UnitWithCourseRow, error) {
 	var row UnitWithCourseRow
-	if err := unitsWithCourse(ctx, db).Where("units.id = ?", unitID).Take(&row).Error; err != nil {
+	err := unitsWithCourse(ctx, db).Where("units.id = ?", unitID).Take(&row).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrUnitNotFound
+	}
+	if err != nil {
 		return nil, fmt.Errorf("単元の取得に失敗しました: %w", err)
 	}
 
