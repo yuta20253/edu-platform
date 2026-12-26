@@ -42,6 +42,20 @@ const (
 	UserPersonalInfos Table = "user_personal_infos"
 	// TeacherPermissions は teacher_permissions テーブルです。
 	TeacherPermissions Table = "teacher_permissions"
+	// Subjects は subjects テーブルです。
+	Subjects Table = "subjects"
+	// Courses は courses テーブルです。
+	Courses Table = "courses"
+	// Units は units テーブルです。
+	Units Table = "units"
+	// Questions は questions テーブルです。
+	Questions Table = "questions"
+	// QuestionChoices は question_choices テーブルです。
+	QuestionChoices Table = "question_choices"
+	// QuestionHints は question_hints テーブルです。
+	QuestionHints Table = "question_hints"
+	// QuestionExplanations は question_explanations テーブルです。
+	QuestionExplanations Table = "question_explanations"
 )
 
 // RequireDSN は、環境変数 TEST_DATABASE_DSN を返します。
@@ -263,6 +277,8 @@ func definition(t testing.TB, table Table) (string, []Table) {
 		return userPersonalInfosDDL, []Table{Users}
 	case TeacherPermissions:
 		return teacherPermissionsDDL, []Table{Users}
+	case Subjects, Courses, Units, Questions, QuestionChoices, QuestionHints, QuestionExplanations:
+		return curriculumDefinition(table)
 	default:
 		t.Fatalf("テーブル%sの定義がありません", table)
 
