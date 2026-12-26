@@ -417,6 +417,56 @@ func TestUpdate(t *testing.T) {
 	})
 }
 
+// TestUpdate_inputOrder は、本文の形の誤りが、Rails現行と同じ位置で返ることを確かめます。
+// 対象の不在（404）・権限不足（403）が先で、キーの欠落（400）は lock_version の確認の位置、
+// 項目の誤り（422）は自己更新・最後の教員の判定の後です。JSON構文エラーだけは最初に400です。
+func TestUpdate_inputOrder(t *testing.T) {
+	e := newEnv(t)
+	const notFound = 9999999
+
+	t.Run("対象が無ければ、本文が不正でも404", func(t *testing.T) {
+		for _, body := range []string{
+			`{}`, `[1]`, `{"teacher_permission":{"grade_scope":"x","manage_other_teachers":false}}`,
+			`{"teacher_permission":{"grade_scope":"own_grade","manage_other_teachers":false,` +
+				`"lock_version":"abc"}}`,
+		} {
+			wantErrors(t, e.patch(e.operator, notFound, body), http.StatusNotFound, "ユーザーが見つかりません")
+		}
+	})
+
+	t.Run("権限が無ければ、本文が不正でも403", func(t *testing.T) {
+		for _, body := range []string{`{}`, `{"teacher_permission":{"lock_version":1}}`} {
+			wantErrors(t, e.patch(e.noPerm, e.target, body), http.StatusForbidden,
+				"他教員を編集する権限がありません")
+		}
+	})
+
+	t.Run("自己更新は、grade_scopeの誤りより先に422", func(t *testing.T) {
+		for _, body := range []string{
+			`{"teacher_permission":{"manage_other_teachers":false,"lock_version":1}}`,
+			`{"teacher_permission":{"grade_scope":"x","manage_other_teachers":false,"lock_version":1}}`,
+		} {
+			wantErrors(t, e.patch(e.operator, e.operator, body),
+				http.StatusUnprocessableEntity, "自分自身は更新できません")
+		}
+	})
+
+	t.Run("対象が正しければ、キーの欠落は400・項目の誤りは422", func(t *testing.T) {
+		wantErrors(t, e.patch(e.operator, e.target, `{}`), http.StatusBadRequest,
+			"必須パラメータ「teacher_permission」がありません")
+		wantErrors(t, e.patch(e.operator, e.target,
+			`{"teacher_permission":{"manage_other_teachers":false,"lock_version":4}}`),
+			http.StatusUnprocessableEntity, "")
+	})
+
+	t.Run("JSON構文エラーは、対象が無くても最初に400", func(t *testing.T) {
+		for _, body := range []string{`{`, `{"teacher_permission":{}} xyz`} {
+			wantErrors(t, e.patch(e.operator, notFound, body), http.StatusBadRequest,
+				"リクエストの形式が正しくありません")
+		}
+	})
+}
+
 // TestUpdate_malformedBody は、形式が不正な本文が、内部の文言を出さずに返ることを確かめます。
 func TestUpdate_malformedBody(t *testing.T) {
 	e := newEnv(t)
