@@ -93,6 +93,11 @@ func toBindError(err error) error {
 
 	var typeErr *json.UnmarshalTypeError
 	if errors.As(err, &typeErr) {
+		// 最上位が JSON オブジェクトでない本文は、キーが無いのと同じ扱い（400）にする。
+		if typeErr.Field == "" {
+			return missingKeyError{}
+		}
+
 		name := typeErr.Field
 		if i := strings.LastIndex(name, "."); i >= 0 {
 			name = name[i+1:]
