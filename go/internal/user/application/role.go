@@ -27,6 +27,12 @@ func roleFromName(name *int32) (Role, error) {
 	return "", fmt.Errorf("未知の役割です: %d", *name)
 }
 
+// RoleName は、役割に対応する user_roles.name の整数を返します。
+// 他Contextが user_roles を参照するとき、整数を自前で持たずに済むよう公開します。
+func RoleName(role Role) (int32, error) {
+	return roleToName(role)
+}
+
 func roleToName(role Role) (int32, error) {
 	n, ok := roleNames[role]
 	if !ok {

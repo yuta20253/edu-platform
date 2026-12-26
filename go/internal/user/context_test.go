@@ -232,3 +232,14 @@ func assertReads(t *testing.T, c *Context, refs testRefs, studentID, teacherID, 
 		t.Errorf("CountUsers() = %+v, %v, want 2グループ", counts, err)
 	}
 }
+
+func TestRoleName(t *testing.T) {
+	got, err := RoleName(RoleTeacher)
+	if err != nil || got != 2 {
+		t.Errorf("RoleName(RoleTeacher) = %d, %v, want 2", got, err)
+	}
+
+	if _, err := RoleName("unknown"); err == nil {
+		t.Error("RoleName(unknown) のエラーが nil")
+	}
+}

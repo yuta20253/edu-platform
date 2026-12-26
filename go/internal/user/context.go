@@ -59,6 +59,9 @@ const (
 // InvitationEmailJobType は招待メール送信ジョブの種別です。main.go がハンドラの登録に使います。
 const InvitationEmailJobType = infrastructure.InvitationEmailJobType
 
+// RoleName は、役割に対応する user_roles.name の整数を返します（application.RoleName の再公開）。
+func RoleName(role Role) (int32, error) { return application.RoleName(role) }
+
 // Context は他Contextへ公開する操作の入口です。HTTPのHandlerを持ちません。
 type Context struct {
 	svc *application.Service
