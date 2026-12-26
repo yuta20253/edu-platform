@@ -935,7 +935,8 @@ func (s *testServer) protectedEndpoints(t *testing.T, targetID uint) []expectati
 
 	return []expectation{
 		{http.MethodGet, "/api/v1/me", "", http.StatusOK},
-		{http.MethodPatch, "/api/v1/profile", `{"name":"新","name_kana":"シン"}`, http.StatusOK},
+		{http.MethodPatch, "/api/v1/profile", `{"name":"新","name_kana":"シン","gender":"other"}`,
+			http.StatusOK},
 		{http.MethodGet, "/api/v1/teacher/permissions", "", http.StatusOK},
 		{http.MethodGet, target, "", http.StatusOK},
 		{http.MethodPatch, target, `{"teacher_permission":{"grade_scope":"all_grades",` +
