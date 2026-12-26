@@ -394,6 +394,29 @@ func TestUpdate(t *testing.T) {
 		}
 	})
 
+	t.Run("JSONとして読めない本文は400で、内部の文言を出さない", func(t *testing.T) {
+		for _, body := range []string{`{`, `not json`, `{"teacher_permission":`} {
+			rec := e.patch(e.operator, e.target, body)
+
+			wantErrors(t, rec, http.StatusBadRequest, "リクエストの形式が正しくありません")
+			if strings.Contains(rec.Body.String(), "unexpected") {
+				t.Errorf("body = %s, 内部の文言が出ている", rec.Body.String())
+			}
+		}
+	})
+
+	t.Run("型が違う値は422で、内部の型名を出さない", func(t *testing.T) {
+		body := `{"teacher_permission":{"grade_scope":"own_grade",` +
+			`"manage_other_teachers":false,"lock_version":"abc"}}`
+		rec := e.patch(e.operator, e.target, body)
+
+		wantErrors(t, rec, http.StatusUnprocessableEntity, "")
+		if !strings.Contains(rec.Body.String(), `"field":"lock_version","message":"lock_versionの形式が正しくありません"`) ||
+			strings.Contains(rec.Body.String(), "Go struct") {
+			t.Errorf("body = %s, want lock_versionの形式エラーのみ(内部の型名なし)", rec.Body.String())
+		}
+	})
+
 	t.Run("grade_scope未送信は422", func(t *testing.T) {
 		body := `{"teacher_permission":{"manage_other_teachers":true,"lock_version":4}}`
 
