@@ -710,6 +710,25 @@ func TestServer_Routes(t *testing.T) {
 	})
 }
 
+// dbがnilのため、DBを使うハンドラはpanicします。
+func TestServer_RecoversFromPanic(t *testing.T) {
+	var buf bytes.Buffer
+
+	router := newOfflineRouter(t, slog.New(slog.NewTextHandler(&buf, nil)))
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/prefectures", nil))
+
+	const wantBody = `{"errors":["internal server error"]}`
+	if w.Code != http.StatusInternalServerError || w.Body.String() != wantBody {
+		t.Errorf("status = %d, body = %q, want 500, %s", w.Code, w.Body.String(), wantBody)
+	}
+
+	if log := buf.String(); !strings.Contains(log, "status=500") {
+		t.Errorf("アクセスログに500がありません: %q", log)
+	}
+}
+
 func TestServer_Logout(t *testing.T) {
 	s := newTestServer(t, "")
 	_, email := s.account(t, teacherRole)
