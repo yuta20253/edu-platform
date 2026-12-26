@@ -52,3 +52,25 @@ type QuestionExplanationRow struct {
 
 // TableName は対応するテーブル名を返します。
 func (QuestionExplanationRow) TableName() string { return "question_explanations" }
+
+// AnswerTargetRow は、単元に属する問題の、コースの識別子と正解です。
+type AnswerTargetRow struct {
+	CourseID      uint
+	CorrectAnswer string
+}
+
+// CourseSubjectRow は、コースと所属する教科を結合した行です。
+type CourseSubjectRow struct {
+	CourseID    uint
+	SubjectID   uint
+	SubjectName string
+}
+
+// QuestionLocationRow は、問題と所属する単元・コースを結合した行です。
+type QuestionLocationRow struct {
+	QuestionID   uint
+	QuestionText string
+	UnitID       uint
+	UnitName     string
+	CourseID     uint
+}
