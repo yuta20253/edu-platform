@@ -152,19 +152,29 @@ func testSearchAdminTotal(t *testing.T) {
 	}
 }
 
-// failingService は、table への問い合わせだけが失敗する Service と、そのエラーを返します。
-func failingService(t *testing.T, table string) (*application.Service, error) {
+// failingData は、特定の問い合わせだけが失敗する Service と、そのデータです。
+type failingData struct {
+	svc                            *application.Service
+	want                           error
+	course, unit, question, choice uint
+}
+
+// newFailingData は、match に当てはまる問い合わせだけが失敗する Service を返します。
+func newFailingData(t *testing.T, match func(*gorm.DB) bool) failingData {
 	t.Helper()
 
 	db := testdb.Open(t)
 	createTables(t, db)
 	tx := testdb.Begin(t, db)
-	insertUnit(t, tx, insertCourse(t, tx, insertSubject(t, tx, "数学"+testdb.Unique(t))))
+	f := failingData{svc: application.NewService(tx), want: errors.New("問い合わせの失敗")}
+	f.course = insertCourse(t, tx, insertSubject(t, tx, "数学"+testdb.Unique(t)))
+	f.unit = insertUnit(t, tx, f.course)
+	f.question = insertQuestion(t, tx, f.unit)
+	f.choice = insertChoice(t, tx, f.question, 1)
 
-	want := errors.New(table + "への問い合わせの失敗")
 	fail := func(q *gorm.DB) {
-		if q.Statement.Table == table {
-			_ = q.AddError(want)
+		if match(q) {
+			_ = q.AddError(f.want)
 		}
 	}
 	if err := db.Callback().Query().Before("gorm:query").Register("test:fail", fail); err != nil {
@@ -174,13 +184,18 @@ func failingService(t *testing.T, table string) (*application.Service, error) {
 		t.Fatalf("コールバックの登録に失敗しました: %v", err)
 	}
 
-	return application.NewService(tx), want
+	return f
+}
+
+func onTable(table string) func(*gorm.DB) bool {
+	return func(q *gorm.DB) bool { return q.Statement.Table == table }
 }
 
 func testSearchAdminError(t *testing.T) {
 	// courses は検索、units と questions は集計
 	for _, table := range []string{"courses", "units", "questions"} {
-		svc, want := failingService(t, table)
+		f := newFailingData(t, onTable(table))
+		svc, want := f.svc, f.want
 
 		got, total, err := svc.SearchCourses(t.Context(), application.SearchCoursesParams{})
 		if got != nil || total != 0 || !errors.Is(err, want) {
@@ -289,5 +304,135 @@ func TestAdminCourseDetailError(t *testing.T) {
 
 	if courseFound || !errors.Is(courseErr, want) || unitFound || !errors.Is(unitErr, want) {
 		t.Errorf("error = %v, %v, want %v", courseErr, unitErr, want)
+	}
+}
+
+func TestLaterQueryError(t *testing.T) {
+	// 先の問い合わせは成功し、後の問い合わせだけが失敗する
+	tests := []struct {
+		name  string
+		match func(*gorm.DB) bool
+		call  func(f failingData) error
+	}{
+		{"コースの詳細の単元", onTable("units"), func(f failingData) error {
+			_, _, err := f.svc.FindCourseDetail(t.Context(), f.course)
+
+			return err
+		}},
+		{"コースの詳細の問題数", onTable("questions"), func(f failingData) error {
+			_, _, err := f.svc.FindCourseDetail(t.Context(), f.course)
+
+			return err
+		}},
+		{"問題一覧の単元", onTable("units"), func(f failingData) error {
+			_, err := f.svc.FindUnitQuestions(t.Context(), f.unit)
+
+			return err
+		}},
+		{"解答の登録の問題", onTable("questions"), func(f failingData) error {
+			_, err := f.svc.FindQuestionForAnswer(t.Context(), f.unit, f.question, f.choice)
+
+			return err
+		}},
+		{"解答の更新の問題", onTable("questions"), func(f failingData) error {
+			_, err := f.svc.FindQuestionForAnswerUpdate(t.Context(), f.question, f.choice)
+
+			return err
+		}},
+		{"在庫の問題を持つ単元", func(q *gorm.DB) bool { return q.Statement.Distinct },
+			func(f failingData) error {
+				_, err := f.svc.FindContentInventory(t.Context())
+
+				return err
+			}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFailingData(t, tt.match)
+
+			if err := tt.call(f); !errors.Is(err, f.want) {
+				t.Errorf("error = %v, want %v", err, f.want)
+			}
+		})
+	}
+}
+
+// nullFixture は、科目も説明も無いコースと、番号も本文も無い子の行を持つデータです。
+type nullFixture struct {
+	svc                            *application.Service
+	course, unit, question, choice uint
+}
+
+func newNullFixture(t *testing.T) nullFixture {
+	t.Helper()
+
+	tx := setupTx(t)
+	f := nullFixture{svc: application.NewService(tx)}
+	f.course = testdb.Insert(t, tx, testdb.Courses, map[string]any{"level_name": "科目なし"})
+	f.unit = insertUnit(t, tx, f.course)
+	f.question = insertQuestion(t, tx, f.unit)
+	child := func(table testdb.Table, extra map[string]any) uint {
+		extra["question_id"] = f.question
+
+		return testdb.Insert(t, tx, table, extra)
+	}
+	f.choice = child(testdb.QuestionChoices, map[string]any{})
+	child(testdb.QuestionHints, map[string]any{})
+	child(testdb.QuestionExplanations, map[string]any{})
+
+	return f
+}
+
+func TestNullValues(t *testing.T) {
+	f := newNullFixture(t)
+
+	t.Run("科目と説明の無いコースはゼロ値で返す", func(t *testing.T) { assertNullCourse(t, f) })
+	t.Run("番号と本文の無い子の行はゼロ値で返す", func(t *testing.T) { assertNullChildren(t, f) })
+}
+
+func assertNullCourse(t *testing.T, f nullFixture) {
+	t.Helper()
+
+	courses, _, err := f.svc.SearchCourses(t.Context(), application.SearchCoursesParams{})
+	if err != nil || len(courses) != 1 || courses[0].SubjectID != 0 || courses[0].SubjectName != "" {
+		t.Errorf("SearchCourses() = %+v, %v", courses, err)
+	}
+
+	course, found, err := f.svc.FindCourseDetail(t.Context(), f.course)
+	if err != nil || !found || course.SubjectID != 0 || course.SubjectName != "" ||
+		course.Description != "" {
+		t.Errorf("FindCourseDetail() = %+v, %v, %v", course, found, err)
+	}
+
+	unit, found, err := f.svc.FindUnitDetail(t.Context(), f.course, f.unit)
+	if err != nil || !found || unit.Course.SubjectID != 0 || unit.Course.SubjectName != "" {
+		t.Errorf("FindUnitDetail() = %+v, %v, %v", unit.Course, found, err)
+	}
+}
+
+func assertNullChildren(t *testing.T, f nullFixture) {
+	t.Helper()
+
+	unit, _, err := f.svc.FindUnitDetail(t.Context(), f.course, f.unit)
+	if err != nil || len(unit.Questions) != 1 {
+		t.Fatalf("FindUnitDetail() = %+v, %v", unit, err)
+	}
+	q := unit.Questions[0]
+	if len(q.Choices) != 1 || q.Choices[0].ChoiceNumber != 0 || q.Choices[0].Text != "" ||
+		len(q.Hints) != 1 || q.Hints[0].StepNumber != 0 || q.Hints[0].Text != "" ||
+		len(q.Explanations) != 1 || q.Explanations[0].Text != "" {
+		t.Errorf("問題 = %+v", q)
+	}
+
+	questions, err := f.svc.FindUnitQuestions(t.Context(), f.unit)
+	if err != nil || len(questions) != 1 || len(questions[0].Choices) != 1 ||
+		questions[0].Choices[0].ChoiceNumber != nil || questions[0].Choices[0].ChoiceText != nil {
+		t.Errorf("FindUnitQuestions() = %+v, %v", questions, err)
+	}
+
+	target, err := f.svc.FindQuestionForAnswer(t.Context(), f.unit, f.question, f.choice)
+	if err != nil || target.SelectedChoiceNumber != 0 {
+		t.Errorf("FindQuestionForAnswer() = %+v, %v", target, err)
 	}
 }
