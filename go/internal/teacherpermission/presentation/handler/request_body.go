@@ -60,8 +60,9 @@ func bindPermission(raw json.RawMessage) boundBody {
 		return boundBody{requestErr: missingKeyError{}}
 	}
 
+	// オブジェクトでない値は、キーが無いのと同じ扱いにする（Rails の params.expect と同じ）
 	if raw[0] != '{' {
-		return boundBody{requestErr: invalidFormat("teacher_permission")}
+		return boundBody{requestErr: missingKeyError{}}
 	}
 
 	var fields struct {
@@ -71,6 +72,12 @@ func bindPermission(raw json.RawMessage) boundBody {
 	}
 	// 値は RawMessage のまま受けるため、型違いでは失敗しない（構文は検査済み）
 	_ = json.Unmarshal(raw, &fields)
+
+	// 許可するキーが1つも無い（{}・関係ないキーだけ）場合も、Rails の params.expect と同じく、キーが無い扱いにする
+	if len(fields.GradeScope) == 0 && len(fields.ManageOtherTeachers) == 0 &&
+		len(fields.LockVersion) == 0 {
+		return boundBody{requestErr: missingKeyError{}}
+	}
 
 	var body boundBody
 
@@ -123,10 +130,6 @@ func decodeField[T any](raw json.RawMessage, name string) (*T, *apperror.FieldEr
 
 func formatError(name string) apperror.FieldError {
 	return apperror.FieldError{Field: name, Message: name + "の形式が正しくありません"}
-}
-
-func invalidFormat(name string) error {
-	return apperror.NewValidation([]apperror.FieldError{formatError(name)})
 }
 
 // requiredOrInvalid は、型違いならその1件を、未送信なら「必須です」を返します。
