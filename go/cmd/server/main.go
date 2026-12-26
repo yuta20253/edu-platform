@@ -201,12 +201,14 @@ func connectDB(dsn string) (*gorm.DB, error) {
 }
 
 // newRouter は共通ミドルウェアを登録し、/api/v1 に各Contextのルートを登録したルーターを返します。
-// ErrorHandler は AccessLogger の次に登録します。CORSミドルウェアは登録しません。
+// ErrorHandler は AccessLogger の次に、Recovery は ErrorHandler の次に登録します。
+// CORSミドルウェアは登録しません。
 func newRouter(logger *slog.Logger, a *app) *gin.Engine {
 	router := gin.New()
 	router.Use(
 		middleware.AccessLogger(logger),
 		middleware.ErrorHandler(logger),
+		middleware.Recovery(),
 	)
 
 	api := router.Group("/api/v1")
