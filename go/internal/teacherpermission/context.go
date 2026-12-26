@@ -5,6 +5,7 @@ package teacherpermission
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -38,7 +39,12 @@ func NewContext(
 	userContext *user.Context,
 	masterDataContext *masterdata.Context,
 ) *Context {
-	permissions := gormrepo.NewTeacherPermissionRepository(db)
+	teacherRole, err := user.RoleName(user.RoleTeacher)
+	if err != nil {
+		panic(fmt.Sprintf("教員の役割の整数を取得できません: %v", err))
+	}
+
+	permissions := gormrepo.NewTeacherPermissionRepository(db, teacherRole)
 	users := contextadapter.NewUserDirectory(userContext)
 	grades := contextadapter.NewGradeDirectory(masterDataContext)
 

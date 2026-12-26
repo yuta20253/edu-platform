@@ -10,17 +10,19 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/teacherpermission/domain/repository"
 )
 
-// teacherRoleName は、教員を表す user_roles.name の整数です。
-// Railsのenumは admin=0・student=1・teacher=2・guardian=3 です。
-const teacherRoleName = 2
-
 type teacherPermissionRepository struct {
 	db *gorm.DB
+	// teacherRoleName は、教員を表す user_roles.name の整数です。user Context が定義する値を受け取ります。
+	teacherRoleName int32
 }
 
 // NewTeacherPermissionRepository は TeacherPermissionRepository を返します。
-func NewTeacherPermissionRepository(db *gorm.DB) repository.TeacherPermissionRepository {
-	return &teacherPermissionRepository{db: db}
+// teacherRoleName は、教員を表す user_roles.name の整数です。
+func NewTeacherPermissionRepository(
+	db *gorm.DB,
+	teacherRoleName int32,
+) repository.TeacherPermissionRepository {
+	return &teacherPermissionRepository{db: db, teacherRoleName: teacherRoleName}
 }
 
 // activeTeachers は、同校の有効な教員の users を起点に、teacher_permissions を左結合したクエリです。
@@ -33,7 +35,7 @@ func (r *teacherPermissionRepository) activeTeachers(
 		Joins("LEFT JOIN teacher_permissions ON teacher_permissions.user_id = users.id").
 		Where("users.high_school_id = ?", highSchoolID).
 		Where("users.deleted_at IS NULL").
-		Where("user_roles.name = ?", teacherRoleName)
+		Where("user_roles.name = ?", r.teacherRoleName)
 }
 
 // ListBySchool は、同校の有効な教員を name_kana 昇順で返します。
