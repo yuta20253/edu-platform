@@ -126,8 +126,7 @@ func TestListCourses(t *testing.T) {
 	t.Run("科目の情報を含まないこと", testNoSubject)
 	t.Run("subjectが未指定でも成功すること", testWithoutSubject)
 	t.Run("存在しない科目名で空配列が返ること", testUnknownSubject)
-	t.Run("日時が日本時間・小数3桁（2026-01-01T09:00:00.000+09:00の形）で返り、"+
-		"deleted_atが無ければnullになること", testTimeFormat)
+	t.Run("日時が日本時間の小数3桁で返り、削除日時が無ければnullになること", testTimeFormat)
 	t.Run("日時が日本時間の小数3桁で返る", testUnitTimeFormat)
 	t.Run("current userを取得しないこと（取得できない状態でも動作すること）", testWithoutCurrentUser)
 	t.Run("検索が失敗した場合に500と{errors: [...]}が返ること", testSearchFailure)

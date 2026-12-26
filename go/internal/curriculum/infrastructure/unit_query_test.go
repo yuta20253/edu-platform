@@ -181,8 +181,7 @@ func TestCountUnitsGroupedByCourseID(t *testing.T) {
 	f := newUnitFixture(t)
 	empty := insertCourse(t, f.tx, f.subject)
 
-	t.Run("コースごとの単元数が正しく集計されること、論理削除済みの単元を除外すること、"+
-		"該当する単元がないコースはマップに現れないこと", func(t *testing.T) {
+	t.Run("有効な単元数をコースごとに集計し、単元が無いコースは含まないこと", func(t *testing.T) {
 		got, err := infrastructure.CountUnitsGroupedByCourseID(t.Context(), f.tx,
 			[]uint{f.course, f.deletedCourse, empty})
 		want := map[uint]int64{f.course: 2, f.deletedCourse: 1}
@@ -195,8 +194,7 @@ func TestCountUnitsGroupedByCourseID(t *testing.T) {
 func TestFindCourseAndUnitIDsBySubjectID(t *testing.T) {
 	f := newUnitFixture(t)
 
-	t.Run("指定した教科のコース・単元の識別子が返ること、論理削除済みのコース・単元を除外すること、"+
-		"該当するコースがない場合に空のスライスが返ること", func(t *testing.T) {
+	t.Run("教科の有効なコースと単元の識別子を返し、該当なしは空であること", func(t *testing.T) {
 		courses, units, err := infrastructure.FindCourseAndUnitIDsBySubjectID(
 			t.Context(), f.tx, f.subject)
 		slices.Sort(units)
@@ -242,10 +240,7 @@ func TestFindUnitIDsWithQuestions(t *testing.T) {
 }
 
 func TestFindUnitForDetail(t *testing.T) {
-	t.Run("指定したcourseID配下にunitIDが存在する場合に単元・コース・問題一覧"+
-		"（選択肢・ヒント・解説を含む）が取得できること、問題がid順・選択肢がchoice_number順・"+
-		"ヒントがstep_number順・解説が登録順に整理されること／削除済みの問題・選択肢・ヒント・"+
-		"解説が含まれないこと／別のコースに属する単元IDの組み合わせで該当なしが返ること",
+	t.Run("指定コースの単元詳細を並び順どおりに返し、削除済みの問題等は除くこと",
 		testFindUnitForDetail)
 }
 

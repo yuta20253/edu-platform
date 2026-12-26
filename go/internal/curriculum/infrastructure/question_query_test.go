@@ -198,8 +198,7 @@ func TestFindQuestionIncludingDeleted(t *testing.T) {
 func TestFindCourseSubjects(t *testing.T) {
 	f := newUnitFixture(t)
 
-	t.Run("指定したコースの教科の識別子と教科名が返ること／論理削除済みのコースも返ること／"+
-		"存在しない識別子が結果に含まれないこと／空のスライスで問い合わせないこと", func(t *testing.T) {
+	t.Run("指定コースの教科を削除済みも返し、無い識別子と空入力は除くこと", func(t *testing.T) {
 		got, err := infrastructure.FindCourseSubjects(t.Context(), f.tx,
 			[]uint{f.course, f.deletedCourse, f.deletedCourse + 1000})
 		if err != nil {
@@ -287,8 +286,7 @@ func TestCountQuestionsGroupedByUnitID(t *testing.T) {
 func TestFindQuestionLocations(t *testing.T) {
 	f := newQuestionFixture(t)
 
-	t.Run("設問テキスト・所属単元・所属コースの対応が返ること、論理削除された設問・単元・コースを"+
-		"除外すること、存在しない識別子が結果に含まれないこと", func(t *testing.T) {
+	t.Run("問題と単元・コースの対応を返し、削除済みと無い識別子は除くこと", func(t *testing.T) {
 		got, err := infrastructure.FindQuestionLocations(t.Context(), f.tx, []uint{
 			f.q1, f.deleted, f.inDeletedUnit, f.inDeletedCourse, f.inDeletedCourse + 1000,
 		})

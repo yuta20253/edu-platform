@@ -48,10 +48,8 @@ func TestContextPublicOperations(t *testing.T) {
 	t.Run("Contextのメソッドから単元の存在確認が正しい結果を返すこと", testUnitOperations)
 	t.Run("Contextのメソッドから問題の一覧・解答対象の確認・問題数の集計が正しい結果を返すこと",
 		testQuestionOperations)
-	t.Run("ContextのメソッドからSearchCourses・FindCourseDetail・FindUnitDetailが"+
-		"正しい結果を返すこと", testAdminCourseOperations)
-	t.Run("ContextのメソッドからFindQuestionLocations・FindCourseAndUnitIDsBySubject・"+
-		"FindContentInventoryが正しい結果を返すこと", testAdminAnalyticsOperations)
+	t.Run("Contextから管理者向けのコース検索・詳細・単元詳細が正しく返ること", testAdminCourseOperations)
+	t.Run("Contextから問題の所属・教科の識別子・単元の在庫が正しく返ること", testAdminAnalyticsOperations)
 	t.Run("エラーをルートから判定できる", testPublicErrors)
 }
 

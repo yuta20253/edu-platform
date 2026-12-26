@@ -157,9 +157,7 @@ func (f searchFixture) search(
 }
 
 func TestSearchCourses(t *testing.T) {
-	t.Run("論理削除済みのコースを除外すること、subject_id／q（level_name・descriptionへの部分一致）で"+
-		"絞り込まれること、sort/orderで並び替えられること、ページングが正しく適用されること、"+
-		"総件数が絞り込み後・ページング前の件数であること、PerPageの既定値・上限が丸め込まれること",
+	t.Run("削除済みを除き、絞り込み・並び替え・ページングと件数が正しいこと",
 		testSearchCoursesAll)
 	t.Run("検索語の記号を文字として扱う", testSearchCoursesEscape)
 	t.Run("許可されない並び順は既定値にする", testSearchCoursesDefaultOrder)
