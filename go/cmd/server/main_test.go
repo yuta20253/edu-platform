@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -21,8 +23,14 @@ import (
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"
 
+	"github.com/yuta20253/edu-platform/go/internal/authentication"
+	"github.com/yuta20253/edu-platform/go/internal/masterdata"
+	"github.com/yuta20253/edu-platform/go/internal/profile"
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
+	"github.com/yuta20253/edu-platform/go/internal/shared/middleware"
+	"github.com/yuta20253/edu-platform/go/internal/shared/password"
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
+	"github.com/yuta20253/edu-platform/go/internal/teacherpermission"
 	"github.com/yuta20253/edu-platform/go/internal/user"
 )
 
@@ -455,5 +463,319 @@ func TestStopOnDone_WithSignal(t *testing.T) {
 	if !stopped.Load() || ctx.Err() == nil {
 		t.Errorf("stop の呼び出し = %v・ctx.Err() = %v, want 呼ばれた・取り消し済み",
 			stopped.Load(), ctx.Err())
+	}
+}
+
+// 以下は、実物の組み立て（実DB）のテストで使う値と準備です。鍵はテスト用のダミーです。
+const (
+	testJWTSecretKey  = "server-test-jwt-secret-key"
+	testSecretKeyBase = "server-test-secret-key-base"
+	testPassword      = "secret123"
+)
+
+// ロールの値です（user_roles.name の整数）。
+const (
+	studentRole = 1
+	teacherRole = 2
+)
+
+var testPasswordHash = sync.OnceValues(func() (string, error) { return password.Hash(testPassword) })
+
+// testServer は、テスト用のトランザクション上に組み立てたルーターと、そこに用意した高校・学年です。
+type testServer struct {
+	router   *gin.Engine
+	tx       *gorm.DB
+	authCtx  *authentication.Context
+	schoolID uint
+	gradeID  uint
+}
+
+// newTestTx は、認証が使うテーブルを用意し、テストの終了時に巻き戻すトランザクションを返します。
+func newTestTx(t *testing.T) *gorm.DB {
+	t.Helper()
+
+	db := testdb.Open(t)
+	testdb.CreateTables(t, db, testdb.Users, testdb.UserPersonalInfos, testdb.TeacherPermissions)
+
+	return testdb.Begin(t, db)
+}
+
+func testConfig(appEnv string) *config.Config {
+	return &config.Config{
+		AppEnv: appEnv, FrontendURL: "http://front",
+		JWTSecretKey: testJWTSecretKey, SecretKeyBase: testSecretKeyBase,
+	}
+}
+
+// newTestServer は、appEnv の設定でルーターを組み立て、高校と学年を1件ずつ用意します。
+func newTestServer(t *testing.T, appEnv string) *testServer {
+	t.Helper()
+
+	gin.SetMode(gin.TestMode)
+
+	tx := newTestTx(t)
+	s := &testServer{tx: tx}
+	assembleTestServer(t, s, testConfig(appEnv))
+
+	suffix := testdb.Unique(t)
+	prefecture := testdb.Insert(t, tx, testdb.Prefectures, map[string]any{"name": "県" + suffix})
+	s.schoolID = testdb.Insert(t, tx, testdb.HighSchools, map[string]any{
+		"name": "高校" + suffix, "prefecture_id": prefecture, "school_code": "S" + suffix,
+	})
+	s.gradeID = testdb.Insert(t, tx, testdb.Grades, map[string]any{
+		"high_school_id": s.schoolID, "year": 1,
+	})
+
+	return s
+}
+
+func assembleTestServer(t *testing.T, s *testServer, cfg *config.Config) {
+	t.Helper()
+
+	logger := slog.New(slog.DiscardHandler)
+	masterCtx := masterdata.NewContext(s.tx, logger)
+	userCtx := user.NewContext(s.tx, logger, nil, nil, "")
+	permissions := teacherpermission.NewContext(s.tx, userCtx, masterCtx)
+
+	authCtx, err := authentication.NewContext(
+		s.tx, cfg, logger, profile.NewContext(s.tx, masterCtx, nil), masterCtx,
+		newTeacherPermissionReader(permissions),
+	)
+	if err != nil {
+		t.Fatalf("NewContext() error = %v", err)
+	}
+
+	s.authCtx = authCtx
+	s.router = gin.New()
+	s.router.Use(middleware.ErrorHandler(logger))
+	authCtx.RegisterRoutes(s.router.Group("/api/v1"),
+		middleware.AuthMiddleware(authCtx.VerifyAccessToken))
+}
+
+// roleID は、user_roles.name が一意なため、既にあるロールはそのIDを返します。
+func (s *testServer) roleID(t *testing.T, name int) uint {
+	t.Helper()
+
+	var ids []uint
+	if err := s.tx.Raw("SELECT id FROM user_roles WHERE name = ?", name).Scan(&ids).Error; err != nil {
+		t.Fatalf("ロールの検索に失敗しました: %v", err)
+	}
+
+	if len(ids) > 0 {
+		return ids[0]
+	}
+
+	return testdb.Insert(t, s.tx, testdb.UserRoles, map[string]any{"name": name})
+}
+
+// account は、用意した高校・学年に所属し、testPassword でログインできる利用者を作ります。
+func (s *testServer) account(t *testing.T, role int) (id uint, email string) {
+	t.Helper()
+
+	hash, err := testPasswordHash()
+	if err != nil {
+		t.Fatalf("Hash() error = %v", err)
+	}
+
+	suffix := testdb.Unique(t)
+	email = "server" + suffix + "@example.com"
+	id = testdb.Insert(t, s.tx, testdb.Users, map[string]any{
+		"email": email, "encrypted_password": hash, "jti": "jti-" + suffix,
+		"name": "山田太郎", "name_kana": "ヤマダタロウ", "user_role_id": s.roleID(t, role),
+		"high_school_id": s.schoolID, "grade_id": s.gradeID,
+	})
+
+	return id, email
+}
+
+// grantPermission は、教員に権限設定を付けます。gradeScope は 0 が own_grade、1 が all_grades です。
+func (s *testServer) grantPermission(t *testing.T, teacherID uint, gradeScope int, manage bool) {
+	t.Helper()
+
+	testdb.Insert(t, s.tx, testdb.TeacherPermissions, map[string]any{
+		"user_id": teacherID, "grade_scope": gradeScope, "manage_other_teachers": manage,
+	})
+}
+
+// request は、token があれば Bearer トークンを付けてリクエストを送ります。
+func (s *testServer) request(method, path, body, token string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+
+	w := httptest.NewRecorder()
+	s.router.ServeHTTP(w, req)
+
+	return w
+}
+
+func (s *testServer) requestLogin(email string) *httptest.ResponseRecorder {
+	body := `{"email":"` + email + `","password":"` + testPassword + `"}`
+
+	return s.request(http.MethodPost, "/api/v1/user/login", body, "")
+}
+
+// login は、ログインして、Cookie に設定されたアクセストークンを返します。
+func (s *testServer) login(t *testing.T, email string) string {
+	t.Helper()
+
+	w := s.requestLogin(email)
+	requireCode(t, w, http.StatusOK)
+
+	return accessTokenCookie(t, w).Value
+}
+
+func accessTokenCookie(t *testing.T, w *httptest.ResponseRecorder) *http.Cookie {
+	t.Helper()
+
+	for _, cookie := range w.Result().Cookies() {
+		if cookie.Name == "access_token" {
+			return cookie
+		}
+	}
+
+	t.Fatalf("access_token の Cookie がありません（%d %s）", w.Code, w.Body.String())
+
+	return nil
+}
+
+func requireCode(t *testing.T, w *httptest.ResponseRecorder, want int) {
+	t.Helper()
+
+	if w.Code != want {
+		t.Fatalf("status = %d, want %d（%s）", w.Code, want, w.Body.String())
+	}
+}
+
+// userField は、本文の {"user": {...}} から項目を取り出します。
+func userField(t *testing.T, w *httptest.ResponseRecorder, name string) any {
+	t.Helper()
+
+	var body struct {
+		User map[string]any `json:"user"`
+	}
+
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("本文の解析に失敗しました: %v（%s）", err, w.Body.String())
+	}
+
+	return body.User[name]
+}
+
+// assertRoutes は、router に登録されたルートが want と一致することを確かめます。
+func assertRoutes(t *testing.T, router *gin.Engine, want []string) {
+	t.Helper()
+
+	var got []string
+	for _, r := range router.Routes() {
+		got = append(got, r.Method+" "+r.Path)
+	}
+
+	slices.Sort(got)
+	slices.Sort(want)
+
+	if !slices.Equal(got, want) {
+		t.Errorf("routes = %v, want %v", got, want)
+	}
+}
+
+func TestServer_Routes(t *testing.T) {
+	s := newTestServer(t, "")
+
+	assertRoutes(t, s.router, []string{
+		"POST /api/v1/user/login",
+		"DELETE /api/v1/user/logout",
+		"GET /api/v1/me",
+		"POST /api/v1/student/signup",
+		"POST /api/v1/teacher/signup",
+		"POST /api/v1/admin/signup",
+		"POST /api/v1/password/reset/request",
+		"PATCH /api/v1/password/reset",
+		"POST /api/v1/password/verify",
+	})
+}
+
+func TestServer_Logout(t *testing.T) {
+	s := newTestServer(t, "")
+	_, email := s.account(t, teacherRole)
+	token := s.login(t, email)
+
+	requireCode(t, s.request(http.MethodGet, "/api/v1/me", "", token), http.StatusOK)
+	requireCode(t, s.request(http.MethodDelete, "/api/v1/user/logout", "", token), http.StatusOK)
+	requireCode(t, s.request(http.MethodGet, "/api/v1/me", "", token), http.StatusUnauthorized)
+}
+
+func TestServer_SecureCookie(t *testing.T) {
+	for _, tt := range []struct {
+		appEnv string
+		want   bool
+	}{
+		{appEnv: "production", want: true},
+		{appEnv: "development"},
+		{appEnv: ""},
+	} {
+		t.Run("APP_ENV="+tt.appEnv, func(t *testing.T) {
+			s := newTestServer(t, tt.appEnv)
+			_, email := s.account(t, teacherRole)
+
+			w := s.requestLogin(email)
+			requireCode(t, w, http.StatusOK)
+
+			if got := accessTokenCookie(t, w).Secure; got != tt.want {
+				t.Errorf("Secure = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestServer_Wiring(t *testing.T) {
+	t.Run("招待トークンの発行", assertPasswordSetupToken)
+	t.Run("ユーザー情報一式の取得", assertGetCurrentUser)
+}
+
+func assertPasswordSetupToken(t *testing.T) {
+	s := newTestServer(t, "")
+	id, _ := s.account(t, teacherRole)
+
+	token, err := s.authCtx.IssuePasswordSetupToken(t.Context(), id)
+	if err != nil || token == "" {
+		t.Fatalf("IssuePasswordSetupToken() = %q, %v, want トークン", token, err)
+	}
+
+	body := `{"reset_password_token":"` + token + `"}`
+	requireCode(t, s.request(http.MethodPost, "/api/v1/password/verify", body, ""), http.StatusOK)
+}
+
+func assertGetCurrentUser(t *testing.T) {
+	s := newTestServer(t, "")
+	id, email := s.account(t, teacherRole)
+	s.grantPermission(t, id, 1, true)
+
+	got, err := s.authCtx.GetCurrentUser(t.Context(), id)
+	if err != nil {
+		t.Fatalf("GetCurrentUser() error = %v", err)
+	}
+
+	var (
+		school     *authentication.HighSchoolSummary        = got.HighSchool
+		grade      *authentication.GradeSummary             = got.Grade
+		permission *authentication.TeacherPermissionSummary = got.TeacherPermission
+		summary    authentication.ProfileSummary            = got.Profile
+		address    *authentication.AddressView              = summary.Address
+	)
+
+	if got.AccountID != id || got.Email != email || summary.Name != "山田太郎" || address != nil {
+		t.Errorf("GetCurrentUser() = %+v, want アカウント%dの情報", got, id)
+	}
+
+	if school == nil || school.ID != s.schoolID || grade == nil || grade.ID != s.gradeID {
+		t.Errorf("所属 = %+v, %+v, want 高校%d・学年%d", school, grade, s.schoolID, s.gradeID)
+	}
+
+	if permission == nil || permission.GradeScope != "all_grades" || !permission.ManageOtherTeachers {
+		t.Errorf("TeacherPermission = %+v, want all_grades・true", permission)
 	}
 }
