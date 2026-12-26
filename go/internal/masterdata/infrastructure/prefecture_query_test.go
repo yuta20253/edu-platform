@@ -44,6 +44,36 @@ func TestFindAllPrefectures(t *testing.T) {
 	}
 }
 
+func TestFindAllPrefectures_OrderByID(t *testing.T) {
+	db := testdb.Open(t)
+	testdb.CreateTables(t, db, testdb.Prefectures)
+	tx := testdb.Begin(t, db)
+
+	// name には一意の索引があるため、id の順と name の順が逆になる行を作る
+	suffix := testdb.Unique(t)
+	var want []uint
+	for _, prefix := range []string{"c", "b", "a"} {
+		want = append(want,
+			testdb.Insert(t, tx, testdb.Prefectures, map[string]any{"name": prefix + suffix}))
+	}
+
+	rows, err := infrastructure.FindAllPrefectures(t.Context(), tx)
+	if err != nil {
+		t.Fatalf("FindAllPrefectures() error = %v, want nil", err)
+	}
+
+	var got []uint
+	for _, p := range rows {
+		if slices.Contains(want, p.ID) {
+			got = append(got, p.ID)
+		}
+	}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("FindAllPrefectures()のidの順 = %v, want %v", got, want)
+	}
+}
+
 // mustClosedDB は、sql.DB を閉じた専用の接続と、その接続へ直接クエリを発行して得たエラーを返します。
 func mustClosedDB(t *testing.T) (*gorm.DB, error) {
 	t.Helper()
