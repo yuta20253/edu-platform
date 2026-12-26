@@ -80,6 +80,10 @@ services:
       APP_ENV: development
       GIN_MODE: debug
       TEST_DATABASE_DSN: root:password@tcp(db:3306)/myapp_test?charset=utf8mb4&parseTime=True&loc=Local
+      # 値はリポジトリルートの .env に置く（README を参照）
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:-}
+      DEVISE_JWT_SECRET_KEY: ${DEVISE_JWT_SECRET_KEY:-}
+      FRONTEND_URL: ${FRONTEND_URL:-}
     tty: true
     stdin_open: true
 volumes:
