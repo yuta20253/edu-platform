@@ -388,7 +388,7 @@ func TestUpdate(t *testing.T) {
 	})
 
 	t.Run("teacher_permissionキーが無ければ400", func(t *testing.T) {
-		for _, body := range []string{`{}`, ``} {
+		for _, body := range []string{`{}`, ``, `[1]`, `"x"`, `123`} {
 			wantErrors(t, e.patch(e.operator, e.target, body), http.StatusBadRequest,
 				"必須パラメータ「teacher_permission」がありません")
 		}
