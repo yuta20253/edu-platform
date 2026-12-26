@@ -14,12 +14,7 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/authentication/application"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/application/dto"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/application/usecase"
-	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/repository"
-	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/service"
-	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/valueobject"
-	"github.com/yuta20253/edu-platform/go/internal/authentication/infrastructure/contextadapter"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/infrastructure/gormrepo"
-	"github.com/yuta20253/edu-platform/go/internal/authentication/infrastructure/mail"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/infrastructure/security"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/presentation"
 	"github.com/yuta20253/edu-platform/go/internal/authentication/presentation/handler"
@@ -27,8 +22,6 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/profile"
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
 	"github.com/yuta20253/edu-platform/go/internal/shared/currentuser"
-	"github.com/yuta20253/edu-platform/go/internal/shared/transaction"
-	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 )
 
 // 他Contextと cmd/server が使う型です。application の型を再公開します。
@@ -63,36 +56,6 @@ type Context struct {
 	getCurrentUser     *usecase.GetCurrentUserUseCase
 }
 
-// parts は、複数のUseCaseが使う部品です。
-type parts struct {
-	repositories
-	directories
-	credentialParts
-	assembler *usecase.UserDetailAssembler
-	tx        transaction.TransactionManager
-	notifier  *mail.AuthNotifier
-}
-
-// repositories は、永続化の部品です。
-type repositories struct {
-	accounts repository.AccountRepository
-	roles    repository.UserRoleRepository
-}
-
-// directories は、master-data を参照する部品です。
-type directories struct {
-	highSchools application.HighSchoolDirectory
-	grades      application.GradeDirectory
-}
-
-// credentialParts は、パスワードとリセットトークンを扱う部品です。
-type credentialParts struct {
-	hasher   service.PasswordHasher
-	tokens   *security.SecureTokenGenerator
-	digester service.ResetTokenDigester
-	period   valueobject.ResetTokenValidityPeriod
-}
-
 // NewContext は、authentication Context を組み立てます。
 // cfg の鍵が空でないことは、呼び出し元が起動時に検証します。
 // メールは何も送らない Sender に委ねます（実送信は行いません）。
@@ -104,39 +67,11 @@ func NewContext(
 	masterDataContext *masterdata.Context,
 	teacherPermissionReader TeacherPermissionReader,
 ) (*Context, error) {
-	digester, err := security.NewDeviseResetTokenDigester(cfg.SecretKeyBase)
+	p, err := newParts(
+		db, cfg, logger, profileContext, masterDataContext, teacherPermissionReader,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("authenticationの組み立てに失敗しました: %w", err)
-	}
-
-	period, err := valueobject.NewResetTokenValidityPeriod(resetTokenLifetime)
-	if err != nil {
-		return nil, fmt.Errorf("authenticationの組み立てに失敗しました: %w", err)
-	}
-
-	repos := repositories{
-		accounts: gormrepo.NewAccountRepository(db),
-		roles:    gormrepo.NewUserRoleRepository(db),
-	}
-	dirs := directories{
-		highSchools: contextadapter.NewHighSchoolDirectory(masterDataContext),
-		grades:      contextadapter.NewGradeDirectory(masterDataContext),
-	}
-	p := parts{
-		repositories: repos,
-		directories:  dirs,
-		credentialParts: credentialParts{
-			hasher:   security.NewBcryptPasswordHasher(),
-			tokens:   security.NewSecureTokenGenerator(),
-			digester: digester,
-			period:   period,
-		},
-		assembler: usecase.NewUserDetailAssembler(
-			dirs.highSchools, dirs.grades, contextadapter.NewProfileReader(profileContext),
-			teacherPermissionReader,
-		),
-		tx:       gormtx.NewTransactionManager(db),
-		notifier: mail.NewAuthNotifier(cfg.FrontendURL, mail.NopSender{}, logger),
 	}
 
 	return newContext(db, cfg, logger, p), nil
@@ -164,45 +99,6 @@ func newContext(db *gorm.DB, cfg *config.Config, logger *slog.Logger, p parts) *
 	}
 
 	return c
-}
-
-// newSessionHandler は、ログイン・ログアウトのHandlerを組み立てます。
-// アクセストークンの Cookie の Secure は、APP_ENV が production のときだけ付けます。
-func newSessionHandler(cfg *config.Config, p parts) *handler.SessionHandler {
-	login := usecase.NewLoginUseCase(
-		p.accounts, p.roles, service.NewCredentialVerificationService(p.hasher),
-		security.NewJWTTokenIssuer(cfg.JWTSecretKey), p.assembler,
-	)
-	logout := usecase.NewLogoutUseCase(p.accounts, p.tokens, p.tx)
-
-	return handler.NewSessionHandler(login, logout, cfg.AppEnv == productionEnv)
-}
-
-func newRegistrationHandler(p parts) *handler.RegistrationHandler {
-	return handler.NewRegistrationHandler(usecase.NewRegisterUseCase(
-		p.roles, p.highSchools, p.grades, p.accounts,
-		&service.RegistrationEligibilityPolicy{}, &service.ProvisionalAccountActivationPolicy{},
-		p.hasher, p.tx, p.assembler, p.notifier,
-	))
-}
-
-func newPasswordResetHandler(
-	p parts,
-	attributes repository.PasswordUpdateAttributesRepository,
-	logger *slog.Logger,
-) *handler.PasswordResetHandler {
-	lifecycle := &service.PasswordResetLifecyclePolicy{}
-
-	return handler.NewPasswordResetHandler(
-		usecase.NewRequestPasswordResetUseCase(
-			p.accounts, p.tokens, p.digester, p.tx, p.notifier, logger,
-		),
-		usecase.NewChangePasswordUseCase(
-			p.accounts, p.roles, lifecycle, p.digester, p.period, p.hasher, p.tx,
-			attributes, &service.PasswordUpdateValidationPolicy{},
-		),
-		usecase.NewVerifyResetTokenUseCase(p.accounts, lifecycle, p.digester, p.period),
-	)
 }
 
 // RegisterRoutes は、全エンドポイントを rg（/api/v1のグループ）へ登録します。
