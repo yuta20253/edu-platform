@@ -65,17 +65,32 @@ type Context struct {
 
 // parts は、複数のUseCaseが使う部品です。
 type parts struct {
-	accounts    repository.AccountRepository
-	roles       repository.UserRoleRepository
+	repositories
+	directories
+	credentialParts
+	assembler *usecase.UserDetailAssembler
+	tx        transaction.TransactionManager
+	notifier  *mail.AuthNotifier
+}
+
+// repositories は、永続化の部品です。
+type repositories struct {
+	accounts repository.AccountRepository
+	roles    repository.UserRoleRepository
+}
+
+// directories は、master-data を参照する部品です。
+type directories struct {
 	highSchools application.HighSchoolDirectory
 	grades      application.GradeDirectory
-	assembler   *usecase.UserDetailAssembler
-	hasher      service.PasswordHasher
-	tokens      *security.SecureTokenGenerator
-	digester    service.ResetTokenDigester
-	period      valueobject.ResetTokenValidityPeriod
-	tx          transaction.TransactionManager
-	notifier    *mail.AuthNotifier
+}
+
+// credentialParts は、パスワードとリセットトークンを扱う部品です。
+type credentialParts struct {
+	hasher   service.PasswordHasher
+	tokens   *security.SecureTokenGenerator
+	digester service.ResetTokenDigester
+	period   valueobject.ResetTokenValidityPeriod
 }
 
 // NewContext は、authentication Context を組み立てます。
@@ -99,21 +114,27 @@ func NewContext(
 		return nil, fmt.Errorf("authenticationの組み立てに失敗しました: %w", err)
 	}
 
-	highSchools := contextadapter.NewHighSchoolDirectory(masterDataContext)
-	grades := contextadapter.NewGradeDirectory(masterDataContext)
+	repos := repositories{
+		accounts: gormrepo.NewAccountRepository(db),
+		roles:    gormrepo.NewUserRoleRepository(db),
+	}
+	dirs := directories{
+		highSchools: contextadapter.NewHighSchoolDirectory(masterDataContext),
+		grades:      contextadapter.NewGradeDirectory(masterDataContext),
+	}
 	p := parts{
-		accounts:    gormrepo.NewAccountRepository(db),
-		roles:       gormrepo.NewUserRoleRepository(db),
-		highSchools: highSchools,
-		grades:      grades,
+		repositories: repos,
+		directories:  dirs,
+		credentialParts: credentialParts{
+			hasher:   security.NewBcryptPasswordHasher(),
+			tokens:   security.NewSecureTokenGenerator(),
+			digester: digester,
+			period:   period,
+		},
 		assembler: usecase.NewUserDetailAssembler(
-			highSchools, grades, contextadapter.NewProfileReader(profileContext),
+			dirs.highSchools, dirs.grades, contextadapter.NewProfileReader(profileContext),
 			teacherPermissionReader,
 		),
-		hasher:   security.NewBcryptPasswordHasher(),
-		tokens:   security.NewSecureTokenGenerator(),
-		digester: digester,
-		period:   period,
 		tx:       gormtx.NewTransactionManager(db),
 		notifier: mail.NewAuthNotifier(cfg.FrontendURL, mail.NopSender{}, logger),
 	}
