@@ -12,7 +12,7 @@ type PrefectureItem struct {
 	Name string
 }
 
-// ListPrefectures は、都道府県を全件返します。並び替え・絞り込みを行いません。
+// ListPrefectures は、都道府県を全件、id の昇順で返します。絞り込みを行いません。
 // 未認証でも呼ばれるため、操作者を取りません。0件の場合は空スライスを返します。
 func (s *Service) ListPrefectures(ctx context.Context) ([]PrefectureItem, error) {
 	rows, err := infrastructure.FindAllPrefectures(ctx, s.db)

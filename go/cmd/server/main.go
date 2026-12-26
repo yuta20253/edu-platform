@@ -8,7 +8,6 @@ import (
 	"io"
 	"log"
 	"log/slog"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -20,7 +19,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"github.com/yuta20253/edu-platform/go/internal/masterdata"
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
 	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue"
 	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue/worker"
@@ -56,7 +54,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	userCtx := newUserContext(db, logger, cfg)
+	a, err := setup(cfg, logger, db)
+	if err != nil {
+		logger.Error("failed to set up server", "error", err)
+		os.Exit(1)
+	}
 
 	// ワーカーは SIGINT・SIGTERM で取り消される ctx で動かし、停止できるようにする
 	workerCtx, stop := signalContext(context.Background())
@@ -67,15 +69,25 @@ func main() {
 	// 2回目のシグナルでプロセスが終了できるようにする
 	stopOnDone(workerCtx, stop)
 
-	jobWorker := worker.NewWorker(db, logger, newJobHandlers(userCtx))
+	jobWorker := worker.NewWorker(db, logger, newJobHandlers(a.userCtx))
 	go jobWorker.Run(workerCtx, workerInterval)
 
-	router := newRouter(logger, db)
+	router := newRouter(logger, a)
 
 	if err := router.Run(":" + cfg.Port); err != nil {
 		logger.Error("failed to run server", "error", err)
 		os.Exit(1)
 	}
+}
+
+// setup は、認証用の鍵を検証してから、各 Context を組み立てます。
+// エラーの場合は起動しません。
+func setup(cfg *config.Config, logger *slog.Logger, db *gorm.DB) (*app, error) {
+	if err := cfg.ValidateAuthKeys(); err != nil {
+		return nil, err
+	}
+
+	return assemble(cfg, logger, db)
 }
 
 // newLogger は APP_ENV が production なら JSON 形式、それ以外は Text 形式のロガーを返します。
@@ -189,26 +201,25 @@ func connectDB(dsn string) (*gorm.DB, error) {
 }
 
 // newRouter は共通ミドルウェアを登録し、/api/v1 に各Contextのルートを登録したルーターを返します。
-// ErrorHandler は AccessLogger の次に登録します。CORSミドルウェアは登録しません。
-func newRouter(logger *slog.Logger, db *gorm.DB) *gin.Engine {
+// ErrorHandler は AccessLogger の次に、Recovery は ErrorHandler の次に登録します。
+// CORSミドルウェアは登録しません。
+func newRouter(logger *slog.Logger, a *app) *gin.Engine {
 	router := gin.New()
 	router.Use(
 		middleware.AccessLogger(logger),
 		middleware.ErrorHandler(logger),
+		middleware.Recovery(),
 	)
 
 	api := router.Group("/api/v1")
-	// 認証ミドルウェア（AuthMiddleware）が実装されたら、rejectAllRequests を実物に差し替える
-	masterdata.NewContext(db, logger).RegisterRoutes(api, rejectAllRequests)
+	auth := middleware.AuthMiddleware(a.authCtx.VerifyAccessToken)
+
+	a.masterDataCtx.RegisterRoutes(api, auth)
+	a.profileCtx.RegisterRoutes(api, auth)
+	a.teacherPermissionCtx.RegisterRoutes(api, auth, middleware.RequireRole(a.enforcer))
+	a.authCtx.RegisterRoutes(api, auth)
 
 	return router
-}
-
-// rejectAllRequests は、常に401で中断する仮の認証ミドルウェアです。
-// 認証ミドルウェアが実装されるまでの間、認証が必要なルートが認証なしで公開されないようにします。
-// 認証ミドルウェアが実装されたら実物に差し替えます。公開前に差し替える必要があります。
-func rejectAllRequests(c *gin.Context) {
-	c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"errors": []string{"ログインしてください"}})
 }
 
 // signalContext は、SIGINT・SIGTERM を受けると取り消される ctx を返します。
@@ -232,29 +243,11 @@ func stopOnDone(ctx context.Context, stop func()) <-chan struct{} {
 	return done
 }
 
-// newUserContext は user Context を組み立てます。TokenIssuer（authentication）・SchoolCodeReader
-// （master-data）は相手Contextが未実装のため、「未実装」エラーを返す実装を渡します。
-// 相手Contextの実装後に infrastructure/contextadapter/ の実装へ差し替えます。
-func newUserContext(db *gorm.DB, logger *slog.Logger, cfg *config.Config) *user.Context {
-	return user.NewContext(db, logger,
-		unimplementedTokenIssuer{}, unimplementedSchoolCodeReader{}, cfg.FrontendURL)
-}
-
 // newJobHandlers は各Contextのジョブのハンドラを、ジョブ種別ごとにまとめます。
 func newJobHandlers(userCtx *user.Context) jobqueue.HandlerMap {
 	return jobqueue.HandlerMap{
 		user.InvitationEmailJobType: userCtx.InvitationEmailHandler(),
 	}
-}
-
-// unimplementedTokenIssuer は authentication が未実装の間に user へ渡す TokenIssuer です。
-type unimplementedTokenIssuer struct{}
-
-var _ user.TokenIssuer = unimplementedTokenIssuer{}
-
-// IssueInvitationToken は常に errNotImplemented を返します。
-func (unimplementedTokenIssuer) IssueInvitationToken(context.Context, uint) (string, error) {
-	return "", fmt.Errorf("招待トークンの発行: %w", errNotImplemented)
 }
 
 // unimplementedSchoolCodeReader は master-data が未実装の間に user へ渡す SchoolCodeReader です。

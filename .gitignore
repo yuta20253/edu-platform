@@ -7,3 +7,5 @@ config/master.key
 .claude/reviews-work/
 # /spec-* と /go の作業ファイル。正本は projects_kanri
 .claude/go-work/
+# docker compose が読む環境変数（秘密の値を含む）
+.env
