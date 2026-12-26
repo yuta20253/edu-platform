@@ -1,11 +1,13 @@
 package handler
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
@@ -22,6 +24,7 @@ const (
 
 	unauthenticatedMessage = "ログインしてください"
 	missingKeyMessage      = "必須パラメータ「teacher_permission」がありません"
+	malformedBodyMessage   = "リクエストの形式が正しくありません"
 )
 
 // currentUser は、current user を取り出します。無い場合は401にして、ok を偽にします。
@@ -59,7 +62,8 @@ func perPage(raw string) int {
 }
 
 // bindBody は、リクエストボディを読み、入力の形式を検証します。
-// teacher_permission キーが無い（本文が空を含む）場合は400、形式が不正な場合は422です。
+// teacher_permission キーが無い（本文が空を含む）場合と、JSONとして読めない場合は400
+// （Rails現行の ParseError と同じ）、値の型や必須の検証に失敗した場合は422です。
 func bindBody(c *gin.Context) (*request.UpdateTeacherPermissionBody, error) {
 	var req request.UpdateTeacherPermissionRequest
 
@@ -68,7 +72,7 @@ func bindBody(c *gin.Context) (*request.UpdateTeacherPermissionBody, error) {
 			return nil, missingKeyError{}
 		}
 
-		return nil, toValidationError(err)
+		return nil, toBindError(err)
 	}
 
 	if req.TeacherPermission == nil {
@@ -84,13 +88,37 @@ var fieldNames = map[string]string{
 	"ManageOtherTeachers": "manage_other_teachers",
 }
 
-// toValidationError は、バインドの失敗を422のエラーにします。
-func toValidationError(err error) error {
-	var verrs validator.ValidationErrors
-	if !errors.As(err, &verrs) {
-		return apperror.NewValidation([]apperror.FieldError{{Message: err.Error()}})
+// toBindError は、バインドの失敗をエラーにします。
+// JSONとして読めない場合は400、型が違う値と必須の欠落は422です。
+// encoding/json の文言や Go の型名は、利用者に返しません。
+func toBindError(err error) error {
+	var syntaxErr *json.SyntaxError
+	if errors.As(err, &syntaxErr) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return malformedBodyError{}
 	}
 
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) {
+		name := typeErr.Field
+		if i := strings.LastIndex(name, "."); i >= 0 {
+			name = name[i+1:]
+		}
+
+		return apperror.NewValidation([]apperror.FieldError{
+			{Field: name, Message: name + "の形式が正しくありません"},
+		})
+	}
+
+	var verrs validator.ValidationErrors
+	if !errors.As(err, &verrs) {
+		return malformedBodyError{}
+	}
+
+	return toValidationError(verrs)
+}
+
+// toValidationError は、必須の検証の失敗を422のエラーにします。
+func toValidationError(verrs validator.ValidationErrors) error {
 	fields := make([]apperror.FieldError, 0, len(verrs))
 	for _, verr := range verrs {
 		name, ok := fieldNames[verr.Field()]
@@ -112,6 +140,15 @@ func (missingKeyError) Error() string { return missingKeyMessage }
 func (missingKeyError) StatusCode() int { return http.StatusBadRequest }
 
 func (missingKeyError) LogLevel() slog.Level { return slog.LevelInfo }
+
+// malformedBodyError は、本文がJSONとして読めないときの400のエラーです。
+type malformedBodyError struct{}
+
+func (malformedBodyError) Error() string { return malformedBodyMessage }
+
+func (malformedBodyError) StatusCode() int { return http.StatusBadRequest }
+
+func (malformedBodyError) LogLevel() slog.Level { return slog.LevelInfo }
 
 // unauthorizedError は、ログインしていないことを表す401のエラーです。
 type unauthorizedError struct{}
