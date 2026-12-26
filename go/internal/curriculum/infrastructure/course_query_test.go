@@ -414,7 +414,7 @@ func courseSearchCalls(s searchSeed) []searchCall {
 }
 
 func allSearchCalls(s searchSeed) []searchCall {
-	return courseSearchCalls(s)
+	return append(courseSearchCalls(s), unitSearchCalls(s)...)
 }
 
 func TestSearchFunctionsUseTx(t *testing.T) {
