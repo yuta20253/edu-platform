@@ -159,7 +159,8 @@ func TestFindUnitByID(t *testing.T) {
 		}
 
 		got, err = infrastructure.FindUnitByID(t.Context(), f.tx, f.orphanUnit+1000)
-		if got != nil || !errors.Is(err, gorm.ErrRecordNotFound) {
+		if got != nil || !errors.Is(err, infrastructure.ErrUnitNotFound) ||
+			errors.Is(err, gorm.ErrRecordNotFound) {
 			t.Errorf("FindUnitByID(存在しない) = %+v, %v, want 該当なし", got, err)
 		}
 	})
