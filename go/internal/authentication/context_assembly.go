@@ -24,9 +24,9 @@ import (
 
 // parts は、複数のUseCaseが使う部品です。
 type parts struct {
-	repositories
-	directories
-	credentialParts
+	repos     repositories
+	dirs      directories
+	creds     credentialParts
 	assembler *usecase.UserDetailAssembler
 	tx        transaction.TransactionManager
 	notifier  *mail.AuthNotifier
@@ -80,9 +80,9 @@ func newParts(
 		grades:      contextadapter.NewGradeDirectory(masterDataContext),
 	}
 	p := parts{
-		repositories: repos,
-		directories:  dirs,
-		credentialParts: credentialParts{
+		repos: repos,
+		dirs:  dirs,
+		creds: credentialParts{
 			hasher:   security.NewBcryptPasswordHasher(),
 			tokens:   security.NewSecureTokenGenerator(),
 			digester: digester,
@@ -102,20 +102,21 @@ func newParts(
 // newSessionHandler は、ログイン・ログアウトのHandlerを組み立てます。
 // アクセストークンの Cookie の Secure は、APP_ENV が production のときだけ付けます。
 func newSessionHandler(cfg *config.Config, p parts) *handler.SessionHandler {
+	accounts, tokens := p.repos.accounts, p.creds.tokens
 	login := usecase.NewLoginUseCase(
-		p.accounts, p.roles, service.NewCredentialVerificationService(p.hasher),
+		accounts, p.repos.roles, service.NewCredentialVerificationService(p.creds.hasher),
 		security.NewJWTTokenIssuer(cfg.JWTSecretKey), p.assembler,
 	)
-	logout := usecase.NewLogoutUseCase(p.accounts, p.tokens, p.tx)
+	logout := usecase.NewLogoutUseCase(accounts, tokens, p.tx)
 
 	return handler.NewSessionHandler(login, logout, cfg.AppEnv == productionEnv)
 }
 
 func newRegistrationHandler(p parts) *handler.RegistrationHandler {
 	return handler.NewRegistrationHandler(usecase.NewRegisterUseCase(
-		p.roles, p.highSchools, p.grades, p.accounts,
+		p.repos.roles, p.dirs.highSchools, p.dirs.grades, p.repos.accounts,
 		&service.RegistrationEligibilityPolicy{}, &service.ProvisionalAccountActivationPolicy{},
-		p.hasher, p.tx, p.assembler, p.notifier,
+		p.creds.hasher, p.tx, p.assembler, p.notifier,
 	))
 }
 
@@ -125,15 +126,16 @@ func newPasswordResetHandler(
 	logger *slog.Logger,
 ) *handler.PasswordResetHandler {
 	lifecycle := &service.PasswordResetLifecyclePolicy{}
+	accounts, creds := p.repos.accounts, p.creds
 
 	return handler.NewPasswordResetHandler(
 		usecase.NewRequestPasswordResetUseCase(
-			p.accounts, p.tokens, p.digester, p.tx, p.notifier, logger,
+			accounts, creds.tokens, creds.digester, p.tx, p.notifier, logger,
 		),
 		usecase.NewChangePasswordUseCase(
-			p.accounts, p.roles, lifecycle, p.digester, p.period, p.hasher, p.tx,
+			accounts, p.repos.roles, lifecycle, creds.digester, creds.period, creds.hasher, p.tx,
 			attributes, &service.PasswordUpdateValidationPolicy{},
 		),
-		usecase.NewVerifyResetTokenUseCase(p.accounts, lifecycle, p.digester, p.period),
+		usecase.NewVerifyResetTokenUseCase(accounts, lifecycle, creds.digester, creds.period),
 	)
 }

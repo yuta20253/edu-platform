@@ -79,14 +79,15 @@ func NewContext(
 
 // newContext は、部品から UseCase と Handler を組み立てます。
 func newContext(db *gorm.DB, cfg *config.Config, logger *slog.Logger, p parts) *Context {
+	accounts, roles := p.repos.accounts, p.repos.roles
 	c := &Context{
 		verifyAccessToken: usecase.NewVerifyAccessTokenUseCase(
-			p.accounts, p.roles, security.NewJWTTokenVerifier(cfg.JWTSecretKey),
+			accounts, roles, security.NewJWTTokenVerifier(cfg.JWTSecretKey),
 		),
 		issuePasswordSetup: usecase.NewIssuePasswordSetupTokenUseCase(
-			p.accounts, p.tokens, p.digester, p.tx,
+			accounts, p.creds.tokens, p.creds.digester, p.tx,
 		),
-		getCurrentUser: usecase.NewGetCurrentUserUseCase(p.accounts, p.roles, p.assembler),
+		getCurrentUser: usecase.NewGetCurrentUserUseCase(accounts, roles, p.assembler),
 	}
 
 	c.handlers = presentation.Handlers{
