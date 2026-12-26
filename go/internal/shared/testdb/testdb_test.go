@@ -645,6 +645,34 @@ func TestCreateCurriculumTables(t *testing.T) {
 	testdb.CreateTables(t, db, testdb.Courses, testdb.Subjects, testdb.QuestionChoices,
 		testdb.QuestionHints, testdb.QuestionExplanations)
 
+	for _, tt := range curriculumTables() {
+		t.Run(tt.table, func(t *testing.T) {
+			requireColumnDefinitions(t, db, tt.table, tt.columns)
+
+			uniques := mustUniqueIndexColumns(t, db, tt.table)
+			for _, want := range tt.uniques {
+				if !uniques[want] {
+					t.Errorf("%sの一意インデックス = %v, want %qを含む", tt.table, uniques, want)
+				}
+			}
+
+			if got := mustForeignKeys(t, db, tt.table); !maps.Equal(got, tt.fks) {
+				t.Errorf("%sの外部キー = %v, want %v", tt.table, got, tt.fks)
+			}
+		})
+	}
+}
+
+// curriculumTable は、学習内容の1テーブルの期待する定義です。
+type curriculumTable struct {
+	table   string
+	columns []usersColumn // id・created_at・updated_at を除く
+	uniques []string
+	fks     map[string][2]string
+}
+
+// curriculumTables は、Railsの db/schema.rb の学習内容のテーブルの定義です。
+func curriculumTables() []curriculumTable {
 	common := []usersColumn{
 		{column: "id", typ: "bigint"},
 		{column: "created_at", typ: "datetime(6)"},
@@ -653,12 +681,7 @@ func TestCreateCurriculumTables(t *testing.T) {
 	deletedAt := usersColumn{column: "deleted_at", typ: "datetime(6)", null: true}
 	child := []usersColumn{deletedAt, {column: "question_id", typ: "bigint"}}
 
-	tests := []struct {
-		table   string
-		columns []usersColumn
-		uniques []string
-		fks     map[string][2]string
-	}{
+	tables := []curriculumTable{
 		{table: "subjects", columns: []usersColumn{{column: "name", typ: "varchar(255)"}}},
 		{table: "courses", columns: []usersColumn{
 			deletedAt,
@@ -694,23 +717,11 @@ func TestCreateCurriculumTables(t *testing.T) {
 		}, child...), uniques: []string{"question_id,explanation_type"},
 			fks: map[string][2]string{"fk_rails_421a5de3c7": {"question_id", "questions"}}},
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.table, func(t *testing.T) {
-			requireColumnDefinitions(t, db, tt.table, append(tt.columns, common...))
-
-			uniques := mustUniqueIndexColumns(t, db, tt.table)
-			for _, want := range tt.uniques {
-				if !uniques[want] {
-					t.Errorf("%sの一意インデックス = %v, want %qを含む", tt.table, uniques, want)
-				}
-			}
-
-			if got := mustForeignKeys(t, db, tt.table); !maps.Equal(got, tt.fks) {
-				t.Errorf("%sの外部キー = %v, want %v", tt.table, got, tt.fks)
-			}
-		})
+	for i := range tables {
+		tables[i].columns = append(tables[i].columns, common...)
 	}
+
+	return tables
 }
 
 // requireColumnDefinitions は、table の列・型・NULL可否・既定値が want と一致することを確かめます。
