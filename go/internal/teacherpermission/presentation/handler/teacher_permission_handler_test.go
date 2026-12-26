@@ -388,7 +388,12 @@ func TestUpdate(t *testing.T) {
 	})
 
 	t.Run("teacher_permissionキーが無ければ400", func(t *testing.T) {
-		for _, body := range []string{`{}`, ``, `[1]`, `"x"`, `123`} {
+		for _, body := range []string{
+			`{}`, ``, `[1]`, `"x"`, `123`,
+			// teacher_permission があっても、許可するキーが1つも無ければ、Rails の params.expect と同じく400
+			`{"teacher_permission":{}}`, `{"teacher_permission":"x"}`, `{"teacher_permission":[]}`,
+			`{"teacher_permission":null}`, `{"teacher_permission":{"foo":1}}`,
+		} {
 			wantErrors(t, e.patch(e.operator, e.target, body), http.StatusBadRequest,
 				"必須パラメータ「teacher_permission」がありません")
 		}
