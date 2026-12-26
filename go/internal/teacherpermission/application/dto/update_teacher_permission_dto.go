@@ -24,6 +24,12 @@ type UpdateTeacherPermissionCommand struct {
 	ManageOtherTeachers bool
 	// LockVersion は、取得時の版です。必須で、未送信（nil）の場合はUseCaseが拒否します。
 	LockVersion *int
+	// RequestError は、本文の形の誤り（teacher_permission キーの欠落など）です。
+	// 権限判定の後、lock_version の確認の位置で返します（Rails現行の params.expect の位置）。
+	RequestError error
+	// FieldError は、grade_scope・manage_other_teachers の形の誤り（欠落・型違い）です。
+	// 自己更新・最後の教員の判定の後に返します（Rails現行のフォームの検証の位置）。
+	FieldError error
 }
 
 // UpdateTeacherPermissionResult は、更新後の権限です。LockVersion は更新後の値です。

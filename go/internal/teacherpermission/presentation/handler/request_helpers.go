@@ -1,19 +1,12 @@
 package handler
 
 import (
-	"encoding/json"
-	"errors"
-	"io"
 	"strconv"
-	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/go-playground/validator/v10"
 
-	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
 	"github.com/yuta20253/edu-platform/go/internal/shared/currentuser"
 	"github.com/yuta20253/edu-platform/go/internal/teacherpermission/application/usecase"
-	"github.com/yuta20253/edu-platform/go/internal/teacherpermission/presentation/request"
 )
 
 const (
@@ -53,80 +46,4 @@ func perPage(raw string) int {
 	}
 
 	return min(n, maxPerPage)
-}
-
-// bindBody は、リクエストボディを読み、入力の形式を検証します。
-// teacher_permission キーが無い（本文が空を含む）場合と、JSONとして読めない場合は400
-// （Rails現行の ParseError と同じ）、値の型や必須の検証に失敗した場合は422です。
-func bindBody(c *gin.Context) (*request.UpdateTeacherPermissionBody, error) {
-	var req request.UpdateTeacherPermissionRequest
-
-	if err := c.ShouldBindJSON(&req); err != nil {
-		if errors.Is(err, io.EOF) {
-			return nil, missingKeyError{}
-		}
-
-		return nil, toBindError(err)
-	}
-
-	if req.TeacherPermission == nil {
-		return nil, missingKeyError{}
-	}
-
-	return req.TeacherPermission, nil
-}
-
-// fieldNames は、検証エラーの Go のフィールド名と、JSONのキーの対応です。
-var fieldNames = map[string]string{
-	"GradeScope":          "grade_scope",
-	"ManageOtherTeachers": "manage_other_teachers",
-}
-
-// toBindError は、バインドの失敗をエラーにします。
-// JSONとして読めない場合は400、型が違う値と必須の欠落は422です。
-// encoding/json の文言や Go の型名は、利用者に返しません。
-func toBindError(err error) error {
-	var syntaxErr *json.SyntaxError
-	if errors.As(err, &syntaxErr) || errors.Is(err, io.ErrUnexpectedEOF) {
-		return malformedBodyError{}
-	}
-
-	var typeErr *json.UnmarshalTypeError
-	if errors.As(err, &typeErr) {
-		// 最上位が JSON オブジェクトでない本文は、キーが無いのと同じ扱い（400）にする。
-		if typeErr.Field == "" {
-			return missingKeyError{}
-		}
-
-		name := typeErr.Field
-		if i := strings.LastIndex(name, "."); i >= 0 {
-			name = name[i+1:]
-		}
-
-		return apperror.NewValidation([]apperror.FieldError{
-			{Field: name, Message: name + "の形式が正しくありません"},
-		})
-	}
-
-	var verrs validator.ValidationErrors
-	if !errors.As(err, &verrs) {
-		return malformedBodyError{}
-	}
-
-	return toValidationError(verrs)
-}
-
-// toValidationError は、必須の検証の失敗を422のエラーにします。
-func toValidationError(verrs validator.ValidationErrors) error {
-	fields := make([]apperror.FieldError, 0, len(verrs))
-	for _, verr := range verrs {
-		name, ok := fieldNames[verr.Field()]
-		if !ok {
-			name = verr.Field()
-		}
-
-		fields = append(fields, apperror.FieldError{Field: name, Message: name + "は必須です"})
-	}
-
-	return apperror.NewValidation(fields)
 }

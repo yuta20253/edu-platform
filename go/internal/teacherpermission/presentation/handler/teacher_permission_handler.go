@@ -100,9 +100,11 @@ func (h *TeacherPermissionHandler) Update(c *gin.Context) {
 	_, err = h.update.Execute(c.Request.Context(), dto.UpdateTeacherPermissionCommand{
 		Operator:            dto.Operator{Kind: dto.OperatorKindTeacher, UserID: user.AccountID},
 		TeacherID:           teacherID,
-		GradeScope:          body.GradeScope,
-		ManageOtherTeachers: *body.ManageOtherTeachers,
-		LockVersion:         body.LockVersion,
+		GradeScope:          body.gradeScope,
+		ManageOtherTeachers: body.manageOtherTeachers,
+		LockVersion:         body.lockVersion,
+		RequestError:        body.requestErr,
+		FieldError:          body.fieldErr,
 	})
 	if err != nil {
 		_ = c.Error(err)

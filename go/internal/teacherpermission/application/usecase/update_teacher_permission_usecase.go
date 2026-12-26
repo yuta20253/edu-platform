@@ -40,25 +40,20 @@ type updateInput struct {
 }
 
 // Execute は、権限を更新します。判定は、対象の特定（404）、操作者の権限（403）、
-// lock_version の指定（422）、自己更新・最後の有効教員（422）の順に行い、
-// 更新の実行時に版が一致しなければ409にします。
+// 本文のキーの欠落（400）・lock_version の指定（422）、自己更新・最後の有効教員（422）、
+// 項目の誤り・不正なgrade_scope（422）の順に行い、更新の実行時に版が一致しなければ409にします。
 func (u *UpdateTeacherPermissionUseCase) Execute(
 	ctx context.Context,
 	cmd dto.UpdateTeacherPermissionCommand,
 ) (dto.UpdateTeacherPermissionResult, error) {
-	scope, err := valueobject.NewGradeScope(cmd.GradeScope)
-	if err != nil {
-		return dto.UpdateTeacherPermissionResult{}, toAppError(err)
-	}
-
 	in := updateInput{
-		scope: scope, flag: valueobject.NewManageOtherTeachersFlag(cmd.ManageOtherTeachers),
+		flag:        valueobject.NewManageOtherTeachersFlag(cmd.ManageOtherTeachers),
 		lockVersion: cmd.LockVersion,
 	}
 
 	var result dto.UpdateTeacherPermissionResult
 
-	err = u.tx.WithinTransaction(ctx, func(ctx context.Context) error {
+	err := u.tx.WithinTransaction(ctx, func(ctx context.Context) error {
 		var updateErr error
 		result, updateErr = u.update(ctx, cmd, in)
 
@@ -93,6 +88,11 @@ func (u *UpdateTeacherPermissionUseCase) update(
 		return dto.UpdateTeacherPermissionResult{}, err
 	}
 
+	// 本文の形の誤りは、権限判定の後・lock_version の確認の位置で返す
+	if cmd.RequestError != nil {
+		return dto.UpdateTeacherPermissionResult{}, cmd.RequestError
+	}
+
 	if in.lockVersion == nil {
 		return dto.UpdateTeacherPermissionResult{}, ErrLockVersionRequired
 	}
@@ -105,6 +105,17 @@ func (u *UpdateTeacherPermissionUseCase) update(
 	if err = u.protect(ctx, cmd, schoolID, operator, record.Permission); err != nil {
 		return dto.UpdateTeacherPermissionResult{}, err
 	}
+
+	// 項目の誤りは、自己更新・最後の教員の判定の後に返す
+	if cmd.FieldError != nil {
+		return dto.UpdateTeacherPermissionResult{}, cmd.FieldError
+	}
+
+	scope, err := valueobject.NewGradeScope(cmd.GradeScope)
+	if err != nil {
+		return dto.UpdateTeacherPermissionResult{}, err
+	}
+	in.scope = scope
 
 	return u.apply(ctx, record, in)
 }
