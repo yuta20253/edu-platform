@@ -961,3 +961,48 @@ func TestGoalHandler_DeleteGoalErrorWrapping(t *testing.T) {
 		requireWrapped(t, e.deleteError(t.Context(), goalID), e.tasks.err)
 	})
 }
+
+func TestGoalHandler_UpdateGoalWrites(t *testing.T) {
+	const (
+		same       = `"title":"目標","description":"説明","due_date":"2026-12-27"`
+		sameNoNote = `"title":"目標","description":null,"due_date":"2026/12/27"`
+		emptyNote  = `"title":"目標","description":"","due_date":"2026-12-27"`
+		newTitle   = `"title":"変更後","description":"説明","due_date":"2026-12-27"`
+		newNote    = `"title":"目標","description":"変更後","due_date":"2026-12-27"`
+		newDueDate = `"title":"目標","description":"説明","due_date":"2026-12-28"`
+	)
+	note := "説明"
+	tests := []struct {
+		name        string
+		description *string
+		goal        string
+		writes      bool
+	}{
+		{name: "同じ値は書き込まない", description: &note, goal: same},
+		{name: "説明がNULLの同じ値は書き込まない", goal: sameNoNote},
+		{name: "titleの変更", description: &note, goal: newTitle, writes: true},
+		{name: "descriptionの変更", description: &note, goal: newNote, writes: true},
+		{name: "descriptionをnullにする", description: &note, goal: sameNoNote, writes: true},
+		{name: "descriptionをnullから空文字にする", goal: emptyNote, writes: true},
+		{name: "due_dateの変更", description: &note, goal: newDueDate, writes: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newEnv(t)
+			past := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+			goalID := e.goal(e.userID,
+				map[string]any{"description": tt.description, "updated_at": past})
+
+			w := e.request(http.MethodPatch, goalPath(goalID), `{"goal":{`+tt.goal+`}}`)
+
+			requireResponse(t, w, http.StatusOK, fmt.Sprint(goalID))
+			var updatedAt time.Time
+			err := e.db.Raw("SELECT updated_at FROM goals WHERE id = ?", goalID).
+				Scan(&updatedAt).Error
+			if err != nil || updatedAt.After(past) != tt.writes {
+				t.Errorf("updated_at = %v, err = %v, want 書き込み %v", updatedAt, err, tt.writes)
+			}
+		})
+	}
+}
