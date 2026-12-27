@@ -107,11 +107,12 @@ func (d *DueDate) Scan(src any) error {
 	return nil
 }
 
-// Value は、列に書き込む値を返します。未設定は NULL です。
+// Value は、列に書き込む日付の文字列を返します。未設定は NULL です。
 func (d DueDate) Value() (driver.Value, error) {
 	if d.value == nil {
 		return nil, nil
 	}
 
-	return *d.value, nil
+	// time.Time で渡すと、0001-01-01 はゼロ値のため、ドライバが 0000-00-00 として送る
+	return d.value.Format(time.DateOnly), nil
 }
