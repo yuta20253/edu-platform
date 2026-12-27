@@ -1006,3 +1006,24 @@ func TestGoalHandler_UpdateGoalWrites(t *testing.T) {
 		})
 	}
 }
+
+func TestGoalHandler_DueDateYearZero(t *testing.T) {
+	const goal = `{"goal":{"title":"目標","due_date":"0000-01-01"}}`
+
+	t.Run("作成は422", func(t *testing.T) {
+		newEnv(t).requireCreateError(goal,
+			http.StatusUnprocessableEntity, errorsBody(invalidDateMessage))
+	})
+
+	t.Run("更新は422", func(t *testing.T) {
+		e := newEnv(t)
+		goalID := e.goal(e.userID, nil)
+
+		requireResponse(t, e.request(http.MethodPatch, goalPath(goalID), goal),
+			http.StatusUnprocessableEntity, errorsBody(invalidDateMessage))
+		if row := e.row(goalID); row.DueDate == nil ||
+			row.DueDate.Format(time.DateOnly) != "2026-12-27" {
+			t.Errorf("row = %+v, want 変更なし", row)
+		}
+	})
+}

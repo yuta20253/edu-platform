@@ -23,6 +23,12 @@ func TestNewDueDate(t *testing.T) {
 	t.Run("受け付ける形", assertNewDueDateAccepts)
 	t.Run("受け付けない形", assertNewDueDateRejects)
 	t.Run("空白だけは未入力", assertNewDueDateBlank)
+	t.Run("年0は受け付けない", assertNewDueDateRejectsYearZero)
+	t.Run("年1は受け付ける", func(t *testing.T) {
+		if got := mustDueDate(t, "0001-01-01").String(); got != "0001/01/01" {
+			t.Errorf("String() = %q, want 0001/01/01", got)
+		}
+	})
 }
 
 func assertNewDueDateAccepts(t *testing.T) {
@@ -71,6 +77,17 @@ func assertNewDueDateBlank(t *testing.T) {
 		got, err := application.NewDueDate(raw)
 		if err != nil || !got.IsZero() {
 			t.Errorf("NewDueDate(%q) = %q, %v, want 未設定, nil", raw, got.String(), err)
+		}
+	}
+}
+
+func assertNewDueDateRejectsYearZero(t *testing.T) {
+	for _, raw := range []string{
+		"0000-01-01", "0000/1/1", "0000.12.31", "00000101", "0000-01-01T10:00:00Z",
+	} {
+		got, err := application.NewDueDate(raw)
+		if !errors.Is(err, application.ErrInvalidDueDate) || !got.IsZero() {
+			t.Errorf("NewDueDate(%q) = %q, %v, want ErrInvalidDueDate", raw, got.String(), err)
 		}
 	}
 }
