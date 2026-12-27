@@ -1,8 +1,10 @@
 package contextadapter_test
 
 import (
+	"cmp"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/yuta20253/edu-platform/go/internal/curriculum"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/application"
@@ -44,17 +46,27 @@ func TestUnitDirectory_FindUnitsByIDs(t *testing.T) {
 			map[string]any{"subject_id": subject, "level_number": 3, "level_name": "応用"})
 		unit := testdb.Insert(t, tx, testdb.Units,
 			map[string]any{"course_id": course, "unit_name": "方程式"})
+		deleted := testdb.Insert(t, tx, testdb.Units, map[string]any{
+			"course_id": course, "unit_name": "削除済み", "deleted_at": time.Now().UTC(),
+		})
 		directory := contextadapter.NewUnitDirectory(curriculum.NewContext(tx))
 
-		got, err := directory.FindUnitsByIDs(t.Context(), []uint{unit})
+		got, err := directory.FindUnitsByIDs(t.Context(), []uint{unit, deleted})
 		if err != nil {
 			t.Fatalf("FindUnitsByIDs() error = %v", err)
 		}
 
-		want := []application.UnitRef{{
-			ID: unit, CourseID: course, UnitName: "方程式",
-			CourseLevelNumber: 3, CourseLevelName: "応用",
-		}}
+		want := []application.UnitRef{
+			{
+				ID: unit, CourseID: course, UnitName: "方程式",
+				CourseLevelNumber: 3, CourseLevelName: "応用",
+			},
+			{
+				ID: deleted, CourseID: course, UnitName: "削除済み",
+				CourseLevelNumber: 3, CourseLevelName: "応用",
+			},
+		}
+		slices.SortFunc(got, func(a, b application.UnitRef) int { return cmp.Compare(a.ID, b.ID) })
 		if !slices.Equal(got, want) {
 			t.Errorf("FindUnitsByIDs() = %+v, want %+v", got, want)
 		}
