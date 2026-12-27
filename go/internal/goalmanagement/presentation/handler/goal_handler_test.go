@@ -1027,3 +1027,33 @@ func TestGoalHandler_DueDateYearZero(t *testing.T) {
 		}
 	})
 }
+
+func TestGoalHandler_DueDateYearOne(t *testing.T) {
+	const goal = `{"title":"目標","due_date":"0001-01-01"}`
+	requireSaved := func(t *testing.T, e *env, id uint) {
+		t.Helper()
+
+		if row := e.row(id); row.DueDate == nil || row.DueDate.Format(time.DateOnly) != "0001-01-01" {
+			t.Errorf("row = %+v, want 期限日 0001-01-01", row)
+		}
+		w := e.request(http.MethodGet, goalPath(id), "")
+		if body := decode[goalBody](t, w); body.DueDate == nil || *body.DueDate != "0001/01/01" {
+			t.Errorf("body = %s", w.Body.String())
+		}
+	}
+
+	t.Run("作成して読み戻せる", func(t *testing.T) {
+		e := newEnv(t)
+
+		requireSaved(t, e, e.create(goal).ID)
+	})
+
+	t.Run("更新して読み戻せる", func(t *testing.T) {
+		e := newEnv(t)
+		goalID := e.goal(e.userID, nil)
+
+		requireResponse(t, e.request(http.MethodPatch, goalPath(goalID), `{"goal":`+goal+`}`),
+			http.StatusOK, fmt.Sprint(goalID))
+		requireSaved(t, e, goalID)
+	})
+}

@@ -168,9 +168,8 @@ func TestDueDate_ScanValue(t *testing.T) {
 		t.Fatalf("Scan() error = %v", err)
 	}
 	value, err := d.Value()
-	want := time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC)
-	if got, ok := value.(time.Time); err != nil || !ok || !got.Equal(want) {
-		t.Errorf("Value() = %v, %v, want %v", value, err, want)
+	if err != nil || value != "2026-12-27" {
+		t.Errorf("Value() = %#v, %v, want \"2026-12-27\"", value, err)
 	}
 
 	if err = d.Scan(nil); err != nil || !d.IsZero() {
