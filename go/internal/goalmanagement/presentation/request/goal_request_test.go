@@ -2,6 +2,7 @@ package request_test
 
 import (
 	"encoding/json"
+	"math"
 	"testing"
 
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/presentation/request"
@@ -71,4 +72,33 @@ func TestGoalRequest_Bind(t *testing.T) {
 			t.Errorf("Body() = %+v, %v", body, ok)
 		}
 	})
+}
+
+func TestParseCount(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+		want int
+	}{
+		{name: "数字", raw: "12", want: 12},
+		{name: "先頭の空白", raw: " \t\n\v\f\r12", want: 12},
+		{name: "先頭の+", raw: "+3", want: 3},
+		{name: "空白の後の+", raw: " +3", want: 3},
+		{name: "後ろに文字が続く", raw: "3abc", want: 3},
+		{name: "小数", raw: "1.5", want: 1},
+		{name: "0", raw: "0", want: 0},
+		{name: "負の値", raw: "-1", want: 0},
+		{name: "数値以外", raw: "abc", want: 0},
+		{name: "空", raw: "", want: 0},
+		{name: "+が2つ", raw: "++1", want: 0},
+		{name: "桁あふれ", raw: "99999999999999999999", want: math.MaxInt},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := request.ParseCount(tt.raw); got != tt.want {
+				t.Errorf("ParseCount(%q) = %d, want %d", tt.raw, got, tt.want)
+			}
+		})
+	}
 }
