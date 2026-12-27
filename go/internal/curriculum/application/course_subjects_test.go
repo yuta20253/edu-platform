@@ -1,6 +1,7 @@
 package application_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/yuta20253/edu-platform/go/internal/curriculum/application"
@@ -28,4 +29,14 @@ func TestFindCourseSubjects(t *testing.T) {
 			t.Errorf("FindCourseSubjects(nil) = %#v, %v, want 空のスライス", got, err)
 		}
 	})
+}
+
+func TestCourseSubjectsError(t *testing.T) {
+	db, want := mustClosedDB(t)
+
+	_, err := application.NewService(db).FindCourseSubjects(t.Context(), []uint{1})
+
+	if !errors.Is(err, want) {
+		t.Errorf("FindCourseSubjects() error = %v, want %v", err, want)
+	}
 }

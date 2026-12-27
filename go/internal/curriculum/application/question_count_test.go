@@ -58,9 +58,8 @@ func TestQuestionCountError(t *testing.T) {
 
 	_, countErr := svc.CountQuestions(t.Context(), []uint{1})
 	_, allErr := svc.CountAllQuestions(t.Context())
-	_, subjectErr := svc.FindCourseSubjects(t.Context(), []uint{1})
 
-	for _, err := range []error{countErr, allErr, subjectErr} {
+	for _, err := range []error{countErr, allErr} {
 		if !errors.Is(err, want) {
 			t.Errorf("error = %v, want %v", err, want)
 		}

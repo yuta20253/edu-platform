@@ -1,6 +1,7 @@
 package application_test
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 
@@ -62,5 +63,15 @@ func assertFindUnitDetail(t *testing.T, f adminFixture) {
 	}
 	if err != nil || !found || !reflect.DeepEqual(got, want) {
 		t.Errorf("FindUnitDetail() = %+v, %v, %v, want %+v", got, found, err, want)
+	}
+}
+
+func TestAdminUnitDetailError(t *testing.T) {
+	db, want := mustClosedDB(t)
+
+	_, found, err := application.NewService(db).FindUnitDetail(t.Context(), 1, 1)
+
+	if found || !errors.Is(err, want) {
+		t.Errorf("FindUnitDetail() = %v, %v, want %v", found, err, want)
 	}
 }

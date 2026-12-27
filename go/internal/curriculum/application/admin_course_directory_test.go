@@ -242,10 +242,9 @@ func TestAdminCourseDetailError(t *testing.T) {
 	svc := application.NewService(db)
 
 	_, courseFound, courseErr := svc.FindCourseDetail(t.Context(), 1)
-	_, unitFound, unitErr := svc.FindUnitDetail(t.Context(), 1, 1)
 
-	if courseFound || !errors.Is(courseErr, want) || unitFound || !errors.Is(unitErr, want) {
-		t.Errorf("error = %v, %v, want %v", courseErr, unitErr, want)
+	if courseFound || !errors.Is(courseErr, want) {
+		t.Errorf("error = %v, want %v", courseErr, want)
 	}
 }
 
