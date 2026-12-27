@@ -933,7 +933,16 @@ func (e *env) deleteError(ctx context.Context, id uint) error {
 }
 
 func TestGoalHandler_DeleteGoalErrorWrapping(t *testing.T) {
-	const message = "目標の削除のトランザクションに失敗しました"
+	const message = "目標の削除処理に失敗しました"
+
+	requireWrapped := func(t *testing.T, err, want error) {
+		t.Helper()
+
+		if !errors.Is(err, want) || !strings.HasPrefix(err.Error(), message) ||
+			strings.Count(err.Error(), message) != 1 {
+			t.Errorf("error = %v, want %q で始まる %v", err, message, want)
+		}
+	}
 
 	t.Run("開始の失敗", func(t *testing.T) {
 		e := newEnvOn(t, openGoalDB(t))
@@ -941,21 +950,14 @@ func TestGoalHandler_DeleteGoalErrorWrapping(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		err := e.deleteError(ctx, 1)
-
-		if !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), message) {
-			t.Errorf("error = %v, want %q で始まる context.Canceled", err, message)
-		}
+		requireWrapped(t, e.deleteError(ctx, 1), context.Canceled)
 	})
 
-	t.Run("内側の失敗はそのまま", func(t *testing.T) {
+	t.Run("内側の失敗", func(t *testing.T) {
 		e := newEnv(t)
 		goalID := e.goal(e.userID, nil)
 		e.tasks.err = errors.New("失敗")
 
-		if err := e.deleteError(t.Context(), goalID); !errors.Is(err, e.tasks.err) ||
-			strings.Contains(err.Error(), message) {
-			t.Errorf("error = %v, want %v", err, e.tasks.err)
-		}
+		requireWrapped(t, e.deleteError(t.Context(), goalID), e.tasks.err)
 	})
 }
