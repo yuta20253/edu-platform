@@ -99,15 +99,9 @@ func newGoalResponse(
 		tasks = append(tasks, newTaskRefResponse(t, units))
 	}
 
-	var dueDate *string
-	if !g.DueDate.IsZero() {
-		s := g.DueDate.String()
-		dueDate = &s
-	}
-
 	return GoalResponse{
 		ID: g.ID, Title: g.Title, Description: g.Description,
-		Status: g.Status.String(), DueDate: dueDate, Tasks: tasks,
+		Status: g.Status.String(), DueDate: formatDate(g.DueDate.Ptr()), Tasks: tasks,
 	}
 }
 
