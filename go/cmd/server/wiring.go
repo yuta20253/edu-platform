@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/authentication"
+	"github.com/yuta20253/edu-platform/go/internal/curriculum"
 	"github.com/yuta20253/edu-platform/go/internal/masterdata"
 	"github.com/yuta20253/edu-platform/go/internal/profile"
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
@@ -29,6 +30,7 @@ type app struct {
 	teacherPermissionCtx *teacherpermission.Context
 	profileCtx           *profile.Context
 	authCtx              *authentication.Context
+	curriculumCtx        *curriculum.Context
 }
 
 // assemble は、各 Context を組み立てます。
@@ -67,6 +69,7 @@ func assemble(cfg *config.Config, logger *slog.Logger, db *gorm.DB) (*app, error
 		teacherPermissionCtx: teacherPermissionCtx,
 		profileCtx:           profileCtx,
 		authCtx:              authCtx,
+		curriculumCtx:        curriculum.NewContext(db),
 	}, nil
 }
 

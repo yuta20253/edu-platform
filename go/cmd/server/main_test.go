@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strconv"
@@ -707,6 +709,7 @@ func TestServer_Routes(t *testing.T) {
 		"GET /api/v1/high_schools",
 		"GET /api/v1/high_schools/:id/grades",
 		"GET /api/v1/addresses",
+		"GET /api/v1/student/courses",
 	})
 }
 
@@ -1008,4 +1011,158 @@ func assertForbidsWithoutPermission(t *testing.T) {
 	s.expect(t, s.login(t, teacherEmail), []expectation{
 		{http.MethodPatch, target, body, http.StatusForbidden},
 	})
+}
+
+const studentCoursesPath = "/api/v1/student/courses"
+
+// courseServer は、コース一覧を確かめるためのサーバーと、生徒のトークンです。
+type courseServer struct {
+	*testServer
+	token                              string
+	mathName                           string
+	math, english, deletedCourse, unit uint
+}
+
+// newCourseServer は、数学の2コース（1件は削除済み）と英語の1コース、単元1件を用意します。
+func newCourseServer(t *testing.T) courseServer {
+	t.Helper()
+
+	testdb.CreateTables(t, testdb.Open(t), testdb.Subjects, testdb.Courses, testdb.Units)
+
+	s := courseServer{testServer: newTestServer(t, "")}
+	_, email := s.account(t, studentRole)
+	s.token = s.login(t, email)
+
+	s.mathName = "数学" + testdb.Unique(t)
+	math := testdb.Insert(t, s.tx, testdb.Subjects, map[string]any{"name": s.mathName})
+	english := testdb.Insert(t, s.tx, testdb.Subjects,
+		map[string]any{"name": "英語" + testdb.Unique(t)})
+	course := func(subject uint, extra map[string]any) uint {
+		values := map[string]any{"subject_id": subject, "level_name": "標準"}
+		maps.Copy(values, extra)
+
+		return testdb.Insert(t, s.tx, testdb.Courses, values)
+	}
+	s.math = course(math, nil)
+	s.english = course(english, nil)
+	s.deletedCourse = course(math, map[string]any{"deleted_at": time.Now().UTC()})
+	s.unit = testdb.Insert(t, s.tx, testdb.Units,
+		map[string]any{"course_id": s.math, "unit_name": "方程式"})
+
+	return s
+}
+
+// courseUnits は、コース一覧を取得して、コースの識別子ごとの単元の識別子を返します。
+func (s courseServer) courseUnits(t *testing.T, query string) map[uint][]uint {
+	t.Helper()
+
+	w := s.request(http.MethodGet, studentCoursesPath+query, "", s.token)
+	requireCode(t, w, http.StatusOK)
+
+	var body []struct {
+		ID    uint `json:"id"`
+		Units []struct {
+			ID uint `json:"id"`
+		} `json:"units"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("本文の解析に失敗しました: %v（%s）", err, w.Body.String())
+	}
+
+	got := map[uint][]uint{}
+	for _, c := range body {
+		got[c.ID] = []uint{}
+		for _, u := range c.Units {
+			got[c.ID] = append(got[c.ID], u.ID)
+		}
+	}
+
+	return got
+}
+
+func TestCurriculumCourses(t *testing.T) {
+	t.Run("組み立てて200が返る", assertCoursesAssembled)
+	t.Run("コース一覧のエンドポイントが登録されていること", assertCoursesRoute)
+	t.Run("エンドポイント経由でコースと単元が取得できること", assertCoursesWithUnits)
+	t.Run("科目名で絞り込めること", assertCoursesBySubject)
+	t.Run("論理削除済みのコースが含まれること", assertDeletedCourses)
+	t.Run("生徒は200で教員は403", assertCoursesByRole)
+	t.Run("未認証・studentロール以外のユーザーがアクセスした場合に拒否されること",
+		assertCoursesRejected)
+}
+
+func assertCoursesAssembled(t *testing.T) {
+	s := newCourseServer(t)
+
+	requireCode(t, s.request(http.MethodGet, studentCoursesPath, "", s.token), http.StatusOK)
+}
+
+func assertCoursesRoute(t *testing.T) {
+	router := newOfflineRouter(t, slog.New(slog.DiscardHandler))
+
+	registered := slices.ContainsFunc(router.Routes(), func(r gin.RouteInfo) bool {
+		return r.Method == http.MethodGet && r.Path == studentCoursesPath
+	})
+	if !registered {
+		t.Errorf("GET %s が登録されていません", studentCoursesPath)
+	}
+}
+
+func assertCoursesWithUnits(t *testing.T) {
+	s := newCourseServer(t)
+
+	got := s.courseUnits(t, "")
+	if len(got) != 3 || !slices.Equal(got[s.math], []uint{s.unit}) || len(got[s.english]) != 0 {
+		t.Errorf("courses = %v", got)
+	}
+}
+
+func assertCoursesBySubject(t *testing.T) {
+	s := newCourseServer(t)
+
+	got := s.courseUnits(t, "?subject="+url.QueryEscape(s.mathName))
+	if _, ok := got[s.english]; ok || len(got) != 2 {
+		t.Errorf("courses = %v, want 数学の2件", got)
+	}
+}
+
+func assertDeletedCourses(t *testing.T) {
+	s := newCourseServer(t)
+
+	if got := s.courseUnits(t, ""); got[s.deletedCourse] == nil {
+		t.Errorf("courses = %v, want 削除済みの%dを含む", got, s.deletedCourse)
+	}
+}
+
+func assertCoursesByRole(t *testing.T) {
+	s := newCourseServer(t)
+	_, teacherEmail := s.account(t, teacherRole)
+
+	s.expect(t, s.token, []expectation{
+		{http.MethodGet, studentCoursesPath, "", http.StatusOK},
+	})
+	s.expect(t, s.login(t, teacherEmail), []expectation{
+		{http.MethodGet, studentCoursesPath, "", http.StatusForbidden},
+	})
+}
+
+func assertCoursesRejected(t *testing.T) {
+	s := newCourseServer(t)
+	s.expect(t, "", []expectation{
+		{http.MethodGet, studentCoursesPath, "", http.StatusUnauthorized},
+	})
+
+	name, err := user.RoleName(user.RoleAdmin)
+	if err != nil {
+		t.Fatalf("RoleName() error = %v", err)
+	}
+	for _, role := range []int{teacherRole, int(name)} {
+		_, email := s.account(t, role)
+
+		w := s.request(http.MethodGet, studentCoursesPath, "", s.login(t, email))
+		const want = `{"errors":["この操作を行う権限がありません"]}`
+		if w.Code != http.StatusForbidden || w.Body.String() != want {
+			t.Errorf("role=%d: status = %d, body = %s", role, w.Code, w.Body.String())
+		}
+	}
 }

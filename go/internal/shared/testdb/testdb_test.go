@@ -2,6 +2,7 @@ package testdb_test
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"regexp"
 	"runtime"
@@ -635,5 +636,120 @@ func TestCreateTables_UserPersonalInfosDefinition(t *testing.T) {
 	wantFK := [2]string{"user_id", "users"}
 	if got := mustForeignKeys(t, db, "user_personal_infos")["fk_rails_b351ba5654"]; got != wantFK {
 		t.Errorf("user_personal_infosの外部キーfk_rails_b351ba5654 = %v, want %v", got, wantFK)
+	}
+}
+
+func TestCreateCurriculumTables(t *testing.T) {
+	db := openScratchDB(t)
+	// 参照先は呼び出しで指定しない。先に作られていなければ外部キーの定義でDDLが失敗する
+	testdb.CreateTables(t, db, testdb.Courses, testdb.Subjects, testdb.QuestionChoices,
+		testdb.QuestionHints, testdb.QuestionExplanations)
+
+	for _, tt := range curriculumTables() {
+		t.Run(tt.table, func(t *testing.T) {
+			requireColumnDefinitions(t, db, tt.table, tt.columns)
+
+			uniques := mustUniqueIndexColumns(t, db, tt.table)
+			for _, want := range tt.uniques {
+				if !uniques[want] {
+					t.Errorf("%sの一意インデックス = %v, want %qを含む", tt.table, uniques, want)
+				}
+			}
+
+			if got := mustForeignKeys(t, db, tt.table); !maps.Equal(got, tt.fks) {
+				t.Errorf("%sの外部キー = %v, want %v", tt.table, got, tt.fks)
+			}
+		})
+	}
+}
+
+// curriculumTable は、学習内容の1テーブルの期待する定義です。
+type curriculumTable struct {
+	table   string
+	columns []usersColumn // id・created_at・updated_at を除く
+	uniques []string
+	fks     map[string][2]string
+}
+
+// curriculumTables は、Railsの db/schema.rb の学習内容のテーブルの定義です。
+func curriculumTables() []curriculumTable {
+	common := []usersColumn{
+		{column: "id", typ: "bigint"},
+		{column: "created_at", typ: "datetime(6)"},
+		{column: "updated_at", typ: "datetime(6)"},
+	}
+	deletedAt := usersColumn{column: "deleted_at", typ: "datetime(6)", null: true}
+	child := []usersColumn{deletedAt, {column: "question_id", typ: "bigint"}}
+
+	tables := []curriculumTable{
+		{table: "subjects", columns: []usersColumn{{column: "name", typ: "varchar(255)"}}},
+		{table: "courses", columns: []usersColumn{
+			deletedAt,
+			{column: "subject_id", typ: "bigint", null: true},
+			{column: "level_number", typ: "int", deflt: ptr("1")},
+			{column: "level_name", typ: "varchar(255)"},
+			{column: "description", typ: "text", null: true},
+		}},
+		{table: "units", columns: []usersColumn{
+			deletedAt,
+			{column: "course_id", typ: "bigint"},
+			{column: "unit_name", typ: "varchar(255)"},
+		}, fks: map[string][2]string{"fk_rails_6c4c220fd7": {"course_id", "courses"}}},
+		{table: "questions", columns: []usersColumn{
+			deletedAt,
+			{column: "unit_id", typ: "bigint"},
+			{column: "question_text", typ: "text"},
+			{column: "correct_answer", typ: "text"},
+		}, fks: map[string][2]string{"fk_rails_d0f0d006bb": {"unit_id", "units"}}},
+		{table: "question_choices", columns: append([]usersColumn{
+			{column: "choice_number", typ: "int", null: true},
+			{column: "choice_text", typ: "text", null: true},
+		}, child...), uniques: []string{"question_id,choice_number"},
+			fks: map[string][2]string{"fk_rails_e0c1562c5c": {"question_id", "questions"}}},
+		{table: "question_hints", columns: append([]usersColumn{
+			{column: "step_number", typ: "int", null: true},
+			{column: "hint_text", typ: "text", null: true},
+		}, child...), uniques: []string{"question_id,step_number"},
+			fks: map[string][2]string{"fk_rails_3a1bbd2110": {"question_id", "questions"}}},
+		{table: "question_explanations", columns: append([]usersColumn{
+			{column: "explanation_type", typ: "varchar(255)", null: true},
+			{column: "explanation_text", typ: "text", null: true},
+		}, child...), uniques: []string{"question_id,explanation_type"},
+			fks: map[string][2]string{"fk_rails_421a5de3c7": {"question_id", "questions"}}},
+	}
+	for i := range tables {
+		tables[i].columns = append(tables[i].columns, common...)
+	}
+
+	return tables
+}
+
+// requireColumnDefinitions は、table の列・型・NULL可否・既定値が want と一致することを確かめます。
+func requireColumnDefinitions(t *testing.T, db *gorm.DB, table string, want []usersColumn) {
+	t.Helper()
+
+	columns := mustColumns(t, db, table)
+	if len(columns) != len(want) {
+		t.Errorf("%sの列数 = %d, want %d", table, len(columns), len(want))
+	}
+	for _, w := range want {
+		got, ok := columns[w.column]
+		if !ok {
+			t.Errorf("%sに列%sがありません", table, w.column)
+
+			continue
+		}
+		wantNull := "NO"
+		if w.null {
+			wantNull = "YES"
+		}
+		if got.ColumnType != w.typ || got.IsNullable != wantNull {
+			t.Errorf("%s.%s = %s・NULL可%s, want %s・NULL可%s",
+				table, w.column, got.ColumnType, got.IsNullable, w.typ, wantNull)
+		}
+		if (got.ColumnDefault == nil) != (w.deflt == nil) ||
+			(w.deflt != nil && *got.ColumnDefault != *w.deflt) {
+			t.Errorf("%s.%s の既定値 = %v, want %v", table, w.column, got.ColumnDefault, w.deflt)
+		}
 	}
 }
