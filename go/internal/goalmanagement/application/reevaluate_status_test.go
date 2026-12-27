@@ -31,8 +31,7 @@ func (s *stubTaskDirectory) FindTaskStatusesByGoalID(
 }
 
 func newReevaluator(db *gorm.DB, tasks application.TaskDirectory) *application.StatusReevaluator {
-	return application.NewStatusReevaluator(
-		application.NewGoalStore(db), tasks, application.NewGoalStatusPolicy())
+	return application.NewStatusReevaluator(application.NewGoalStore(db), tasks)
 }
 
 func TestReevaluateGoalStatus(t *testing.T) {

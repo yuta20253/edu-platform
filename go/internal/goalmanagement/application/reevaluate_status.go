@@ -7,16 +7,13 @@ import (
 
 // StatusReevaluator は、紐づくタスクの状態から目標の状態を再評価します。
 type StatusReevaluator struct {
-	goals  *GoalStore
-	tasks  TaskDirectory
-	policy *GoalStatusPolicy
+	goals *GoalStore
+	tasks TaskDirectory
 }
 
 // NewStatusReevaluator は StatusReevaluator を返します。
-func NewStatusReevaluator(
-	goals *GoalStore, tasks TaskDirectory, policy *GoalStatusPolicy,
-) *StatusReevaluator {
-	return &StatusReevaluator{goals: goals, tasks: tasks, policy: policy}
+func NewStatusReevaluator(goals *GoalStore, tasks TaskDirectory) *StatusReevaluator {
+	return &StatusReevaluator{goals: goals, tasks: tasks}
 }
 
 // ReevaluateGoalStatus は、目標の状態を再評価し、変わる場合は更新して、再評価後の状態を返します。
@@ -35,7 +32,7 @@ func (r *StatusReevaluator) ReevaluateGoalStatus(
 		return 0, fmt.Errorf("目標のタスクの状態の取得に失敗しました: %w", err)
 	}
 
-	status := r.policy.Decide(statuses)
+	status := goal.DecideStatus(statuses)
 	if status != goal.Status {
 		if err := r.goals.UpdateStatus(ctx, goalID, status); err != nil {
 			return 0, err

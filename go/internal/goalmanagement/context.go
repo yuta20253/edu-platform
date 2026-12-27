@@ -43,10 +43,8 @@ func NewContext(db *gorm.DB, tasks TaskDirectory, curriculumContext *curriculum.
 	goals := application.NewGoalStore(db)
 
 	return &Context{
-		goals: goals,
-		reevaluator: application.NewStatusReevaluator(
-			goals, tasks, application.NewGoalStatusPolicy(),
-		),
+		goals:       goals,
+		reevaluator: application.NewStatusReevaluator(goals, tasks),
 		goalHandler: handler.NewGoalHandler(
 			db, goals, tasks, contextadapter.NewUnitDirectory(curriculumContext),
 		),
