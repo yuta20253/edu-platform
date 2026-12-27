@@ -152,10 +152,10 @@ func (s *GoalStore) Update(ctx context.Context, goal *Goal) error {
 	})
 }
 
-// UpdateStatus は、目標の status 列だけを更新します。
+// UpdateStatus は、目標の status を更新します。updated_at も更新します。
 func (s *GoalStore) UpdateStatus(ctx context.Context, id uint, status GoalStatus) error {
 	return gormtx.RunInTx(ctx, s.db, func(_ context.Context, tx *gorm.DB) error {
-		err := tx.Model(&Goal{}).Where("id = ?", id).UpdateColumn("status", status).Error
+		err := tx.Model(&Goal{}).Where("id = ?", id).Update("status", status).Error
 		if err != nil {
 			return fmt.Errorf("目標の状態の更新に失敗しました: %w", err)
 		}
