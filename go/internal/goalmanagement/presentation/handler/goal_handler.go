@@ -4,6 +4,7 @@ package handler
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -109,20 +110,15 @@ func (h *GoalHandler) ShowGoal(c *gin.Context) {
 func (h *GoalHandler) findUnits(
 	ctx context.Context, goals []application.GoalWithTasks,
 ) ([]application.UnitRef, error) {
-	seen := map[uint]bool{}
 	ids := []uint{}
 	for _, g := range goals {
 		for _, t := range g.Tasks {
-			for _, id := range t.UnitIDs {
-				if !seen[id] {
-					seen[id] = true
-					ids = append(ids, id)
-				}
-			}
+			ids = append(ids, t.UnitIDs...)
 		}
 	}
+	slices.Sort(ids)
 
-	return h.unitDirectory.FindUnitsByIDs(ctx, ids)
+	return h.unitDirectory.FindUnitsByIDs(ctx, slices.Compact(ids))
 }
 
 // currentUser は、current user を取り出します。無い場合は401にして、ok を偽にします。
