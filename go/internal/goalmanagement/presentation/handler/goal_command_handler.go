@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -102,28 +103,45 @@ func (h *GoalHandler) DeleteGoal(c *gin.Context) {
 	}
 
 	id := request.ParseID(c.Param("id"))
-	err := gormtx.RunInTx(c.Request.Context(), h.db,
-		func(ctx context.Context, _ *gorm.DB) error {
-			goal, err := h.goalStore.FindByIDAndUserIDForUpdate(ctx, id, user.AccountID)
-			if err != nil {
-				return err
-			}
-
-			statuses, err := h.taskDirectory.FindTaskStatusesByGoalID(ctx, goal.ID, true)
-			if err != nil {
-				return err
-			}
-			if err = goal.CanDelete(statuses); err != nil {
-				return err
-			}
-
-			return h.goalStore.SoftDelete(ctx, goal.ID)
-		})
-	if err != nil {
+	if err := h.deleteInTx(c.Request.Context(), id, user.AccountID); err != nil {
 		_ = c.Error(toAppError(err))
 
 		return
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+// deleteInTx は、削除の可否の判定と削除を1つのトランザクションで行います。
+// トランザクションの開始・コミットの失敗は文言を付けて返し、内側の失敗はそのまま返します。
+func (h *GoalHandler) deleteInTx(ctx context.Context, id, userID uint) error {
+	var inner error
+	err := gormtx.RunInTx(ctx, h.db, func(ctx context.Context, _ *gorm.DB) error {
+		inner = h.deleteLocked(ctx, id, userID)
+
+		return inner
+	})
+	if err != nil && inner == nil {
+		return fmt.Errorf("目標の削除のトランザクションに失敗しました: %w", err)
+	}
+
+	return err
+}
+
+// deleteLocked は、目標とタスクの行をロックして、削除できる場合に削除します。
+func (h *GoalHandler) deleteLocked(ctx context.Context, id, userID uint) error {
+	goal, err := h.goalStore.FindByIDAndUserIDForUpdate(ctx, id, userID)
+	if err != nil {
+		return err
+	}
+
+	statuses, err := h.taskDirectory.FindTaskStatusesByGoalID(ctx, goal.ID, true)
+	if err != nil {
+		return err
+	}
+	if err = goal.CanDelete(statuses); err != nil {
+		return err
+	}
+
+	return h.goalStore.SoftDelete(ctx, goal.ID)
 }
