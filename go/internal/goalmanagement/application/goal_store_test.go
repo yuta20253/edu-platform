@@ -357,37 +357,7 @@ func assertListUnitIDs(t *testing.T) {
 }
 
 func TestGoalStore_FindByIDAndUserID(t *testing.T) {
-	t.Run("本人の目標とタスク", func(t *testing.T) {
-		tx := setupTx(t)
-		userID := insertStudent(t, tx)
-		goalID := insertGoalRow(t, tx, userID, map[string]any{"description": "説明", "status": 1})
-		otherGoalID := insertGoalRow(t, tx, userID, nil)
-		taskID := insertTaskRow(t, tx, userID, goalID, map[string]any{
-			"priority": 5, "status": 2, "due_date": "2026-12-20",
-			"completed_at": time.Date(2026, 12, 19, 15, 0, 0, 0, time.UTC),
-		})
-		insertTaskRow(t, tx, userID, otherGoalID, nil)
-
-		got, err := application.NewGoalStore(tx).FindByIDAndUserID(t.Context(), goalID, userID)
-		if err != nil {
-			t.Fatalf("FindByIDAndUserID() error = %v", err)
-		}
-
-		g := got.Goal
-		if g.ID != goalID || g.Title != "目標" || g.Description == nil || *g.Description != "説明" ||
-			g.Status != application.GoalStatusInProgress || g.DueDate.String() != "2026/12/27" {
-			t.Errorf("Goal = %+v", g)
-		}
-		if !slices.Equal(taskIDs(got.Tasks), []uint{taskID}) {
-			t.Fatalf("Tasks = %v, want [%d]", taskIDs(got.Tasks), taskID)
-		}
-		task := got.Tasks[0]
-		if task.Priority != application.TaskRefPriorityVeryHigh || task.CompletedAt == nil ||
-			task.Status != application.TaskRefStatusCompleted || task.DueDate == nil ||
-			task.Title != "タスク" || task.Content != "内容" || task.UserID != userID {
-			t.Errorf("Task = %+v", task)
-		}
-	})
+	t.Run("本人の目標とタスク", assertFindOwnGoalWithTasks)
 
 	t.Run("他ユーザー", func(t *testing.T) {
 		tx := setupTx(t)
@@ -431,6 +401,38 @@ func TestGoalStore_FindByIDAndUserID(t *testing.T) {
 			}
 		}
 	})
+}
+
+func assertFindOwnGoalWithTasks(t *testing.T) {
+	tx := setupTx(t)
+	userID := insertStudent(t, tx)
+	goalID := insertGoalRow(t, tx, userID, map[string]any{"description": "説明", "status": 1})
+	otherGoalID := insertGoalRow(t, tx, userID, nil)
+	taskID := insertTaskRow(t, tx, userID, goalID, map[string]any{
+		"priority": 5, "status": 2, "due_date": "2026-12-20",
+		"completed_at": time.Date(2026, 12, 19, 15, 0, 0, 0, time.UTC),
+	})
+	insertTaskRow(t, tx, userID, otherGoalID, nil)
+
+	got, err := application.NewGoalStore(tx).FindByIDAndUserID(t.Context(), goalID, userID)
+	if err != nil {
+		t.Fatalf("FindByIDAndUserID() error = %v", err)
+	}
+
+	g := got.Goal
+	if g.ID != goalID || g.Title != "目標" || g.Description == nil || *g.Description != "説明" ||
+		g.Status != application.GoalStatusInProgress || g.DueDate.String() != "2026/12/27" {
+		t.Errorf("Goal = %+v", g)
+	}
+	if !slices.Equal(taskIDs(got.Tasks), []uint{taskID}) {
+		t.Fatalf("Tasks = %v, want [%d]", taskIDs(got.Tasks), taskID)
+	}
+	task := got.Tasks[0]
+	if task.Priority != application.TaskRefPriorityVeryHigh || task.CompletedAt == nil ||
+		task.Status != application.TaskRefStatusCompleted || task.DueDate == nil ||
+		task.Title != "タスク" || task.Content != "内容" || task.UserID != userID {
+		t.Errorf("Task = %+v", task)
+	}
 }
 
 // committedGoal は、別の接続から見えるようにコミットした目標を作り、テストの終了時に削除します。

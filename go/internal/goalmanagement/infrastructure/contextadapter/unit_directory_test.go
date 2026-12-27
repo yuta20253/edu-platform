@@ -24,9 +24,9 @@ func TestUnitDirectory_FindUnitsByIDs(t *testing.T) {
 		directory := contextadapter.NewUnitDirectory(curriculum.NewContext(db))
 
 		for _, ids := range [][]uint{nil, {}} {
-			got, err := directory.FindUnitsByIDs(t.Context(), ids)
-			if err != nil || len(got) != 0 {
-				t.Errorf("FindUnitsByIDs(%v) = %v, %v, want 空", ids, got, err)
+			got, findErr := directory.FindUnitsByIDs(t.Context(), ids)
+			if findErr != nil || len(got) != 0 {
+				t.Errorf("FindUnitsByIDs(%v) = %v, %v, want 空", ids, got, findErr)
 			}
 		}
 		if _, err = directory.FindUnitsByIDs(t.Context(), []uint{1}); err == nil {

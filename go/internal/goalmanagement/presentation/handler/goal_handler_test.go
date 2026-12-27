@@ -796,11 +796,11 @@ func assertDeleteInOneTx(t *testing.T) {
 		t.Fatalf("テストデータの作成に失敗しました: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := db.Exec("DELETE FROM goals WHERE id = ?", goalID).Error; err != nil {
-			t.Errorf("目標の削除に失敗しました: %v", err)
+		if delErr := db.Exec("DELETE FROM goals WHERE id = ?", goalID).Error; delErr != nil {
+			t.Errorf("目標の削除に失敗しました: %v", delErr)
 		}
-		if err := db.Exec("DELETE FROM users WHERE id = ?", e.userID).Error; err != nil {
-			t.Errorf("利用者の削除に失敗しました: %v", err)
+		if delErr := db.Exec("DELETE FROM users WHERE id = ?", e.userID).Error; delErr != nil {
+			t.Errorf("利用者の削除に失敗しました: %v", delErr)
 		}
 	})
 
