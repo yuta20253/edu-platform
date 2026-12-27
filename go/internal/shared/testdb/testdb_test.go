@@ -753,3 +753,75 @@ func requireColumnDefinitions(t *testing.T, db *gorm.DB, table string, want []us
 		}
 	}
 }
+
+func TestCreateTables_GoalTables(t *testing.T) {
+	db := openScratchDB(t)
+	// 参照先は呼び出しで指定しない。先に作られていなければ外部キーの定義でDDLが失敗する
+	testdb.CreateTables(t, db, testdb.TaskUnits)
+
+	for _, tt := range goalTables() {
+		t.Run(tt.table, func(t *testing.T) {
+			requireColumnDefinitions(t, db, tt.table, tt.columns)
+
+			uniques := mustUniqueIndexColumns(t, db, tt.table)
+			for _, want := range tt.uniques {
+				if !uniques[want] {
+					t.Errorf("%sの一意インデックス = %v, want %qを含む", tt.table, uniques, want)
+				}
+			}
+
+			if got := mustForeignKeys(t, db, tt.table); !maps.Equal(got, tt.fks) {
+				t.Errorf("%sの外部キー = %v, want %v", tt.table, got, tt.fks)
+			}
+		})
+	}
+}
+
+// goalTables は、Railsの db/schema.rb の目標・タスクのテーブルの定義です。
+func goalTables() []curriculumTable {
+	common := []usersColumn{
+		{column: "id", typ: "bigint"},
+		{column: "created_at", typ: "datetime(6)"},
+		{column: "updated_at", typ: "datetime(6)"},
+	}
+	deletedAt := usersColumn{column: "deleted_at", typ: "datetime(6)", null: true}
+
+	tables := []curriculumTable{
+		{table: "goals", columns: []usersColumn{
+			deletedAt,
+			{column: "user_id", typ: "bigint"},
+			{column: "title", typ: "varchar(255)"},
+			{column: "description", typ: "text", null: true},
+			{column: "due_date", typ: "date", null: true},
+			{column: "status", typ: "int", deflt: ptr("0")},
+		}, fks: map[string][2]string{"fk_rails_c5fd9c8a38": {"user_id", "users"}}},
+		{table: "tasks", columns: []usersColumn{
+			deletedAt,
+			{column: "user_id", typ: "bigint"},
+			{column: "goal_id", typ: "bigint", null: true},
+			{column: "title", typ: "varchar(100)"},
+			{column: "content", typ: "text"},
+			{column: "priority", typ: "int", deflt: ptr("3")},
+			{column: "due_date", typ: "date", null: true},
+			{column: "estimated_time", typ: "int", null: true},
+			{column: "status", typ: "int", deflt: ptr("0")},
+			{column: "memo", typ: "text", null: true},
+			{column: "completed_at", typ: "datetime(6)", null: true},
+		}, fks: map[string][2]string{
+			"fk_rails_4d2a9e4d7e": {"user_id", "users"},
+			"fk_rails_b118ee2886": {"goal_id", "goals"},
+		}},
+		{table: "task_units", columns: []usersColumn{
+			{column: "task_id", typ: "bigint"},
+			{column: "unit_id", typ: "bigint"},
+		}, uniques: []string{"task_id,unit_id"}, fks: map[string][2]string{
+			"fk_rails_6b97036463": {"task_id", "tasks"},
+			"fk_rails_0f875a0717": {"unit_id", "units"},
+		}},
+	}
+	for i := range tables {
+		tables[i].columns = append(tables[i].columns, common...)
+	}
+
+	return tables
+}
