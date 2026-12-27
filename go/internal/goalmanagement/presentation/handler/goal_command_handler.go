@@ -79,16 +79,20 @@ func (h *GoalHandler) UpdateGoal(c *gin.Context) {
 		return
 	}
 
+	before := *goal
 	if err = apply(goal, body.Title, body.Description, body.DueDate); err != nil {
 		_ = c.Error(err)
 
 		return
 	}
 
-	if err = h.goalStore.Update(ctx, goal); err != nil {
-		_ = c.Error(err)
+	// 内容が変わらない場合は書き込まず、updated_at を進めない
+	if !sameInput(before, *goal) {
+		if err = h.goalStore.Update(ctx, goal); err != nil {
+			_ = c.Error(err)
 
-		return
+			return
+		}
 	}
 
 	c.JSON(http.StatusOK, goal.ID)

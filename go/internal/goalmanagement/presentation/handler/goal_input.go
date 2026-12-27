@@ -83,3 +83,12 @@ func unjoin(err error) []error {
 
 	return []error{err}
 }
+
+// sameInput は、更新で入力する項目が a と b ですべて同じかを返します。
+// description は、nil と空文字列を別の値とします。
+func sameInput(a, b application.Goal) bool {
+	sameDescription := a.Description == nil && b.Description == nil ||
+		a.Description != nil && b.Description != nil && *a.Description == *b.Description
+
+	return a.Title == b.Title && sameDescription && a.DueDate.String() == b.DueDate.String()
+}
