@@ -710,6 +710,11 @@ func TestServer_Routes(t *testing.T) {
 		"GET /api/v1/high_schools/:id/grades",
 		"GET /api/v1/addresses",
 		"GET /api/v1/student/courses",
+		"GET /api/v1/student/goals",
+		"GET /api/v1/student/goals/:id",
+		"POST /api/v1/student/goals",
+		"PATCH /api/v1/student/goals/:id",
+		"DELETE /api/v1/student/goals/:id",
 	})
 }
 
@@ -969,7 +974,7 @@ func (s *testServer) protectedEndpoints(t *testing.T, targetID uint) []expectati
 func assertRejectsAnonymous(t *testing.T) {
 	s := newTestServer(t, "")
 
-	cases := s.protectedEndpoints(t, 1)
+	cases := append(s.protectedEndpoints(t, 1), goalEndpoints()...)
 	for i := range cases {
 		cases[i].want = http.StatusUnauthorized
 	}
@@ -1008,9 +1013,12 @@ func assertForbidsWithoutPermission(t *testing.T) {
 		{http.MethodGet, "/api/v1/me", "", http.StatusOK},
 		{http.MethodDelete, "/api/v1/user/logout", "", http.StatusOK},
 	})
-	s.expect(t, s.login(t, teacherEmail), []expectation{
-		{http.MethodPatch, target, body, http.StatusForbidden},
-	})
+	teacherCases := []expectation{{http.MethodPatch, target, body, http.StatusForbidden}}
+	for _, c := range goalEndpoints() {
+		c.want = http.StatusForbidden
+		teacherCases = append(teacherCases, c)
+	}
+	s.expect(t, s.login(t, teacherEmail), teacherCases)
 }
 
 const studentCoursesPath = "/api/v1/student/courses"
@@ -1165,4 +1173,142 @@ func assertCoursesRejected(t *testing.T) {
 			t.Errorf("role=%d: status = %d, body = %s", role, w.Code, w.Body.String())
 		}
 	}
+}
+
+const studentGoalsPath = "/api/v1/student/goals"
+
+const goalBodyJSON = `{"goal":{"title":"目標","description":"説明","due_date":"2026-12-27"}}`
+
+// goalEndpoints は、生徒向けの目標のエンドポイントです。
+func goalEndpoints() []expectation {
+	return []expectation{
+		{method: http.MethodGet, path: studentGoalsPath},
+		{method: http.MethodGet, path: studentGoalsPath + "/1"},
+		{method: http.MethodPost, path: studentGoalsPath, body: goalBodyJSON},
+		{method: http.MethodPatch, path: studentGoalsPath + "/1", body: goalBodyJSON},
+		{method: http.MethodDelete, path: studentGoalsPath + "/1"},
+	}
+}
+
+// goalServer は、目標の操作を確かめるためのサーバーと、生徒のトークンです。
+type goalServer struct {
+	*testServer
+	userID uint
+	token  string
+}
+
+func newGoalServer(t *testing.T) goalServer {
+	t.Helper()
+
+	testdb.CreateTables(t, testdb.Open(t), testdb.TaskUnits)
+
+	s := goalServer{testServer: newTestServer(t, "")}
+	id, email := s.account(t, studentRole)
+	s.userID = id
+	s.token = s.login(t, email)
+
+	return s
+}
+
+// createGoal は、目標を作成して、目標のパスと識別子を返します。
+func (s goalServer) createGoal(t *testing.T) (path string, id uint) {
+	t.Helper()
+
+	w := s.request(http.MethodPost, studentGoalsPath, goalBodyJSON, s.token)
+	requireCode(t, w, http.StatusCreated)
+	if err := json.Unmarshal(w.Body.Bytes(), &id); err != nil {
+		t.Fatalf("識別子の解析に失敗しました: %v（%s）", err, w.Body.String())
+	}
+
+	return fmt.Sprintf("%s/%d", studentGoalsPath, id), id
+}
+
+// addTask は、目標に status のタスクを1件と、その単元を用意して、単元の識別子を返します。
+func (s goalServer) addTask(t *testing.T, goalID uint, status int) uint {
+	t.Helper()
+
+	task := testdb.Insert(t, s.tx, testdb.Tasks, map[string]any{
+		"user_id": s.userID, "goal_id": goalID, "title": "タスク", "content": "内容",
+		"status": status,
+	})
+	subject := testdb.Insert(t, s.tx, testdb.Subjects,
+		map[string]any{"name": "教科" + testdb.Unique(t)})
+	course := testdb.Insert(t, s.tx, testdb.Courses,
+		map[string]any{"subject_id": subject, "level_name": "標準"})
+	unit := testdb.Insert(t, s.tx, testdb.Units,
+		map[string]any{"course_id": course, "unit_name": "方程式"})
+	testdb.Insert(t, s.tx, testdb.TaskUnits, map[string]any{"task_id": task, "unit_id": unit})
+
+	return unit
+}
+
+// requireBody は、GET の応答が200で、本文が parts をすべて含むことを確かめます。
+func (s goalServer) requireBody(t *testing.T, path string, parts ...string) {
+	t.Helper()
+
+	w := s.request(http.MethodGet, path, "", s.token)
+	requireCode(t, w, http.StatusOK)
+	for _, part := range parts {
+		if !strings.Contains(w.Body.String(), part) {
+			t.Errorf("GET %s: body = %s, want %s を含む", path, w.Body.String(), part)
+		}
+	}
+}
+
+func TestServer_Goals(t *testing.T) {
+	t.Run("他の生徒は404", assertOthersGoalNotFound)
+	t.Run("作成から削除まで", assertGoalLifecycle)
+	t.Run("再評価が反映される", assertGoalReevaluated)
+}
+
+func assertOthersGoalNotFound(t *testing.T) {
+	s := newGoalServer(t)
+	path, _ := s.createGoal(t)
+	_, email := s.account(t, studentRole)
+
+	s.expect(t, s.login(t, email), []expectation{
+		{http.MethodGet, path, "", http.StatusNotFound},
+		{http.MethodPatch, path, goalBodyJSON, http.StatusNotFound},
+		{http.MethodDelete, path, "", http.StatusNotFound},
+	})
+	s.requireBody(t, path, `"title":"目標"`)
+}
+
+func assertGoalLifecycle(t *testing.T) {
+	s := newGoalServer(t)
+	path, id := s.createGoal(t)
+	s.requireBody(t, studentGoalsPath, `"title":"目標"`, `"total_count":1`)
+	s.requireBody(t, path, `"due_date":"2026/12/27"`, `"tasks":[]`)
+
+	s.expect(t, s.token, []expectation{
+		{http.MethodPatch, path, `{"goal":{"title":"変更後","due_date":"2027-01-02"}}`,
+			http.StatusOK},
+	})
+	s.requireBody(t, path, `"title":"変更後"`, `"description":null`, `"due_date":"2027/01/02"`)
+
+	unit := s.addTask(t, id, 0)
+	s.requireBody(t, path, fmt.Sprintf(`"units":[{"id":%d,`, unit), `"unit_name":"方程式"`)
+
+	s.expect(t, s.token, []expectation{
+		{http.MethodDelete, path, "", http.StatusNoContent},
+		{http.MethodGet, path, "", http.StatusNotFound},
+		{http.MethodDelete, path, "", http.StatusNotFound},
+	})
+	s.requireBody(t, studentGoalsPath, `"goals":[]`, `"total_pages":0`)
+}
+
+func assertGoalReevaluated(t *testing.T) {
+	s := newGoalServer(t)
+	path, id := s.createGoal(t)
+	s.addTask(t, id, 2)
+
+	if _, err := s.app.goalManagementCtx.ReevaluateGoalStatus(t.Context(), id); err != nil {
+		t.Fatalf("ReevaluateGoalStatus() error = %v", err)
+	}
+
+	s.requireBody(t, path, `"status":"completed","due_date"`)
+	s.requireBody(t, studentGoalsPath, `"status":"completed","due_date"`)
+	s.expect(t, s.token, []expectation{
+		{http.MethodDelete, path, "", http.StatusUnprocessableEntity},
+	})
 }
