@@ -103,29 +103,17 @@ func (h *GoalHandler) DeleteGoal(c *gin.Context) {
 	}
 
 	id := request.ParseID(c.Param("id"))
-	if err := h.deleteInTx(c.Request.Context(), id, user.AccountID); err != nil {
-		_ = c.Error(toAppError(err))
+	err := gormtx.RunInTx(c.Request.Context(), h.db,
+		func(ctx context.Context, _ *gorm.DB) error {
+			return h.deleteLocked(ctx, id, user.AccountID)
+		})
+	if err != nil {
+		_ = c.Error(toAppError(fmt.Errorf("目標の削除処理に失敗しました: %w", err)))
 
 		return
 	}
 
 	c.Status(http.StatusNoContent)
-}
-
-// deleteInTx は、削除の可否の判定と削除を1つのトランザクションで行います。
-// トランザクションの開始・コミットの失敗は文言を付けて返し、内側の失敗はそのまま返します。
-func (h *GoalHandler) deleteInTx(ctx context.Context, id, userID uint) error {
-	var inner error
-	err := gormtx.RunInTx(ctx, h.db, func(ctx context.Context, _ *gorm.DB) error {
-		inner = h.deleteLocked(ctx, id, userID)
-
-		return inner
-	})
-	if err != nil && inner == nil {
-		return fmt.Errorf("目標の削除のトランザクションに失敗しました: %w", err)
-	}
-
-	return err
 }
 
 // deleteLocked は、目標とタスクの行をロックして、削除できる場合に削除します。
