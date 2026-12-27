@@ -57,7 +57,8 @@ func (h *GoalHandler) UpdateGoal(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
-	found, err := h.goalStore.FindByIDAndUserID(ctx, request.ParseID(c.Param("id")), user.AccountID)
+	id := request.ParseID(c.Param("id"))
+	goal, err := h.goalStore.FindSummaryByIDAndUserID(ctx, id, user.AccountID)
 	if err != nil {
 		_ = c.Error(toAppError(err))
 
@@ -77,7 +78,6 @@ func (h *GoalHandler) UpdateGoal(c *gin.Context) {
 		return
 	}
 
-	goal := found.Goal
 	if err = apply(goal, body.Title, body.Description, body.DueDate); err != nil {
 		_ = c.Error(err)
 
