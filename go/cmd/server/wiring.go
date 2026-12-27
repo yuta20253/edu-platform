@@ -9,9 +9,11 @@ import (
 
 	"github.com/yuta20253/edu-platform/go/internal/authentication"
 	"github.com/yuta20253/edu-platform/go/internal/curriculum"
+	"github.com/yuta20253/edu-platform/go/internal/goalmanagement"
 	"github.com/yuta20253/edu-platform/go/internal/masterdata"
 	"github.com/yuta20253/edu-platform/go/internal/profile"
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
+	"github.com/yuta20253/edu-platform/go/internal/taskmanagement"
 	"github.com/yuta20253/edu-platform/go/internal/teacherpermission"
 	"github.com/yuta20253/edu-platform/go/internal/user"
 )
@@ -31,6 +33,7 @@ type app struct {
 	profileCtx           *profile.Context
 	authCtx              *authentication.Context
 	curriculumCtx        *curriculum.Context
+	goalManagementCtx    *goalmanagement.Context
 }
 
 // assemble は、各 Context を組み立てます。
@@ -62,6 +65,12 @@ func assemble(cfg *config.Config, logger *slog.Logger, db *gorm.DB) (*app, error
 	issuer.issuer = authCtx
 	reader.getter = authCtx
 
+	curriculumCtx := curriculum.NewContext(db)
+	taskManagementCtx := taskmanagement.NewContext(db)
+	goalManagementCtx := goalmanagement.NewContext(
+		db, newGoalTaskDirectory(taskManagementCtx), curriculumCtx,
+	)
+
 	return &app{
 		enforcer:             enforcer,
 		masterDataCtx:        masterDataCtx,
@@ -69,7 +78,8 @@ func assemble(cfg *config.Config, logger *slog.Logger, db *gorm.DB) (*app, error
 		teacherPermissionCtx: teacherPermissionCtx,
 		profileCtx:           profileCtx,
 		authCtx:              authCtx,
-		curriculumCtx:        curriculum.NewContext(db),
+		curriculumCtx:        curriculumCtx,
+		goalManagementCtx:    goalManagementCtx,
 	}, nil
 }
 

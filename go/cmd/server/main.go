@@ -219,6 +219,7 @@ func newRouter(logger *slog.Logger, a *app) *gin.Engine {
 	a.teacherPermissionCtx.RegisterRoutes(api, auth, middleware.RequireRole(a.enforcer))
 	a.authCtx.RegisterRoutes(api, auth)
 	a.curriculumCtx.RegisterRoutes(api, auth, middleware.RequireRole(a.enforcer))
+	a.goalManagementCtx.RegisterRoutes(api, auth, middleware.RequireRole(a.enforcer))
 
 	return router
 }
