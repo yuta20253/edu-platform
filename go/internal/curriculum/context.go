@@ -37,6 +37,7 @@ func (c *Context) RegisterRoutes(
 }
 
 // ExistsAllUnits は、unitIDs の単元がすべて存在するかを返します。空の場合は true です。
+// unitIDs に重複があると false になります。
 func (c *Context) ExistsAllUnits(ctx context.Context, unitIDs []uint) (bool, error) {
 	return c.svc.ExistsAllUnits(ctx, unitIDs)
 }

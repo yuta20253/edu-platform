@@ -8,7 +8,7 @@ import (
 )
 
 // ExistsAllUnits は、unitIDs の単元がすべて存在するかを返します。論理削除済みも存在するとみなします。
-// 空の場合は true です。
+// 空の場合は true です。unitIDs に重複があると false になります。
 func (s *Service) ExistsAllUnits(ctx context.Context, unitIDs []uint) (bool, error) {
 	if len(unitIDs) == 0 {
 		return true, nil
