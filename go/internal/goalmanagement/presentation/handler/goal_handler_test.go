@@ -909,3 +909,53 @@ func TestGoalHandler_InternalErrors(t *testing.T) {
 		}
 	})
 }
+
+// deleteError は、ctx で削除を呼び、Handlerが登録したエラーを返します。
+func (e *env) deleteError(ctx context.Context, id uint) error {
+	e.t.Helper()
+
+	var got error
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		user := currentuser.User{AccountID: e.userID, Role: "student"}
+		c.Request = c.Request.WithContext(currentuser.WithUser(c.Request.Context(), user))
+		c.Next()
+		if last := c.Errors.Last(); last != nil {
+			got = last.Err
+		}
+	})
+	h := handler.NewGoalHandler(e.db, application.NewGoalStore(e.db), e.tasks, e.units)
+	router.DELETE(goalsPath+"/:id", h.DeleteGoal)
+	req := httptest.NewRequestWithContext(ctx, http.MethodDelete, goalPath(id), nil)
+	router.ServeHTTP(httptest.NewRecorder(), req)
+
+	return got
+}
+
+func TestGoalHandler_DeleteGoalErrorWrapping(t *testing.T) {
+	const message = "目標の削除のトランザクションに失敗しました"
+
+	t.Run("開始の失敗", func(t *testing.T) {
+		e := newEnvOn(t, openGoalDB(t))
+		e.userID = 1
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		err := e.deleteError(ctx, 1)
+
+		if !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), message) {
+			t.Errorf("error = %v, want %q で始まる context.Canceled", err, message)
+		}
+	})
+
+	t.Run("内側の失敗はそのまま", func(t *testing.T) {
+		e := newEnv(t)
+		goalID := e.goal(e.userID, nil)
+		e.tasks.err = errors.New("失敗")
+
+		if err := e.deleteError(t.Context(), goalID); !errors.Is(err, e.tasks.err) ||
+			strings.Contains(err.Error(), message) {
+			t.Errorf("error = %v, want %v", err, e.tasks.err)
+		}
+	})
+}

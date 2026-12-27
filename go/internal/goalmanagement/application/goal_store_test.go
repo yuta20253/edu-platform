@@ -826,3 +826,62 @@ func TestGoalStore_Errors(t *testing.T) {
 		}
 	}
 }
+
+// TestGoalStore_WriteErrors は、書き込みの失敗が、開始の失敗もクエリの失敗も、
+// 操作の分かる文言を1回だけ付けて返ることを確かめます。
+func TestGoalStore_WriteErrors(t *testing.T) {
+	goal := &application.Goal{ID: 1, UserID: 1, Title: "目標"}
+	operations := []struct {
+		name, message string
+		call          func(context.Context, *application.GoalStore) error
+	}{
+		{"Create", "目標の作成に失敗しました", func(ctx context.Context, s *application.GoalStore) error {
+			return s.Create(ctx, &application.Goal{UserID: 1, Title: "目標"})
+		}},
+		{"Update", "目標の更新に失敗しました", func(ctx context.Context, s *application.GoalStore) error {
+			return s.Update(ctx, goal)
+		}},
+		{"UpdateStatus", "目標の状態の更新に失敗しました",
+			func(ctx context.Context, s *application.GoalStore) error {
+				return s.UpdateStatus(ctx, 1, application.GoalStatusCompleted)
+			}},
+		{"SoftDelete", "目標の削除に失敗しました",
+			func(ctx context.Context, s *application.GoalStore) error {
+				return s.SoftDelete(ctx, 1)
+			}},
+	}
+	requireWrapped := func(t *testing.T, err, want error, message string) {
+		t.Helper()
+
+		if !errors.Is(err, want) || strings.Count(err.Error(), message) != 1 {
+			t.Errorf("error = %v, want %q を1回だけ含む %v", err, message, want)
+		}
+	}
+
+	for _, op := range operations {
+		t.Run(op.name+"の開始の失敗", func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+
+			err := op.call(ctx, application.NewGoalStore(openGoalDB(t)))
+
+			requireWrapped(t, err, context.Canceled, op.message)
+		})
+
+		t.Run(op.name+"のクエリの失敗", func(t *testing.T) {
+			db := openGoalDB(t)
+			want := errors.New("クエリの失敗")
+			fail := func(d *gorm.DB) { _ = d.AddError(want) }
+			err := errors.Join(
+				db.Callback().Create().Before("gorm:create").Register("test:fail", fail),
+				db.Callback().Update().Before("gorm:update").Register("test:fail", fail))
+			if err != nil {
+				t.Fatalf("コールバックの登録に失敗しました: %v", err)
+			}
+
+			err = op.call(t.Context(), application.NewGoalStore(db))
+
+			requireWrapped(t, err, want, op.message)
+		})
+	}
+}
