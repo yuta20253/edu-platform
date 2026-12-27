@@ -24,7 +24,7 @@ type DueDate struct {
 }
 
 // NewDueDate は、入力の文字列から DueDate を作ります。前後の空白は除きます。
-// 空白だけの入力は未設定です。受け付けない形と実在しない日付は ErrInvalidDueDate です。
+// 空白だけの入力は未設定です。受け付けない形、実在しない日付、年0は ErrInvalidDueDate です。
 func NewDueDate(raw string) (DueDate, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -51,7 +51,8 @@ func NewDueDate(raw string) (DueDate, error) {
 
 	year, month, day := parts[0], time.Month(parts[1]), parts[2]
 	date := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
-	if date.Year() != year || date.Month() != month || date.Day() != day {
+	// 年0は date 型の列に書き込めない
+	if year < 1 || date.Year() != year || date.Month() != month || date.Day() != day {
 		return DueDate{}, ErrInvalidDueDate
 	}
 
