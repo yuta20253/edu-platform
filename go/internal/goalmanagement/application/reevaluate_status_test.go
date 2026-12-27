@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -62,7 +63,9 @@ func assertReevaluateUpdates(t *testing.T) {
 
 func assertReevaluateSkips(t *testing.T) {
 	tx := setupTx(t)
-	goalID := insertGoalRow(t, tx, insertStudent(t, tx), map[string]any{"status": 1})
+	past := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	goalID := insertGoalRow(t, tx, insertStudent(t, tx),
+		map[string]any{"status": 1, "updated_at": past})
 	recorded, sqls := recordSQL(tx)
 	tasks := &stubTaskDirectory{statuses: application.TaskStatusSet{"in_progress"}}
 
@@ -73,6 +76,9 @@ func assertReevaluateSkips(t *testing.T) {
 	}
 	if n := countContaining(*sqls, "UPDATE"); n != 0 {
 		t.Errorf("UPDATE のクエリ = %d回, want 0（%q）", n, *sqls)
+	}
+	if row := readGoalRow(t, tx, goalID); !row.UpdatedAt.Equal(past) {
+		t.Errorf("updated_at = %v, want %v", row.UpdatedAt, past)
 	}
 }
 

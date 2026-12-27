@@ -740,8 +740,12 @@ func TestGoalStore_UpdateStatus(t *testing.T) {
 		t.Errorf("status = %d, want 2", after.Status)
 	}
 	if after.Title != before.Title || *after.Description != *before.Description ||
-		!after.DueDate.Equal(*before.DueDate) || !after.UpdatedAt.Equal(before.UpdatedAt) {
-		t.Errorf("status 以外が変わっています: %+v → %+v", before, after)
+		!after.DueDate.Equal(*before.DueDate) || after.UserID != before.UserID ||
+		after.DeletedAt != nil {
+		t.Errorf("status と updated_at 以外が変わっています: %+v → %+v", before, after)
+	}
+	if !after.UpdatedAt.After(before.UpdatedAt) {
+		t.Errorf("updated_at = %v, want %v より後", after.UpdatedAt, before.UpdatedAt)
 	}
 }
 
