@@ -789,7 +789,7 @@ func assertDeleteNotFound(t *testing.T) {
 	}
 }
 
-// assertDeleteInOneTx は、タスクの状態の参照と削除が、同じトランザクションの接続で行われることを
+// assertDeleteInOneTx は、目標の行のロック・タスクの状態の参照・削除が、同じトランザクションの接続で行われることを
 // 確かめます。
 func assertDeleteInOneTx(t *testing.T) {
 	db := openGoalDB(t)
@@ -815,7 +815,16 @@ func assertDeleteInOneTx(t *testing.T) {
 		}
 	})
 
-	var findPool, updatePool gorm.ConnPool
+	var lockPool, findPool, updatePool gorm.ConnPool
+	err = db.Callback().Query().After("gorm:query").Register("test:lock_pool", func(d *gorm.DB) {
+		query := d.Statement.SQL.String()
+		if strings.Contains(query, "`goals`") && strings.Contains(query, "FOR UPDATE") {
+			lockPool = d.Statement.ConnPool
+		}
+	})
+	if err != nil {
+		t.Fatalf("コールバックの登録に失敗しました: %v", err)
+	}
 	e.tasks.onFind = func(ctx context.Context) {
 		findPool = gormtx.DBFromContext(ctx, db).Statement.ConnPool
 	}
@@ -828,9 +837,10 @@ func assertDeleteInOneTx(t *testing.T) {
 
 	requireResponse(t, e.request(http.MethodDelete, goalPath(goalID), ""), http.StatusNoContent, "")
 
-	if _, ok := findPool.(gorm.TxCommitter); !ok || findPool != updatePool {
-		t.Errorf("接続 = %T(%p)・%T(%p), want 同じトランザクション",
-			findPool, findPool, updatePool, updatePool)
+	_, inTx := updatePool.(gorm.TxCommitter)
+	if !inTx || lockPool != updatePool || findPool != updatePool {
+		t.Errorf("接続 = ロック %p・参照 %p・削除 %T(%p), want 同じトランザクション",
+			lockPool, findPool, updatePool, updatePool)
 	}
 }
 
