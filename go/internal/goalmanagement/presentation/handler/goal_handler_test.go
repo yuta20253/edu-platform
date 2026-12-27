@@ -706,14 +706,25 @@ func assertUpdateInvalidDate(t *testing.T) {
 func assertUpdateOthers(t *testing.T) {
 	e := newEnv(t)
 	others := e.goal(e.student(), nil)
-
-	for _, body := range []string{`{}`, `{`, `{"goal":{"title":"変更後","due_date":"2027-01-01"}}`} {
-		requireResponse(t, e.request(http.MethodPatch, goalPath(others), body),
-			http.StatusNotFound, `{"errors":["目標が見つかりません"]}`)
+	deleted := e.goal(e.userID, map[string]any{"deleted_at": time.Now().UTC()})
+	paths := []string{
+		goalPath(others), goalPath(deleted), goalPath(0),
+		goalsPath + "/abc", goalsPath + "/-1", goalsPath + "/99999999999999999999",
 	}
 
-	if row := e.row(others); row.Title != "目標" {
-		t.Errorf("row = %+v, want 変更なし", row)
+	for _, path := range paths {
+		for _, body := range []string{
+			`{}`, `{`, `{"goal":{"title":"変更後","due_date":"2027-01-01"}}`,
+		} {
+			requireResponse(t, e.request(http.MethodPatch, path, body),
+				http.StatusNotFound, `{"errors":["目標が見つかりません"]}`)
+		}
+	}
+
+	for _, id := range []uint{others, deleted} {
+		if row := e.row(id); row.Title != "目標" {
+			t.Errorf("row = %+v, want 変更なし", row)
+		}
 	}
 }
 
