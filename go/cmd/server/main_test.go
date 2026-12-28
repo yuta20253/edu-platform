@@ -715,6 +715,10 @@ func TestServer_Routes(t *testing.T) {
 		"POST /api/v1/student/goals",
 		"PATCH /api/v1/student/goals/:id",
 		"DELETE /api/v1/student/goals/:id",
+		"GET /api/v1/student/tasks",
+		"GET /api/v1/student/tasks/:id",
+		"POST /api/v1/student/tasks",
+		"PATCH /api/v1/student/tasks/:id",
 	})
 }
 
@@ -975,6 +979,7 @@ func assertRejectsAnonymous(t *testing.T) {
 	s := newTestServer(t, "")
 
 	cases := append(s.protectedEndpoints(t, 1), goalEndpoints()...)
+	cases = append(cases, taskEndpoints()...)
 	for i := range cases {
 		cases[i].want = http.StatusUnauthorized
 	}
@@ -1019,6 +1024,12 @@ func assertForbidsWithoutPermission(t *testing.T) {
 		teacherCases = append(teacherCases, c)
 	}
 	s.expect(t, s.login(t, teacherEmail), teacherCases)
+
+	tasks := taskEndpoints()
+	for i := range tasks {
+		tasks[i].want = http.StatusForbidden
+	}
+	s.expect(t, s.login(t, teacherEmail), tasks)
 }
 
 const studentCoursesPath = "/api/v1/student/courses"
@@ -1311,4 +1322,127 @@ func assertGoalReevaluated(t *testing.T) {
 	s.expect(t, s.token, []expectation{
 		{http.MethodDelete, path, "", http.StatusUnprocessableEntity},
 	})
+}
+
+const studentTasksPath = "/api/v1/student/tasks"
+
+// taskBodyJSON は、goalID の目標に unitID の単元を紐づけるタスクの本文です。
+func taskBodyJSON(goalID, unitID uint) string {
+	return fmt.Sprintf(`{"task":{"goal_id":%d,"title":"タスク","content":"内容",`+
+		`"priority":"high","due_date":"2026-12-20","unit_ids":[%d]}}`, goalID, unitID)
+}
+
+// taskEndpoints は、生徒向けのタスクのエンドポイントです。
+func taskEndpoints() []expectation {
+	return []expectation{
+		{method: http.MethodGet, path: studentTasksPath},
+		{method: http.MethodGet, path: studentTasksPath + "/1"},
+		{method: http.MethodPost, path: studentTasksPath, body: taskBodyJSON(1, 1)},
+		{method: http.MethodPatch, path: studentTasksPath + "/1", body: taskBodyJSON(1, 1)},
+	}
+}
+
+// taskServer は、目標に紐づくタスクを1件作成した状態のサーバーです。
+type taskServer struct {
+	goalServer
+	goalPath, taskPath   string
+	goalID, taskID, unit uint
+}
+
+func newTaskServer(t *testing.T) taskServer {
+	t.Helper()
+
+	testdb.CreateTables(t, testdb.Open(t), testdb.QuestionHistories)
+
+	s := taskServer{goalServer: newGoalServer(t)}
+	s.goalPath, s.goalID = s.createGoal(t)
+	subject := testdb.Insert(t, s.tx, testdb.Subjects,
+		map[string]any{"name": "教科" + testdb.Unique(t)})
+	course := testdb.Insert(t, s.tx, testdb.Courses,
+		map[string]any{"subject_id": subject, "level_name": "標準"})
+	s.unit = testdb.Insert(t, s.tx, testdb.Units,
+		map[string]any{"course_id": course, "unit_name": "方程式"})
+
+	s.expect(t, s.token, []expectation{
+		{http.MethodPost, studentTasksPath, taskBodyJSON(s.goalID, s.unit), http.StatusCreated},
+	})
+	s.taskID = s.listedTaskID(t)
+	s.taskPath = fmt.Sprintf("%s/%d", studentTasksPath, s.taskID)
+
+	return s
+}
+
+// listedTaskID は、一覧に1件だけあるタスクの識別子を返します。
+func (s taskServer) listedTaskID(t *testing.T) uint {
+	t.Helper()
+
+	w := s.request(http.MethodGet, studentTasksPath, "", s.token)
+	requireCode(t, w, http.StatusOK)
+
+	var body struct {
+		Tasks []struct {
+			ID uint `json:"id"`
+		} `json:"tasks"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || len(body.Tasks) != 1 {
+		t.Fatalf("一覧の解析に失敗しました: %v（%s）", err, w.Body.String())
+	}
+
+	return body.Tasks[0].ID
+}
+
+func TestServer_TaskFlow(t *testing.T) {
+	t.Run("作成から更新まで", assertTaskLifecycle)
+	t.Run("他の生徒は404", assertOthersTaskNotFound)
+	t.Run("着手の反映", assertTaskStartReflected)
+	t.Run("目標の再評価", assertTaskStartReevaluatesGoal)
+}
+
+func assertTaskLifecycle(t *testing.T) {
+	s := newTaskServer(t)
+	s.requireBody(t, studentTasksPath, `"unit_name":"方程式"`, `"total_count":1`)
+	s.requireBody(t, s.taskPath, `"title":"タスク"`, `"due_date":"2026/12/20"`,
+		`"subject_name":"教科`, `"started":false`)
+	s.requireBody(t, s.goalPath, `"unit_name":"方程式"`)
+
+	s.expect(t, s.token, []expectation{
+		{http.MethodPatch, s.taskPath, `{"task":{"title":"変更後","content":"内容",` +
+			`"priority":"low","due_date":"2026-12-21","unit_ids":[]}}`, http.StatusOK},
+	})
+	s.requireBody(t, s.taskPath, `"title":"変更後"`, `"priority":"low"`,
+		`"due_date":"2026/12/21"`, `"units":[]`)
+}
+
+func assertOthersTaskNotFound(t *testing.T) {
+	s := newTaskServer(t)
+	_, email := s.account(t, studentRole)
+
+	s.expect(t, s.login(t, email), []expectation{
+		{http.MethodGet, s.taskPath, "", http.StatusNotFound},
+		{http.MethodPatch, s.taskPath, taskBodyJSON(s.goalID, s.unit), http.StatusNotFound},
+	})
+	s.requireBody(t, s.taskPath, `"title":"タスク"`)
+}
+
+func assertTaskStartReflected(t *testing.T) {
+	s := newTaskServer(t)
+	s.requireBody(t, s.taskPath, `"status":"not_started"`)
+
+	if _, err := s.app.taskManagementCtx.StartTask(t.Context(), s.taskID); err != nil {
+		t.Fatalf("StartTask() error = %v", err)
+	}
+
+	s.requireBody(t, studentTasksPath, `"status":"in_progress"`)
+	s.requireBody(t, s.taskPath, `"status":"in_progress"`)
+}
+
+func assertTaskStartReevaluatesGoal(t *testing.T) {
+	s := newTaskServer(t)
+	s.requireBody(t, s.goalPath, `"status":"not_started","due_date"`)
+
+	if _, err := s.app.taskManagementCtx.StartTask(t.Context(), s.taskID); err != nil {
+		t.Fatalf("StartTask() error = %v", err)
+	}
+
+	s.requireBody(t, s.goalPath, `"status":"in_progress","due_date"`)
 }
