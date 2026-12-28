@@ -31,14 +31,32 @@ type fakeGoals struct {
 	owned   bool
 	dueDate *time.Time
 	err     error
+	dueErr  error
+	// onCall は、呼び出しのたびに実行します。
+	onCall func(ctx context.Context)
+	// calls は、問い合わせた目標の識別子です。
+	calls []uint
 }
 
-func (f *fakeGoals) IsOwnedByUser(context.Context, uint, uint) (bool, error) {
+func (f *fakeGoals) record(ctx context.Context, goalID uint) {
+	f.calls = append(f.calls, goalID)
+	if f.onCall != nil {
+		f.onCall(ctx)
+	}
+}
+
+func (f *fakeGoals) IsOwnedByUser(ctx context.Context, goalID, _ uint) (bool, error) {
+	f.record(ctx, goalID)
+
 	return f.owned, f.err
 }
 
-func (f *fakeGoals) FindDueDate(context.Context, uint, uint) (*time.Time, bool, error) {
-	return f.dueDate, f.owned, f.err
+func (f *fakeGoals) FindDueDate(
+	ctx context.Context, goalID, _ uint,
+) (*time.Time, bool, error) {
+	f.record(ctx, goalID)
+
+	return f.dueDate, f.owned, f.dueErr
 }
 
 // fakeUnits は、呼び出しを記録して、要求された識別子の単元を返す UnitDirectory です。
@@ -106,7 +124,7 @@ func openTaskDB(t *testing.T) *gorm.DB {
 // newHandler は、db を使う Handler を返します。
 func (e *env) newHandler(db *gorm.DB) *handler.TaskHandler {
 	return handler.NewTaskHandler(
-		application.NewTaskStore(db), application.NewTaskUnitLinkStore(db),
+		db, application.NewTaskStore(db), application.NewTaskUnitLinkStore(db),
 		application.NewTaskUnitRelationPolicy(), e.goals, e.units, e.started)
 }
 
@@ -125,6 +143,8 @@ func newRouter(h *handler.TaskHandler, operator *uint) *gin.Engine {
 	})
 	router.GET(tasksPath, h.ListTasks)
 	router.GET(tasksPath+"/:id", h.ShowTask)
+	router.POST(tasksPath, h.CreateTask)
+	router.PATCH(tasksPath+"/:id", h.UpdateTask)
 
 	return router
 }
