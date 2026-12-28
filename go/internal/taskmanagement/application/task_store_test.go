@@ -240,7 +240,7 @@ func (e storeEnv) task(userID uint, values map[string]any) uint {
 	return testdb.Insert(e.t, e.tx, testdb.Tasks, row)
 }
 
-// unit は、単元を作ります。
+// insertUnit は、単元を作ります。
 func insertUnit(t *testing.T, tx *gorm.DB) uint {
 	t.Helper()
 
@@ -399,38 +399,42 @@ func TestTaskStore_FindByUserID(t *testing.T) {
 		e.requireFound(nil, 1, 10, 1, alive)
 	})
 
-	t.Run("ページネーション", func(t *testing.T) {
-		e := newStoreEnv(t)
-		ids := []uint{e.task(e.userID, nil), e.task(e.userID, nil), e.task(e.userID, nil)}
-		e.task(e.userID, map[string]any{"status": 2})
-		e.requireFound(nil, 1, 2, 3, ids[0], ids[1])
-		e.requireFound(nil, 2, 2, 3, ids[2])
-		e.requireFound(nil, 3, 2, 3)
-		e.requireFound(nil, math.MaxInt, 100, 3)
-	})
+	t.Run("ページネーション", assertFindByUserIDPaginates)
 
 	t.Run("単元の一括取得", assertFindByUserIDPreloadsUnits)
 
-	t.Run("接続に失敗するとエラー", func(t *testing.T) {
-		store := application.NewTaskStore(closedDB(t))
-		if _, _, err := store.FindByUserID(t.Context(), 1, nil, 1, 5); err == nil {
-			t.Error("FindByUserID() error = nil, want error")
-		}
-		if _, err := store.FindByID(t.Context(), 1); err == nil ||
-			errors.Is(err, application.ErrTaskNotFound) {
-			t.Errorf("FindByID() error = %v, want 接続のエラー", err)
-		}
-		if _, err := store.FindByIDAndUserID(t.Context(), 1, 1); err == nil {
-			t.Error("FindByIDAndUserID() error = nil, want error")
-		}
-		_, err := store.FindByUserIDAndDueDateRange(t.Context(), 1, date(1, 1), date(1, 2))
-		if err == nil {
-			t.Error("FindByUserIDAndDueDateRange() error = nil, want error")
-		}
-		if _, err := store.CountStats(t.Context(), application.TaskCountCondition{}); err == nil {
-			t.Error("CountStats() error = nil, want error")
-		}
-	})
+	t.Run("接続に失敗するとエラー", assertTaskStoreReadsFail)
+}
+
+func assertFindByUserIDPaginates(t *testing.T) {
+	e := newStoreEnv(t)
+	ids := []uint{e.task(e.userID, nil), e.task(e.userID, nil), e.task(e.userID, nil)}
+	e.task(e.userID, map[string]any{"status": 2})
+	e.requireFound(nil, 1, 2, 3, ids[0], ids[1])
+	e.requireFound(nil, 2, 2, 3, ids[2])
+	e.requireFound(nil, 3, 2, 3)
+	e.requireFound(nil, math.MaxInt, 100, 3)
+}
+
+func assertTaskStoreReadsFail(t *testing.T) {
+	store := application.NewTaskStore(closedDB(t))
+	if _, _, err := store.FindByUserID(t.Context(), 1, nil, 1, 5); err == nil {
+		t.Error("FindByUserID() error = nil, want error")
+	}
+	if _, err := store.FindByID(t.Context(), 1); err == nil ||
+		errors.Is(err, application.ErrTaskNotFound) {
+		t.Errorf("FindByID() error = %v, want 接続のエラー", err)
+	}
+	if _, err := store.FindByIDAndUserID(t.Context(), 1, 1); err == nil {
+		t.Error("FindByIDAndUserID() error = nil, want error")
+	}
+	_, err := store.FindByUserIDAndDueDateRange(t.Context(), 1, date(1, 1), date(1, 2))
+	if err == nil {
+		t.Error("FindByUserIDAndDueDateRange() error = nil, want error")
+	}
+	if _, err := store.CountStats(t.Context(), application.TaskCountCondition{}); err == nil {
+		t.Error("CountStats() error = nil, want error")
+	}
 }
 
 // closedDB は、閉じた接続を返します。
