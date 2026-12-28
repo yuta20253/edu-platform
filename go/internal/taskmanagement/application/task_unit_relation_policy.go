@@ -1,5 +1,7 @@
 package application
 
+import "maps"
+
 // TaskUnitRelationPolicy は、タスクに紐づく単元を指定の集合へ合わせてよいかを判定します。
 type TaskUnitRelationPolicy struct{}
 
@@ -25,11 +27,9 @@ func (p *TaskUnitRelationPolicy) Decide(
 
 // difference は、a にあって b に無い識別子を返します。
 func difference(a, b UnitIDSet) UnitIDSet {
-	diff := UnitIDSet{}
-	for id := range a {
-		if _, ok := b[id]; !ok {
-			diff[id] = struct{}{}
-		}
+	diff := maps.Clone(a)
+	for id := range b {
+		delete(diff, id)
 	}
 
 	return diff

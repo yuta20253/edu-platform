@@ -39,17 +39,21 @@ func NewTaskDetailResponse(
 			continue
 		}
 		_, isStarted := started[id]
-		res.Units = append(res.Units, UnitDetailResponse{
-			ID: u.ID, CourseID: u.CourseID, UnitName: u.UnitName, Started: isStarted,
-			Course: CourseDetailResponse{
-				CourseResponse: CourseResponse{
-					ID: u.CourseID, LevelNumber: u.CourseLevelNumber,
-					LevelName: u.CourseLevelName,
-				},
-				SubjectName: u.CourseSubjectName,
-			},
-		})
+		res.Units = append(res.Units, newUnitDetailResponse(u, isStarted))
 	}
 
 	return res
+}
+
+func newUnitDetailResponse(u application.UnitRef, started bool) UnitDetailResponse {
+	return UnitDetailResponse{
+		ID:       u.ID,
+		CourseID: u.CourseID,
+		UnitName: u.UnitName,
+		Course: CourseDetailResponse{
+			CourseResponse: newCourseResponse(u),
+			SubjectName:    u.CourseSubjectName,
+		},
+		Started: started,
+	}
 }

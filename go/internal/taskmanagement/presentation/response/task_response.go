@@ -90,9 +90,7 @@ func newTaskResponse(
 		}
 		res.Units = append(res.Units, UnitResponse{
 			ID: u.ID, CourseID: u.CourseID, UnitName: u.UnitName,
-			Course: CourseResponse{
-				ID: u.CourseID, LevelNumber: u.CourseLevelNumber, LevelName: u.CourseLevelName,
-			},
+			Course: newCourseResponse(u),
 		})
 	}
 
@@ -125,6 +123,15 @@ func unitsByID(units []application.UnitRef) map[uint]application.UnitRef {
 	}
 
 	return byID
+}
+
+// newCourseResponse は、単元が属するコースを作ります。
+func newCourseResponse(u application.UnitRef) CourseResponse {
+	return CourseResponse{
+		ID:          u.CourseID,
+		LevelNumber: u.CourseLevelNumber,
+		LevelName:   u.CourseLevelName,
+	}
 }
 
 // formatDate は、t の日付を返します。nil の場合は nil です。
