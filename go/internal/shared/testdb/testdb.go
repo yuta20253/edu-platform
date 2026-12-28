@@ -56,6 +56,12 @@ const (
 	QuestionHints Table = "question_hints"
 	// QuestionExplanations は question_explanations テーブルです。
 	QuestionExplanations Table = "question_explanations"
+	// Goals は goals テーブルです。
+	Goals Table = "goals"
+	// Tasks は tasks テーブルです。
+	Tasks Table = "tasks"
+	// TaskUnits は task_units テーブルです。
+	TaskUnits Table = "task_units"
 )
 
 // RequireDSN は、環境変数 TEST_DATABASE_DSN を返します。
@@ -279,6 +285,12 @@ func definition(t testing.TB, table Table) (string, []Table) {
 		return teacherPermissionsDDL, []Table{Users}
 	case Subjects, Courses, Units, Questions, QuestionChoices, QuestionHints, QuestionExplanations:
 		return curriculumDefinition(table)
+	case Goals:
+		return goalsDDL, []Table{Users}
+	case Tasks:
+		return tasksDDL, []Table{Users, Goals}
+	case TaskUnits:
+		return taskUnitsDDL, []Table{Units, Tasks}
 	default:
 		t.Fatalf("テーブル%sの定義がありません", table)
 

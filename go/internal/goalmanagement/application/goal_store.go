@@ -1,0 +1,138 @@
+package application
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
+)
+
+// GoalStore は、目標の永続化を担います。
+type GoalStore struct {
+	db *gorm.DB
+}
+
+// NewGoalStore は GoalStore を返します。
+func NewGoalStore(db *gorm.DB) *GoalStore {
+	return &GoalStore{db: db}
+}
+
+// FindByUserID は、利用者の目標を期限日、識別子の昇順で、紐づくタスクとともに返します。
+// 2つ目の戻り値は総件数です。page は1から始まります。
+func (s *GoalStore) FindByUserID(
+	ctx context.Context, userID uint, page, perPage int,
+) ([]GoalWithTasks, int64, error) {
+	db := gormtx.DBFromContext(ctx, s.db)
+
+	var goals []Goal
+	err := db.Where("user_id = ?", userID).Order("due_date, id").
+		Limit(perPage).Offset(pageOffset(page, perPage)).Find(&goals).Error
+	if err != nil {
+		return nil, 0, fmt.Errorf("目標の一覧の取得に失敗しました: %w", err)
+	}
+
+	withTasks, err := attachTasks(db, goals)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	var total int64
+	if err = db.Model(&Goal{}).Where("user_id = ?", userID).Count(&total).Error; err != nil {
+		return nil, 0, fmt.Errorf("目標の件数の取得に失敗しました: %w", err)
+	}
+
+	return withTasks, total, nil
+}
+
+// pageOffset は、page より前の件数を返します。int に収まらない場合は int の最大値にします。
+func pageOffset(page, perPage int) int {
+	if page <= 1 || perPage <= 0 {
+		return 0
+	}
+	if page-1 > math.MaxInt/perPage {
+		return math.MaxInt
+	}
+
+	return (page - 1) * perPage
+}
+
+// FindByIDAndUserID は、利用者の目標を、紐づくタスクとともに返します。
+// 無い場合は ErrGoalNotFound です。
+func (s *GoalStore) FindByIDAndUserID(
+	ctx context.Context, id, userID uint,
+) (*GoalWithTasks, error) {
+	db := gormtx.DBFromContext(ctx, s.db)
+
+	goal, err := takeGoal(db.Where("id = ? AND user_id = ?", id, userID))
+	if err != nil {
+		return nil, err
+	}
+
+	withTasks, err := attachTasks(db, []Goal{*goal})
+	if err != nil {
+		return nil, err
+	}
+
+	return &withTasks[0], nil
+}
+
+// FindByIDAndUserIDForUpdate は、利用者の目標の行を排他ロックして返します。タスクは取得しません。
+// 呼び出し側のトランザクションの内側で呼びます。無い場合は ErrGoalNotFound です。
+func (s *GoalStore) FindByIDAndUserIDForUpdate(
+	ctx context.Context, id, userID uint,
+) (*Goal, error) {
+	db := gormtx.DBFromContext(ctx, s.db).Clauses(clause.Locking{Strength: "UPDATE"})
+
+	return takeGoal(db.Where("id = ? AND user_id = ?", id, userID))
+}
+
+// FindByID は、所有者を問わず目標を返します。無い場合は ErrGoalNotFound です。
+func (s *GoalStore) FindByID(ctx context.Context, id uint) (*Goal, error) {
+	return takeGoal(gormtx.DBFromContext(ctx, s.db).Where("id = ?", id))
+}
+
+// FindSummaryByIDAndUserID は、利用者の目標を、タスクを取得せずに返します。
+// 無い場合は ErrGoalNotFound です。
+func (s *GoalStore) FindSummaryByIDAndUserID(
+	ctx context.Context, id, userID uint,
+) (*Goal, error) {
+	return takeGoal(gormtx.DBFromContext(ctx, s.db).Where("id = ? AND user_id = ?", id, userID))
+}
+
+// FindByUserIDAndDueDateRange は、期限日が from の日から to の日まで（両端を含む）の
+// 利用者の目標を返します。並び順は決めていません。
+func (s *GoalStore) FindByUserIDAndDueDateRange(
+	ctx context.Context, userID uint, from, to time.Time,
+) ([]Goal, error) {
+	// 時刻とタイムゾーンで境界の日がずれないように、日付の文字列で比較する
+	var goals []Goal
+	err := gormtx.DBFromContext(ctx, s.db).
+		Where("user_id = ?", userID).
+		Where("due_date BETWEEN ? AND ?", from.Format(time.DateOnly), to.Format(time.DateOnly)).
+		Find(&goals).Error
+	if err != nil {
+		return nil, fmt.Errorf("期間内の目標の取得に失敗しました: %w", err)
+	}
+
+	return goals, nil
+}
+
+// takeGoal は、query の条件に一致する目標を1件返します。
+func takeGoal(query *gorm.DB) (*Goal, error) {
+	var goal Goal
+	if err := query.Take(&goal).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrGoalNotFound
+		}
+
+		return nil, fmt.Errorf("目標の取得に失敗しました: %w", err)
+	}
+
+	return &goal, nil
+}
