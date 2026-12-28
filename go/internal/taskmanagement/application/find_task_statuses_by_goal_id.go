@@ -11,7 +11,9 @@ type Service struct {
 
 // NewService は Service を返します。
 func NewService(
-	tasks *TaskStore, links *TaskUnitLinkStore, reevaluator GoalStatusReevaluator,
+	tasks *TaskStore,
+	links *TaskUnitLinkStore,
+	reevaluator GoalStatusReevaluator,
 ) *Service {
 	return &Service{tasks: tasks, links: links, reevaluator: reevaluator}
 }
