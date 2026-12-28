@@ -78,15 +78,6 @@ func NewTaskResponse(
 	return newTaskResponse(task, unitsByID(units))
 }
 
-func unitsByID(units []application.UnitRef) map[uint]application.UnitRef {
-	byID := make(map[uint]application.UnitRef, len(units))
-	for _, u := range units {
-		byID[u.ID] = u
-	}
-
-	return byID
-}
-
 func newTaskResponse(
 	task application.TaskWithUnits, units map[uint]application.UnitRef,
 ) TaskResponse {
@@ -125,6 +116,15 @@ func newTaskFields(t *application.Task) TaskResponse {
 	}
 
 	return res
+}
+
+func unitsByID(units []application.UnitRef) map[uint]application.UnitRef {
+	byID := make(map[uint]application.UnitRef, len(units))
+	for _, u := range units {
+		byID[u.ID] = u
+	}
+
+	return byID
 }
 
 // formatDate は、t の日付を返します。nil の場合は nil です。
