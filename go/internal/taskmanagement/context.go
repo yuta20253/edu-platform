@@ -17,7 +17,9 @@ type Context struct {
 
 // NewContext は、task-management Context を組み立てます。
 func NewContext(db *gorm.DB) *Context {
-	return &Context{svc: application.NewService(application.NewTaskStore(db))}
+	return &Context{svc: application.NewService(
+		application.NewTaskStore(db), application.NewTaskUnitLinkStore(db), nil,
+	)}
 }
 
 // FindTaskStatusesByGoalID は、目標に紐づくタスクの状態の名前を返します。

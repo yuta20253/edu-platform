@@ -4,12 +4,16 @@ import "context"
 
 // Service は、task-management が他Contextへ公開する操作を持ちます。
 type Service struct {
-	tasks *TaskStore
+	tasks       *TaskStore
+	links       *TaskUnitLinkStore
+	reevaluator GoalStatusReevaluator
 }
 
 // NewService は Service を返します。
-func NewService(tasks *TaskStore) *Service {
-	return &Service{tasks: tasks}
+func NewService(
+	tasks *TaskStore, links *TaskUnitLinkStore, reevaluator GoalStatusReevaluator,
+) *Service {
+	return &Service{tasks: tasks, links: links, reevaluator: reevaluator}
 }
 
 // FindTaskStatusesByGoalID は、目標に紐づくタスクの状態の名前を、タスクごとに1件ずつ返します。
