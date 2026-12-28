@@ -4,6 +4,7 @@ package handler
 import (
 	"cmp"
 	"context"
+	"maps"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -130,9 +131,7 @@ func (h *TaskHandler) findUnits(
 ) ([]application.UnitRef, error) {
 	ids := application.UnitIDSet{}
 	for _, t := range tasks {
-		for id := range t.UnitIDs {
-			ids[id] = struct{}{}
-		}
+		maps.Copy(ids, t.UnitIDs)
 	}
 
 	return h.units.FindUnitsByIDs(ctx, ids)
