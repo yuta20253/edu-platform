@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/currentuser"
 	"github.com/yuta20253/edu-platform/go/internal/shared/pagination"
@@ -15,13 +16,11 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/taskmanagement/presentation/response"
 )
 
-const (
-	defaultPerPage = 5
-	maxPerPage     = 100
-)
+const defaultPerPage, maxPerPage = 5, 100
 
 // TaskHandler は、生徒のタスクのHandlerです。
 type TaskHandler struct {
+	db           *gorm.DB
 	taskStore    *application.TaskStore
 	linkStore    *application.TaskUnitLinkStore
 	policy       *application.TaskUnitRelationPolicy
@@ -32,6 +31,7 @@ type TaskHandler struct {
 
 // NewTaskHandler は TaskHandler を返します。
 func NewTaskHandler(
+	db *gorm.DB,
 	taskStore *application.TaskStore,
 	linkStore *application.TaskUnitLinkStore,
 	policy *application.TaskUnitRelationPolicy,
@@ -40,7 +40,7 @@ func NewTaskHandler(
 	startedUnits application.StartedUnitDirectory,
 ) *TaskHandler {
 	return &TaskHandler{
-		taskStore: taskStore, linkStore: linkStore, policy: policy,
+		db: db, taskStore: taskStore, linkStore: linkStore, policy: policy,
 		goals: goals, units: units, startedUnits: startedUnits,
 	}
 }
