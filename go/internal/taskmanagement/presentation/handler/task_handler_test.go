@@ -34,27 +34,31 @@ type fakeGoals struct {
 	dueErr  error
 	// onCall は、呼び出しのたびに、呼ばれた操作の名前を渡して実行します。
 	onCall func(ctx context.Context, method string)
-	// calls は、問い合わせた目標の識別子です。
-	calls []uint
+	// calls は、問い合わせた目標と利用者の識別子です。
+	calls []goalCall
 }
 
-func (f *fakeGoals) record(ctx context.Context, method string, goalID uint) {
-	f.calls = append(f.calls, goalID)
+type goalCall struct{ goalID, userID uint }
+
+func (f *fakeGoals) record(ctx context.Context, method string, call goalCall) {
+	f.calls = append(f.calls, call)
 	if f.onCall != nil {
 		f.onCall(ctx, method)
 	}
 }
 
-func (f *fakeGoals) IsOwnedByUser(ctx context.Context, goalID, _ uint) (bool, error) {
-	f.record(ctx, "IsOwnedByUser", goalID)
+func (f *fakeGoals) IsOwnedByUser(
+	ctx context.Context, goalID, userID uint,
+) (bool, error) {
+	f.record(ctx, "IsOwnedByUser", goalCall{goalID: goalID, userID: userID})
 
 	return f.owned, f.err
 }
 
 func (f *fakeGoals) FindDueDate(
-	ctx context.Context, goalID, _ uint,
+	ctx context.Context, goalID, userID uint,
 ) (*time.Time, bool, error) {
-	f.record(ctx, "FindDueDate", goalID)
+	f.record(ctx, "FindDueDate", goalCall{goalID: goalID, userID: userID})
 
 	return f.dueDate, f.owned, f.dueErr
 }
@@ -522,5 +526,14 @@ func requireStartedCall(t *testing.T, e *env, taskID uint) {
 	want := []startedCall{{taskID: taskID, userID: e.userID}}
 	if !slices.Equal(e.started.calls, want) {
 		t.Errorf("解答の参照 = %+v, want %+v", e.started.calls, want)
+	}
+}
+
+// requireGoalCalls は、目標の参照が want の順に呼ばれたことを確かめます。
+func requireGoalCalls(t *testing.T, e *env, want ...goalCall) {
+	t.Helper()
+
+	if !slices.Equal(e.goals.calls, want) {
+		t.Errorf("目標の参照 = %+v, want %+v", e.goals.calls, want)
 	}
 }

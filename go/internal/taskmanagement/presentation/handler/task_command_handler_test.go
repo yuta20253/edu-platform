@@ -216,6 +216,9 @@ func assertCreateTask(t *testing.T) {
 		"memo": `"メモ"`, "unit_ids": fmt.Sprintf(`[%d,"%d",""]`, unit1, unit2),
 	})
 	requireResponse(t, w, http.StatusCreated, createdBody)
+	// 所有の確認と期限日の取得の2回
+	call := goalCall{goalID: e.goalID, userID: e.userID}
+	requireGoalCalls(t, e, call, call)
 
 	rows := e.rows()
 	if len(rows) != 1 {
@@ -557,9 +560,7 @@ func assertUpdateGoalDueDate(t *testing.T) {
 	id := e.task(e.userID, nil)
 	e.goals.dueDate = goalDueDate(19)
 	requireErrors(t, e.update(id, nil), msgAfter)
-	if !slices.Equal(e.goals.calls, []uint{e.goalID}) {
-		t.Errorf("問い合わせた目標 = %v, want [%d]", e.goals.calls, e.goalID)
-	}
+	requireGoalCalls(t, e, goalCall{goalID: e.goalID, userID: e.userID})
 
 	for _, dueDate := range []*time.Time{goalDueDate(20), nil} {
 		e.goals.dueDate = dueDate
