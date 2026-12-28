@@ -456,6 +456,7 @@ func assertUpdateStartedUnit(t *testing.T) {
 	if links := e.links(id); !slices.Equal(links, []uint{started}) {
 		t.Errorf("紐づけ = %v", links)
 	}
+	requireStartedCall(t, e, id)
 }
 
 func assertUpdateRollsBack(t *testing.T) {

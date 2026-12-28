@@ -99,11 +99,16 @@ type fakeStarted struct {
 	ids    []uint
 	err    error
 	onCall func(ctx context.Context, method string)
+	// calls は、問い合わせたタスクと利用者の識別子です。
+	calls []startedCall
 }
 
+type startedCall struct{ taskID, userID uint }
+
 func (f *fakeStarted) FindStartedUnitIDsByTaskID(
-	ctx context.Context, _, _ uint,
+	ctx context.Context, taskID, userID uint,
 ) (application.UnitIDSet, error) {
+	f.calls = append(f.calls, startedCall{taskID: taskID, userID: userID})
 	if f.onCall != nil {
 		f.onCall(ctx, "FindStartedUnitIDsByTaskID")
 	}
@@ -506,5 +511,16 @@ func assertShowTaskStarted(t *testing.T) {
 		if body.Units[i].ID != want || body.Units[i].Started != (want == started) {
 			t.Errorf("units = %+v", body.Units)
 		}
+	}
+	requireStartedCall(t, e, taskID)
+}
+
+// requireStartedCall は、解答の参照が taskID とログイン中の生徒で1回呼ばれたことを確かめます。
+func requireStartedCall(t *testing.T, e *env, taskID uint) {
+	t.Helper()
+
+	want := []startedCall{{taskID: taskID, userID: e.userID}}
+	if !slices.Equal(e.started.calls, want) {
+		t.Errorf("解答の参照 = %+v, want %+v", e.started.calls, want)
 	}
 }
