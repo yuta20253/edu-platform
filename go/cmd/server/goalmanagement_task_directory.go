@@ -14,12 +14,13 @@ type goalTaskDirectory struct {
 }
 
 // newGoalTaskDirectory は、goalmanagement に渡す TaskDirectory を返します。
-func newGoalTaskDirectory(taskContext *taskmanagement.Context) goalmanagement.TaskDirectory {
-	return goalTaskDirectory{taskContext: taskContext}
+// taskmanagement は goalmanagement の後に組み立てるため、taskContext は後から設定します。
+func newGoalTaskDirectory() *goalTaskDirectory {
+	return &goalTaskDirectory{}
 }
 
 // FindTaskStatusesByGoalID は、目標に紐づくタスクの状態を返します。
-func (d goalTaskDirectory) FindTaskStatusesByGoalID(
+func (d *goalTaskDirectory) FindTaskStatusesByGoalID(
 	ctx context.Context, goalID uint, forUpdate bool,
 ) (goalmanagement.TaskStatusSet, error) {
 	statuses, err := d.taskContext.FindTaskStatusesByGoalID(ctx, goalID, forUpdate)
