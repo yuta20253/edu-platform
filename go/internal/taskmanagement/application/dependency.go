@@ -10,24 +10,6 @@ import (
 // UnitIDSet は、単元の識別子の集合です。
 type UnitIDSet map[uint]struct{}
 
-// NewUnitIDSet は、ids を重複なく持つ UnitIDSet を返します。
-func NewUnitIDSet(ids []uint) UnitIDSet {
-	set := make(UnitIDSet, len(ids))
-	for _, id := range ids {
-		set[id] = struct{}{}
-	}
-
-	return set
-}
-
-// Slice は、識別子を昇順で返します。空の場合は空のスライスです。
-func (s UnitIDSet) Slice() []uint {
-	ids := slices.AppendSeq(make([]uint, 0, len(s)), maps.Keys(s))
-	slices.Sort(ids)
-
-	return ids
-}
-
 // UnitRef は、タスクに紐づく単元の情報です。
 type UnitRef struct {
 	ID                uint
@@ -67,4 +49,22 @@ type StartedUnitDirectory interface {
 type GoalStatusReevaluator interface {
 	// ReevaluateGoalStatus は、目標の状態を再評価します。
 	ReevaluateGoalStatus(ctx context.Context, goalID uint) error
+}
+
+// NewUnitIDSet は、ids を重複なく持つ UnitIDSet を返します。
+func NewUnitIDSet(ids []uint) UnitIDSet {
+	set := make(UnitIDSet, len(ids))
+	for _, id := range ids {
+		set[id] = struct{}{}
+	}
+
+	return set
+}
+
+// Slice は、識別子を昇順で返します。空の場合は空のスライスです。
+func (s UnitIDSet) Slice() []uint {
+	ids := slices.AppendSeq(make([]uint, 0, len(s)), maps.Keys(s))
+	slices.Sort(ids)
+
+	return ids
 }

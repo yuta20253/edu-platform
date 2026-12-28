@@ -32,16 +32,16 @@ var (
 // errUnauthenticated は、current user が無い場合の401のエラーです。
 type errUnauthenticated struct{}
 
+var (
+	errMissingTask   = application.NewBadRequestError("必須パラメータ「task」がありません")
+	errMalformedBody = application.NewBadRequestError("リクエストの形式が正しくありません")
+)
+
 func (errUnauthenticated) Error() string { return "ログインしてください" }
 
 func (errUnauthenticated) StatusCode() int { return http.StatusUnauthorized }
 
 func (errUnauthenticated) LogLevel() slog.Level { return slog.LevelInfo }
-
-var (
-	errMissingTask   = application.NewBadRequestError("必須パラメータ「task」がありません")
-	errMalformedBody = application.NewBadRequestError("リクエストの形式が正しくありません")
-)
 
 // toAppError は、task-management のエラーを、ステータスを持つエラーにします。
 // それ以外のエラーはそのまま返し、500にします。

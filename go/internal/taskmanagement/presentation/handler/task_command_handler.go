@@ -38,43 +38,6 @@ func (h *TaskHandler) CreateTask(c *gin.Context) {
 	c.JSON(http.StatusCreated, response.MessageResponse{Message: "タスクが作成されました。"})
 }
 
-// create は、入力をすべて検証してから、タスクと紐づけを1つのトランザクションで作成します。
-func (h *TaskHandler) create(
-	ctx context.Context, userID uint, body *request.CreateTaskBody,
-) error {
-	task := &application.Task{UserID: userID, Status: application.TaskStatusNotStarted}
-	var failures []error
-
-	goalID, owned, err := h.checkGoalOwner(ctx, body.GoalID.Ptr(), userID, &failures)
-	if err != nil {
-		return err
-	}
-	task.GoalID = goalID
-
-	unitIDs, err := h.checkUnits(ctx, body.UnitIDs, &failures)
-	if err != nil {
-		return err
-	}
-	input := taskInput{body.Title, body.Content, body.Priority, body.DueDate, body.Memo}
-	failures = append(failures, input.apply(task)...)
-	if owned {
-		if err = h.checkGoalDueDate(ctx, task, userID, &failures); err != nil {
-			return err
-		}
-	}
-	if err = validationError(failures, createOrder); err != nil {
-		return err
-	}
-
-	return h.inTx(ctx, "タスクの作成処理に失敗しました", func(ctx context.Context) error {
-		if err := h.taskStore.Create(ctx, task); err != nil {
-			return err
-		}
-
-		return h.linkStore.Add(ctx, task.ID, unitIDs)
-	})
-}
-
 // UpdateTask は、タスクを更新します（PATCH /api/v1/student/tasks/:id）。
 // 存在しないタスクは、本文が不正でも404にします。
 func (h *TaskHandler) UpdateTask(c *gin.Context) {
@@ -110,6 +73,43 @@ func (h *TaskHandler) UpdateTask(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, response.MessageResponse{Message: "タスクが更新されました。"})
+}
+
+// create は、入力をすべて検証してから、タスクと紐づけを1つのトランザクションで作成します。
+func (h *TaskHandler) create(
+	ctx context.Context, userID uint, body *request.CreateTaskBody,
+) error {
+	task := &application.Task{UserID: userID, Status: application.TaskStatusNotStarted}
+	var failures []error
+
+	goalID, owned, err := h.checkGoalOwner(ctx, body.GoalID.Ptr(), userID, &failures)
+	if err != nil {
+		return err
+	}
+	task.GoalID = goalID
+
+	unitIDs, err := h.checkUnits(ctx, body.UnitIDs, &failures)
+	if err != nil {
+		return err
+	}
+	input := taskInput{body.Title, body.Content, body.Priority, body.DueDate, body.Memo}
+	failures = append(failures, input.apply(task)...)
+	if owned {
+		if err = h.checkGoalDueDate(ctx, task, userID, &failures); err != nil {
+			return err
+		}
+	}
+	if err = validationError(failures, createOrder); err != nil {
+		return err
+	}
+
+	return h.inTx(ctx, "タスクの作成処理に失敗しました", func(ctx context.Context) error {
+		if err := h.taskStore.Create(ctx, task); err != nil {
+			return err
+		}
+
+		return h.linkStore.Add(ctx, task.ID, unitIDs)
+	})
 }
 
 // update は、入力をすべて検証してから、タスクと紐づけを1つのトランザクションで更新します。

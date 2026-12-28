@@ -32,6 +32,21 @@ func ParseID(raw string) uint {
 	return uint(id)
 }
 
+// ParseCount は、page・per_page の文字列を件数として解釈します。
+// 読み方は ParseID と同じで、解釈できない値と0以下は0です。int に収まらない値は最大値にします。
+func ParseCount(raw string) int {
+	s := strings.TrimPrefix(strings.TrimLeft(raw, " \t\n\v\f\r"), "+")
+	digits := leadingDigits(s)
+	if digits == "" {
+		return 0
+	}
+
+	// digits は数字だけのため、Atoi の失敗は桁あふれで、そのとき n は最大値になる
+	n, _ := strconv.Atoi(digits)
+
+	return n
+}
+
 // leadingDigits は、s の先頭から続く半角数字を、数字の間の1つの_を除いて返します。
 func leadingDigits(s string) string {
 	var b strings.Builder
@@ -48,19 +63,4 @@ func leadingDigits(s string) string {
 	}
 
 	return b.String()
-}
-
-// ParseCount は、page・per_page の文字列を件数として解釈します。
-// 読み方は ParseID と同じで、解釈できない値と0以下は0です。int に収まらない値は最大値にします。
-func ParseCount(raw string) int {
-	s := strings.TrimPrefix(strings.TrimLeft(raw, " \t\n\v\f\r"), "+")
-	digits := leadingDigits(s)
-	if digits == "" {
-		return 0
-	}
-
-	// digits は数字だけのため、Atoi の失敗は桁あふれで、そのとき n は最大値になる
-	n, _ := strconv.Atoi(digits)
-
-	return n
 }

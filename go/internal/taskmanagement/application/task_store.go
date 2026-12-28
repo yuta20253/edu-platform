@@ -54,18 +54,6 @@ func (s *TaskStore) FindByUserID(
 	return tasks, total, nil
 }
 
-// pageOffset は、page より前の件数を返します。int に収まらない場合は int の最大値にします。
-func pageOffset(page, perPage int) int {
-	if page <= 1 || perPage <= 0 {
-		return 0
-	}
-	if page-1 > math.MaxInt/perPage {
-		return math.MaxInt
-	}
-
-	return (page - 1) * perPage
-}
-
 // FindByIDAndUserID は、利用者のタスクを返します。無い場合は ErrTaskNotFound です。
 func (s *TaskStore) FindByIDAndUserID(
 	ctx context.Context, id, userID uint,
@@ -87,15 +75,6 @@ func (s *TaskStore) FindByID(ctx context.Context, id uint) (*Task, error) {
 		return nil, findError(err)
 	}
 	return &task, nil
-}
-
-// findError は、1件の取得のエラーを返します。
-func findError(err error) error {
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return ErrTaskNotFound
-	}
-
-	return fmt.Errorf("タスクの取得に失敗しました: %w", err)
 }
 
 // FindStatusesByGoalID は、目標に紐づく削除されていないタスクの状態を返します。所有者では絞り込みません。
@@ -146,4 +125,25 @@ func (s *TaskStore) CountStats(
 	}
 
 	return stats, nil
+}
+
+// pageOffset は、page より前の件数を返します。int に収まらない場合は int の最大値にします。
+func pageOffset(page, perPage int) int {
+	if page <= 1 || perPage <= 0 {
+		return 0
+	}
+	if page-1 > math.MaxInt/perPage {
+		return math.MaxInt
+	}
+
+	return (page - 1) * perPage
+}
+
+// findError は、1件の取得のエラーを返します。
+func findError(err error) error {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrTaskNotFound
+	}
+
+	return fmt.Errorf("タスクの取得に失敗しました: %w", err)
 }

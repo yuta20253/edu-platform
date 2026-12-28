@@ -18,18 +18,6 @@ type taskWithLinks struct {
 	Links []TaskUnitLink `gorm:"foreignKey:TaskID"`
 }
 
-// TableName は tasks テーブルを指します。
-func (taskWithLinks) TableName() string { return "tasks" }
-
-func (t *taskWithLinks) withUnits() TaskWithUnits {
-	ids := make(UnitIDSet, len(t.Links))
-	for _, l := range t.Links {
-		ids[l.UnitID] = struct{}{}
-	}
-
-	return TaskWithUnits{Task: &t.Task, UnitIDs: ids}
-}
-
 // TaskRef は、他Contextへ渡すタスクの参照です。目標が無い場合、GoalID は nil です。
 type TaskRef struct {
 	AlreadyCompleted bool
@@ -52,6 +40,24 @@ type TaskCountCondition struct {
 	DueDateTo   *time.Time
 }
 
+// TaskCountStats は、タスクの総件数と完了件数です。
+type TaskCountStats struct {
+	Total     int64
+	Completed int64
+}
+
+// TableName は tasks テーブルを指します。
+func (taskWithLinks) TableName() string { return "tasks" }
+
+func (t *taskWithLinks) withUnits() TaskWithUnits {
+	ids := make(UnitIDSet, len(t.Links))
+	for _, l := range t.Links {
+		ids[l.UnitID] = struct{}{}
+	}
+
+	return TaskWithUnits{Task: &t.Task, UnitIDs: ids}
+}
+
 // scope は、指定した項目の条件を query に加えます。
 func (c TaskCountCondition) scope(query *gorm.DB) *gorm.DB {
 	if c.UserID != nil {
@@ -69,10 +75,4 @@ func (c TaskCountCondition) scope(query *gorm.DB) *gorm.DB {
 	}
 
 	return query
-}
-
-// TaskCountStats は、タスクの総件数と完了件数です。
-type TaskCountStats struct {
-	Total     int64
-	Completed int64
 }
