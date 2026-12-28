@@ -325,6 +325,7 @@ func assertCreateMessageOrder(t *testing.T) {
 		"due_date": `"x"`,
 	}), msgUnit, msgPriority, msgLong, msgContent, msgOwner, msgBadDate)
 
+	e.units.missing = false
 	requireErrors(t, e.create(input{"due_date": `""`, "goal_id": `null`, "title": `""`}),
 		msgNoGoal, msgTitle, msgDueDate, msgOwner)
 }
@@ -371,16 +372,7 @@ func TestTaskHandler_UpdateTask(t *testing.T) {
 			assertUpdateKeepsLinks(t, ids)
 		}
 	})
-	t.Run("unit_idsが空配列", func(t *testing.T) {
-		e := newEnv(t)
-		id := e.task(e.userID, nil)
-		e.unit(id)
-
-		requireResponse(t, e.update(id, input{"unit_ids": `[]`}), http.StatusOK, updatedBody)
-		if links := e.links(id); len(links) != 0 {
-			t.Errorf("紐づけ = %v, want 空", links)
-		}
-	})
+	t.Run("unit_idsが空配列", assertUpdateRemovesAllLinks)
 	t.Run("数値でない単元", func(t *testing.T) {
 		e := newEnv(t)
 		id := e.task(e.userID, nil)
@@ -396,17 +388,7 @@ func TestTaskHandler_UpdateTask(t *testing.T) {
 				`{"errors":["タスクが見つかりません"]}`)
 		}
 	})
-	t.Run("開始済みの単元", func(t *testing.T) {
-		e := newEnv(t)
-		id := e.task(e.userID, nil)
-		started := e.unit(id)
-		e.started.ids = []uint{started}
-
-		requireErrors(t, e.update(id, input{"unit_ids": `[]`}), msgStarted)
-		if links := e.links(id); !slices.Equal(links, []uint{started}) {
-			t.Errorf("紐づけ = %v", links)
-		}
-	})
+	t.Run("開始済みの単元", assertUpdateStartedUnit)
 	t.Run("複数の失敗", assertUpdateMultipleErrors)
 	t.Run("目標の期限", assertUpdateGoalDueDate)
 	t.Run("taskが無い", func(t *testing.T) {
@@ -415,16 +397,7 @@ func TestTaskHandler_UpdateTask(t *testing.T) {
 		requireResponse(t, e.request(http.MethodPatch, taskPath(id), `{"task":{"goal_id":1}}`),
 			http.StatusBadRequest, `{"errors":["必須パラメータ「task」がありません"]}`)
 	})
-	t.Run("紐づけの失敗で巻き戻る", func(t *testing.T) {
-		e := newEnv(t)
-		id := e.task(e.userID, nil)
-
-		requireStatus(t, e.update(id, input{"unit_ids": `[999999999]`}),
-			http.StatusInternalServerError)
-		if got := e.row(id); got.Title != "タスク" {
-			t.Errorf("更新が残っています: %+v", got)
-		}
-	})
+	t.Run("紐づけの失敗で巻き戻る", assertUpdateRollsBack)
 	t.Run("状態が範囲外の行は500", func(t *testing.T) {
 		e := newEnv(t)
 		id := e.task(e.userID, map[string]any{"status": 9})
@@ -436,6 +409,40 @@ func TestTaskHandler_UpdateTask(t *testing.T) {
 		e.started.err = errors.New("失敗")
 		requireStatus(t, e.update(id, input{"unit_ids": `[]`}), http.StatusInternalServerError)
 	})
+}
+
+func assertUpdateRemovesAllLinks(t *testing.T) {
+	e := newEnv(t)
+	id := e.task(e.userID, nil)
+	e.unit(id)
+
+	requireResponse(t, e.update(id, input{"unit_ids": `[]`}), http.StatusOK, updatedBody)
+	if links := e.links(id); len(links) != 0 {
+		t.Errorf("紐づけ = %v, want 空", links)
+	}
+}
+
+func assertUpdateStartedUnit(t *testing.T) {
+	e := newEnv(t)
+	id := e.task(e.userID, nil)
+	started := e.unit(id)
+	e.started.ids = []uint{started}
+
+	requireErrors(t, e.update(id, input{"unit_ids": `[]`}), msgStarted)
+	if links := e.links(id); !slices.Equal(links, []uint{started}) {
+		t.Errorf("紐づけ = %v", links)
+	}
+}
+
+func assertUpdateRollsBack(t *testing.T) {
+	e := newEnv(t)
+	id := e.task(e.userID, nil)
+
+	requireStatus(t, e.update(id, input{"unit_ids": `[999999999]`}),
+		http.StatusInternalServerError)
+	if got := e.row(id); got.Title != "タスク" {
+		t.Errorf("更新が残っています: %+v", got)
+	}
 }
 
 func assertUpdateID(t *testing.T) {
