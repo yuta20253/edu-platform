@@ -2,6 +2,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 
@@ -63,11 +64,7 @@ func (h *TaskHandler) ListTasks(c *gin.Context) {
 		status = &parsed
 	}
 	page := max(request.ParseCount(query.Page), 1)
-	perPage := request.ParseCount(query.PerPage)
-	if perPage == 0 {
-		perPage = defaultPerPage
-	}
-	perPage = min(perPage, maxPerPage)
+	perPage := min(cmp.Or(request.ParseCount(query.PerPage), defaultPerPage), maxPerPage)
 
 	ctx := c.Request.Context()
 	tasks, total, err := h.taskStore.FindByUserID(ctx, user.AccountID, status, page, perPage)
