@@ -32,21 +32,21 @@ type fakeGoals struct {
 	dueDate *time.Time
 	err     error
 	dueErr  error
-	// onCall は、呼び出しのたびに実行します。
-	onCall func(ctx context.Context)
+	// onCall は、呼び出しのたびに、呼ばれた操作の名前を渡して実行します。
+	onCall func(ctx context.Context, method string)
 	// calls は、問い合わせた目標の識別子です。
 	calls []uint
 }
 
-func (f *fakeGoals) record(ctx context.Context, goalID uint) {
+func (f *fakeGoals) record(ctx context.Context, method string, goalID uint) {
 	f.calls = append(f.calls, goalID)
 	if f.onCall != nil {
-		f.onCall(ctx)
+		f.onCall(ctx, method)
 	}
 }
 
 func (f *fakeGoals) IsOwnedByUser(ctx context.Context, goalID, _ uint) (bool, error) {
-	f.record(ctx, goalID)
+	f.record(ctx, "IsOwnedByUser", goalID)
 
 	return f.owned, f.err
 }
@@ -54,7 +54,7 @@ func (f *fakeGoals) IsOwnedByUser(ctx context.Context, goalID, _ uint) (bool, er
 func (f *fakeGoals) FindDueDate(
 	ctx context.Context, goalID, _ uint,
 ) (*time.Time, bool, error) {
-	f.record(ctx, goalID)
+	f.record(ctx, "FindDueDate", goalID)
 
 	return f.dueDate, f.owned, f.dueErr
 }
@@ -64,9 +64,14 @@ type fakeUnits struct {
 	missing bool
 	err     error
 	calls   [][]uint
+	onCall  func(ctx context.Context, method string)
 }
 
-func (f *fakeUnits) ExistsAll(context.Context, application.UnitIDSet) (bool, error) {
+func (f *fakeUnits) ExistsAll(ctx context.Context, _ application.UnitIDSet) (bool, error) {
+	if f.onCall != nil {
+		f.onCall(ctx, "ExistsAll")
+	}
+
 	return !f.missing, f.err
 }
 
@@ -91,13 +96,18 @@ func (f *fakeUnits) FindUnitsByIDs(
 
 // fakeStarted は、決まった単元を返す StartedUnitDirectory です。
 type fakeStarted struct {
-	ids []uint
-	err error
+	ids    []uint
+	err    error
+	onCall func(ctx context.Context, method string)
 }
 
 func (f *fakeStarted) FindStartedUnitIDsByTaskID(
-	context.Context, uint, uint,
+	ctx context.Context, _, _ uint,
 ) (application.UnitIDSet, error) {
+	if f.onCall != nil {
+		f.onCall(ctx, "FindStartedUnitIDsByTaskID")
+	}
+
 	return application.NewUnitIDSet(f.ids), f.err
 }
 

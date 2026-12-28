@@ -256,11 +256,7 @@ func assertCreateMultipleErrors(t *testing.T) {
 	e := newEnvOn(t, testdb.Begin(t, db))
 	e.userID = e.student()
 	e.units.missing, e.goals.owned = true, false
-	inTransaction := false
-	e.goals.onCall = func(ctx context.Context) {
-		_, ok := gormtx.DBFromContext(ctx, db).Statement.ConnPool.(gorm.TxCommitter)
-		inTransaction = inTransaction || ok
-	}
+	called := e.watchReferences(db)
 
 	w := e.create(input{"goal_id": `1`, "title": `""`, "unit_ids": `[999]`})
 
@@ -268,9 +264,37 @@ func assertCreateMultipleErrors(t *testing.T) {
 	if rows := e.rows(); len(rows) != 0 {
 		t.Errorf("永続化されています: %+v", rows)
 	}
-	if inTransaction {
-		t.Error("他Contextの参照がトランザクションの中です")
+
+	// 成功する作成と更新で、すべての参照がトランザクションの外であることを確かめる
+	clear(called)
+	e.units.missing, e.goals.owned = false, true
+	e.goalID = e.goal(e.userID)
+	ids := input{"unit_ids": fmt.Sprintf(`[%d]`, e.unit(0))}
+	requireStatus(t, e.create(ids), http.StatusCreated)
+	requireStatus(t, e.update(e.rows()[0].ID, ids), http.StatusOK)
+
+	for _, method := range []string{
+		"IsOwnedByUser", "FindDueDate", "ExistsAll", "FindStartedUnitIDsByTaskID",
+	} {
+		if !called[method] {
+			t.Errorf("%s が呼ばれていません", method)
+		}
 	}
+}
+
+// watchReferences は、他Contextの参照がトランザクションの中で呼ばれたら失敗にします。
+// 返す集合には、呼ばれた操作の名前が入ります。
+func (e *env) watchReferences(db *gorm.DB) map[string]bool {
+	called := map[string]bool{}
+	watch := func(ctx context.Context, method string) {
+		called[method] = true
+		if _, ok := gormtx.DBFromContext(ctx, db).Statement.ConnPool.(gorm.TxCommitter); ok {
+			e.t.Errorf("%s がトランザクションの中で呼ばれています", method)
+		}
+	}
+	e.goals.onCall, e.units.onCall, e.started.onCall = watch, watch, watch
+
+	return called
 }
 
 func assertCreateGoalDueDate(t *testing.T) {
