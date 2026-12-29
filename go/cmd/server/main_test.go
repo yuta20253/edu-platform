@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -719,6 +720,7 @@ func TestServer_Routes(t *testing.T) {
 		"GET /api/v1/student/tasks/:id",
 		"POST /api/v1/student/tasks",
 		"PATCH /api/v1/student/tasks/:id",
+		"GET /api/v1/student/tasks/:id/units/:unit_id",
 		"GET /api/v1/student/draft_tasks/:id",
 		"POST /api/v1/student/draft_tasks",
 	})
@@ -1580,4 +1582,181 @@ func assertOthersGoalRejectedForDraftTask(t *testing.T) {
 		{http.MethodPost, studentDraftTasksPath, draftTaskBodyJSON(s.goalID, s.unit),
 			http.StatusUnprocessableEntity},
 	})
+}
+
+// unitServer は、単元1件が紐づくタスクを持つサーバーです。
+type unitServer struct {
+	taskServer
+	courseID uint
+	unitPath string
+}
+
+func newUnitServer(t *testing.T) unitServer {
+	t.Helper()
+
+	s := unitServer{taskServer: newTaskServer(t)}
+	err := s.tx.Raw("SELECT course_id FROM units WHERE id = ?", s.unit).Scan(&s.courseID).Error
+	if err != nil {
+		t.Fatalf("コースの取得に失敗しました: %v", err)
+	}
+	s.unitPath = fmt.Sprintf("%s/units/%d", s.taskPath, s.unit)
+
+	return s
+}
+
+// getObject は、200 の本文をオブジェクトとして返します。
+func (s unitServer) getObject(t *testing.T, path string) map[string]any {
+	t.Helper()
+
+	w := s.request(http.MethodGet, path, "", s.token)
+	requireCode(t, w, http.StatusOK)
+
+	var body map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("本文の解析に失敗しました: %v（%s）", err, w.Body.String())
+	}
+
+	return body
+}
+
+// wantUnit は、単元の詳細の本文として期待する値です。
+func (s unitServer) wantUnit() map[string]any {
+	return map[string]any{
+		"id": float64(s.unit), "course_id": float64(s.courseID), "unit_name": "方程式",
+		"course": map[string]any{
+			"id": float64(s.courseID), "level_number": float64(1), "level_name": "標準",
+		},
+	}
+}
+
+// requireNotFound は、GET が404になり、本文が message だけを返すことを確かめます。
+func (s unitServer) requireNotFound(t *testing.T, path, token, message string) {
+	t.Helper()
+
+	w := s.request(http.MethodGet, path, "", token)
+	want := `{"errors":["` + message + `"]}`
+	if w.Code != http.StatusNotFound || w.Body.String() != want {
+		t.Errorf("GET %s: status = %d, body = %s, want 404, %s", path, w.Code, w.Body.String(), want)
+	}
+}
+
+// softDelete は、単元とコースを論理削除します。
+func (s unitServer) softDelete(t *testing.T) {
+	t.Helper()
+
+	now := time.Now().UTC()
+	for table, id := range map[string]uint{"units": s.unit, "courses": s.courseID} {
+		if err := s.tx.Table(table).Where("id = ?", id).Update("deleted_at", now).Error; err != nil {
+			t.Fatalf("%s の論理削除に失敗しました: %v", table, err)
+		}
+	}
+}
+
+func TestStudentUnit(t *testing.T) {
+	t.Run("ルート", assertUnitRoutes)
+	t.Run("取得", assertUnitShown)
+	t.Run("論理削除済み", assertDeletedUnitShown)
+	t.Run("認可", assertUnitAuthorization)
+	t.Run("他の生徒", assertOthersUnitNotFound)
+	t.Run("紐づかない単元", assertUnlinkedUnitNotFound)
+	t.Run("レスポンスの違い", assertUnitResponseDifference)
+}
+
+func assertUnitRoutes(t *testing.T) {
+	router := newOfflineRouter(t, slog.New(slog.DiscardHandler))
+
+	var got []string
+	for _, r := range router.Routes() {
+		if r.Path == studentCoursesPath || strings.HasPrefix(r.Path, studentTasksPath+"/:id/units") {
+			got = append(got, r.Method+" "+r.Path)
+		}
+	}
+	slices.Sort(got)
+	want := []string{
+		"GET " + studentCoursesPath,
+		"GET " + studentTasksPath + "/:id/units/:unit_id",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("routes = %v, want %v", got, want)
+	}
+}
+
+func assertUnitShown(t *testing.T) {
+	s := newUnitServer(t)
+
+	if got := s.getObject(t, s.unitPath); !reflect.DeepEqual(got, s.wantUnit()) {
+		t.Errorf("body = %v, want %v", got, s.wantUnit())
+	}
+}
+
+func assertDeletedUnitShown(t *testing.T) {
+	s := newUnitServer(t)
+	s.softDelete(t)
+
+	if got := s.getObject(t, s.unitPath); !reflect.DeepEqual(got, s.wantUnit()) {
+		t.Errorf("body = %v, want %v", got, s.wantUnit())
+	}
+}
+
+func assertUnitAuthorization(t *testing.T) {
+	s := newUnitServer(t)
+	s.expect(t, "", []expectation{{http.MethodGet, s.unitPath, "", http.StatusUnauthorized}})
+
+	name, err := user.RoleName(user.RoleAdmin)
+	if err != nil {
+		t.Fatalf("RoleName() error = %v", err)
+	}
+	for _, role := range []int{teacherRole, int(name)} {
+		_, email := s.account(t, role)
+		s.expect(t, s.login(t, email), []expectation{
+			{http.MethodGet, s.unitPath, "", http.StatusForbidden},
+		})
+	}
+}
+
+func assertOthersUnitNotFound(t *testing.T) {
+	s := newUnitServer(t)
+	_, email := s.account(t, studentRole)
+
+	s.requireNotFound(t, s.unitPath, s.login(t, email), "タスクが見つかりません")
+}
+
+func assertUnlinkedUnitNotFound(t *testing.T) {
+	s := newUnitServer(t)
+	unlinked := testdb.Insert(t, s.tx, testdb.Units,
+		map[string]any{"course_id": s.courseID, "unit_name": "図形"})
+
+	path := fmt.Sprintf("%s/units/%d", s.taskPath, unlinked)
+	s.requireNotFound(t, path, s.token, "単元が見つかりません")
+}
+
+func assertUnitResponseDifference(t *testing.T) {
+	s := newUnitServer(t)
+
+	w := s.request(http.MethodGet, studentCoursesPath, "", s.token)
+	requireCode(t, w, http.StatusOK)
+	var courses []struct {
+		Units []map[string]any `json:"units"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &courses); err != nil {
+		t.Fatalf("本文の解析に失敗しました: %v（%s）", err, w.Body.String())
+	}
+	var listed map[string]any
+	for _, c := range courses {
+		for _, u := range c.Units {
+			if u["id"] == float64(s.unit) {
+				listed = u
+			}
+		}
+	}
+
+	detail := s.getObject(t, s.unitPath)
+	for _, key := range []string{"deleted_at", "created_at", "updated_at"} {
+		if _, ok := listed[key]; !ok {
+			t.Errorf("コース一覧の単元 = %v, want %s を含む", listed, key)
+		}
+		if _, ok := detail[key]; ok {
+			t.Errorf("単元の詳細 = %v, want %s を含まない", detail, key)
+		}
+	}
 }

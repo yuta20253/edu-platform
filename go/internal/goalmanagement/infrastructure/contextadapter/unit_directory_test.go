@@ -23,7 +23,7 @@ func TestUnitDirectory_FindUnitsByIDs(t *testing.T) {
 		if err = sqlDB.Close(); err != nil {
 			t.Fatalf("接続を閉じられませんでした: %v", err)
 		}
-		directory := contextadapter.NewUnitDirectory(curriculum.NewContext(db))
+		directory := contextadapter.NewUnitDirectory(curriculum.NewContext(db, nil))
 
 		for _, ids := range [][]uint{nil, {}} {
 			got, findErr := directory.FindUnitsByIDs(t.Context(), ids)
@@ -49,7 +49,7 @@ func TestUnitDirectory_FindUnitsByIDs(t *testing.T) {
 		deleted := testdb.Insert(t, tx, testdb.Units, map[string]any{
 			"course_id": course, "unit_name": "削除済み", "deleted_at": time.Now().UTC(),
 		})
-		directory := contextadapter.NewUnitDirectory(curriculum.NewContext(tx))
+		directory := contextadapter.NewUnitDirectory(curriculum.NewContext(tx, nil))
 
 		got, err := directory.FindUnitsByIDs(t.Context(), []uint{unit, deleted})
 		if err != nil {

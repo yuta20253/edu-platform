@@ -26,7 +26,7 @@ func newFixture(t *testing.T) fixture {
 		testdb.QuestionChoices, testdb.QuestionHints, testdb.QuestionExplanations)
 	tx := testdb.Begin(t, db)
 
-	f := fixture{ctx: curriculum.NewContext(tx), tx: tx}
+	f := fixture{ctx: curriculum.NewContext(tx, nil), tx: tx}
 	f.subject = testdb.Insert(t, tx, testdb.Subjects, map[string]any{"name": "数学"})
 	f.course = testdb.Insert(t, tx, testdb.Courses, map[string]any{
 		"subject_id": f.subject, "level_name": "標準",

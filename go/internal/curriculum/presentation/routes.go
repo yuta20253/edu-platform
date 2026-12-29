@@ -15,9 +15,12 @@ func RegisterRoutes(
 	auth gin.HandlerFunc,
 	requireStudent gin.HandlerFunc,
 	courseHandler *handler.CourseHandler,
+	unitHandler *handler.UnitHandler,
 ) {
 	student := rg.Group("/student", auth, requireStudent)
 	{
 		student.GET("/courses", courseHandler.ListCourses)
+		// task-management の /tasks/:id と同じ位置は、同じパラメータ名にする（違うと登録で panic する）
+		student.GET("/tasks/:id/units/:unit_id", unitHandler.ShowUnitDetail)
 	}
 }

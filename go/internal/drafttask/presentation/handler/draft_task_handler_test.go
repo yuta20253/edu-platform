@@ -74,7 +74,7 @@ func newEnv(t *testing.T) *env {
 	testdb.CreateTables(t, db, testdb.DraftTaskUnits)
 	e := &env{t: t, db: testdb.Begin(t, db)}
 
-	units := contextadapter.NewUnitDirectory(curriculum.NewContext(e.db))
+	units := contextadapter.NewUnitDirectory(curriculum.NewContext(e.db, nil))
 	e.router = newRouter(newHandler(e.db, units), &e.userID)
 	e.userID = e.student()
 	e.goalID = e.goal(e.userID)

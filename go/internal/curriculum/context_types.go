@@ -46,6 +46,8 @@ type (
 	SubjectCurriculumIDs = application.SubjectCurriculumIDs
 	// ContentInventory は、学習内容の在庫です。
 	ContentInventory = application.ContentInventory
+	// TaskUnitDirectory は、タスクを管理する Context への参照です。
+	TaskUnitDirectory = application.TaskUnitDirectory
 )
 
 // 解答の対象の確認で返すエラーです。application のエラーを再公開します。
@@ -54,4 +56,12 @@ var (
 	ErrAnswerChoiceNotFound = application.ErrAnswerChoiceNotFound
 	// ErrAnswerQuestionNotFound は、問題が単元に属さないか、削除済みのエラーです。
 	ErrAnswerQuestionNotFound = application.ErrAnswerQuestionNotFound
+)
+
+// TaskUnitDirectory の実装が返すエラーです。application のエラーを再公開します。
+var (
+	// ErrTaskNotFound は、タスクが無いか、操作者のものでないエラーです。
+	ErrTaskNotFound = application.ErrTaskNotFound
+	// ErrUnitNotFound は、単元がタスクに紐づいていないエラーです。
+	ErrUnitNotFound = application.ErrUnitNotFound
 )

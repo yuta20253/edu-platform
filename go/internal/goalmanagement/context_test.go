@@ -30,7 +30,7 @@ func newContext(t *testing.T) (*goalmanagement.Context, *gorm.DB, uint) {
 	testdb.CreateTables(t, db, testdb.TaskUnits)
 	tx := testdb.Begin(t, db)
 
-	return goalmanagement.NewContext(tx, completedTasks{}, curriculum.NewContext(tx)),
+	return goalmanagement.NewContext(tx, completedTasks{}, curriculum.NewContext(tx, nil)),
 		tx, insertStudent(t, tx)
 }
 
