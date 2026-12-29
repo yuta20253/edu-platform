@@ -1,0 +1,19 @@
+// Package redisclient は、Redis のクライアントを生成します。
+package redisclient
+
+import (
+	"fmt"
+
+	"github.com/redis/go-redis/v9"
+)
+
+// Open は、接続先の URL を解釈してクライアントを返します。接続は最初の操作で行います。
+func Open(url string) (*redis.Client, error) {
+	options, err := redis.ParseURL(url)
+	if err != nil {
+		// URL にはパスワードが含まれることがあるため、元のエラーは含めない
+		return nil, fmt.Errorf("Redisの接続先の解釈に失敗しました")
+	}
+
+	return redis.NewClient(options), nil
+}
