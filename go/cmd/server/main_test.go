@@ -719,6 +719,8 @@ func TestServer_Routes(t *testing.T) {
 		"GET /api/v1/student/tasks/:id",
 		"POST /api/v1/student/tasks",
 		"PATCH /api/v1/student/tasks/:id",
+		"GET /api/v1/student/draft_tasks/:id",
+		"POST /api/v1/student/draft_tasks",
 	})
 }
 
@@ -1445,4 +1447,137 @@ func assertTaskStartReevaluatesGoal(t *testing.T) {
 	}
 
 	s.requireBody(t, s.goalPath, `"status":"in_progress","due_date"`)
+}
+
+const studentDraftTasksPath = "/api/v1/student/draft_tasks"
+
+func TestNewRouter_DraftTaskRoutes(t *testing.T) {
+	router := newOfflineRouter(t, slog.New(slog.DiscardHandler))
+
+	// 一覧取得・更新・削除の経路は無い
+	var got []string
+	for _, r := range router.Routes() {
+		if strings.HasPrefix(r.Path, studentDraftTasksPath) {
+			got = append(got, r.Method+" "+r.Path)
+		}
+	}
+	slices.Sort(got)
+	want := []string{
+		"GET " + studentDraftTasksPath + "/:id",
+		"POST " + studentDraftTasksPath,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("routes = %v, want %v", got, want)
+	}
+
+	for _, c := range draftTaskEndpoints(studentDraftTasksPath+"/1", "{}") {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(c.method, c.path, strings.NewReader(c.body)))
+		if w.Code != http.StatusUnauthorized {
+			t.Errorf("%s %s: status = %d, want 401", c.method, c.path, w.Code)
+		}
+	}
+}
+
+// draftTaskEndpoints は、生徒向けの下書きタスクのエンドポイントです。
+func draftTaskEndpoints(path, body string) []expectation {
+	return []expectation{
+		{method: http.MethodGet, path: path},
+		{method: http.MethodPost, path: studentDraftTasksPath, body: body},
+	}
+}
+
+// draftTaskBodyJSON は、goalID の目標に unitID の単元を紐づける下書きタスクの本文です。
+func draftTaskBodyJSON(goalID, unitID uint) string {
+	return fmt.Sprintf(`{"draft_task":{"goal_id":%d,"title":"下書き","content":"内容",`+
+		`"priority":4,"due_date":"2026-12-20","memo":"メモ","unit_ids":[%d]}}`, goalID, unitID)
+}
+
+// draftTaskServer は、下書きタスクを1件作成した状態のサーバーです。
+type draftTaskServer struct {
+	goalServer
+	path         string
+	goalID, unit uint
+}
+
+func newDraftTaskServer(t *testing.T) draftTaskServer {
+	t.Helper()
+
+	testdb.CreateTables(t, testdb.Open(t), testdb.DraftTaskUnits)
+
+	s := draftTaskServer{goalServer: newGoalServer(t)}
+	_, s.goalID = s.createGoal(t)
+	subject := testdb.Insert(t, s.tx, testdb.Subjects,
+		map[string]any{"name": "教科" + testdb.Unique(t)})
+	course := testdb.Insert(t, s.tx, testdb.Courses,
+		map[string]any{"subject_id": subject, "level_name": "標準"})
+	s.unit = testdb.Insert(t, s.tx, testdb.Units,
+		map[string]any{"course_id": course, "unit_name": "方程式"})
+
+	w := s.request(http.MethodPost, studentDraftTasksPath,
+		draftTaskBodyJSON(s.goalID, s.unit), s.token)
+	requireCode(t, w, http.StatusCreated)
+	var id uint
+	if err := json.Unmarshal(w.Body.Bytes(), &id); err != nil {
+		t.Fatalf("識別子の解析に失敗しました: %v（%s）", err, w.Body.String())
+	}
+	s.path = fmt.Sprintf("%s/%d", studentDraftTasksPath, id)
+
+	return s
+}
+
+func TestDraftTaskFlow(t *testing.T) {
+	t.Run("作成して取得", assertDraftTaskCreatedAndShown)
+	t.Run("認証とロール", assertDraftTaskRejectsOthers)
+	t.Run("他の生徒の下書き", assertOthersDraftTaskNotFound)
+	t.Run("他の生徒の目標", assertOthersGoalRejectedForDraftTask)
+}
+
+func assertDraftTaskCreatedAndShown(t *testing.T) {
+	s := newDraftTaskServer(t)
+
+	s.requireBody(t, s.path, `"title":"下書き"`, `"priority":"high"`, `"status":"not_started"`,
+		`"due_date":"2026/12/20"`, `"unit_name":"方程式"`, `"level_name":"標準"`)
+}
+
+func assertDraftTaskRejectsOthers(t *testing.T) {
+	s := newDraftTaskServer(t)
+	cases := func(status int) []expectation {
+		endpoints := draftTaskEndpoints(s.path, draftTaskBodyJSON(s.goalID, s.unit))
+		for i := range endpoints {
+			endpoints[i].want = status
+		}
+
+		return endpoints
+	}
+
+	s.expect(t, "", cases(http.StatusUnauthorized))
+
+	admin, err := user.RoleName(user.RoleAdmin)
+	if err != nil {
+		t.Fatalf("RoleName() error = %v", err)
+	}
+	for _, role := range []int{teacherRole, int(admin)} {
+		_, email := s.account(t, role)
+		s.expect(t, s.login(t, email), cases(http.StatusForbidden))
+	}
+}
+
+func assertOthersDraftTaskNotFound(t *testing.T) {
+	s := newDraftTaskServer(t)
+	_, email := s.account(t, studentRole)
+
+	s.expect(t, s.login(t, email), []expectation{
+		{http.MethodGet, s.path, "", http.StatusNotFound},
+	})
+}
+
+func assertOthersGoalRejectedForDraftTask(t *testing.T) {
+	s := newDraftTaskServer(t)
+	_, email := s.account(t, studentRole)
+
+	s.expect(t, s.login(t, email), []expectation{
+		{http.MethodPost, studentDraftTasksPath, draftTaskBodyJSON(s.goalID, s.unit),
+			http.StatusUnprocessableEntity},
+	})
 }
