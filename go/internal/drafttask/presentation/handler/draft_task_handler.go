@@ -93,8 +93,8 @@ func (h *DraftTaskHandler) CreateDraftTask(c *gin.Context) {
 	}
 
 	err = gormtx.RunInTx(ctx, h.db, func(ctx context.Context, _ *gorm.DB) error {
-		if err := h.store.Create(ctx, draftTask); err != nil {
-			return err
+		if createErr := h.store.Create(ctx, draftTask); createErr != nil {
+			return createErr
 		}
 
 		return h.unitStore.Add(ctx, draftTask.ID, body.UnitIDs)
