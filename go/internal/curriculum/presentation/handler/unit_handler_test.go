@@ -40,7 +40,7 @@ func (d *linkedUnit) VerifyTaskUnit(_ context.Context, taskID, unitID, userID ui
 	return nil
 }
 
-// unitFixture は、削除済みのコースと単元1件を持つデータです。
+// unitFixture は、コースと単元1件を持つデータです。
 type unitFixture struct {
 	router       *gin.Engine
 	tasks        *linkedUnit
