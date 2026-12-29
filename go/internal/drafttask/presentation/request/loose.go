@@ -104,24 +104,6 @@ func truncate(lit string) int {
 	return int(f)
 }
 
-// leadingDigits は、s の先頭から続く半角数字を、数字の間の1つの_を除いて返します。
-func leadingDigits(s string) string {
-	var b strings.Builder
-
-	for i := 0; i < len(s); i++ {
-		switch c := s[i]; {
-		case c >= '0' && c <= '9':
-			b.WriteByte(c)
-		case c == '_' && b.Len() > 0 && i+1 < len(s) && s[i+1] >= '0' && s[i+1] <= '9':
-			// 数字に挟まれた1つの_は区切り
-		default:
-			return b.String()
-		}
-	}
-
-	return b.String()
-}
-
 // numberToString は、JSONの数値を10進表記の文字列にします。小数は 1.5・100.0・1.0e+15 の形です。
 func numberToString(lit string) string {
 	if lit == "-0" {
