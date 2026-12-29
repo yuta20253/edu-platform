@@ -2,7 +2,10 @@ package application
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math"
+	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -16,8 +19,62 @@ type TaskStore struct {
 }
 
 // NewTaskStore は TaskStore を返します。
-func NewTaskStore(db *gorm.DB) *TaskStore {
-	return &TaskStore{db: db}
+func NewTaskStore(db *gorm.DB) *TaskStore { return &TaskStore{db: db} }
+
+// FindByUserID は、利用者のタスクを期限日、識別子の昇順で返します。2つ目の戻り値は総件数です。
+// status が nil の場合は未着手と進行中に絞り込みます。page は1から始まります。
+func (s *TaskStore) FindByUserID(
+	ctx context.Context, userID uint, status *TaskStatus, page, perPage int,
+) ([]TaskWithUnits, int64, error) {
+	statuses := []TaskStatus{TaskStatusNotStarted, TaskStatusInProgress}
+	if status != nil {
+		statuses = []TaskStatus{*status}
+	}
+	db := gormtx.DBFromContext(ctx, s.db)
+	const filter = "user_id = ? AND status IN ?"
+
+	var total int64
+	err := db.Model(&Task{}).Where(filter, userID, statuses).Count(&total).Error
+	if err != nil {
+		return nil, 0, fmt.Errorf("タスクの件数の取得に失敗しました: %w", err)
+	}
+
+	var rows []taskWithLinks
+	err = db.Preload("Links").Where(filter, userID, statuses).
+		Order("due_date, id").Limit(perPage).Offset(pageOffset(page, perPage)).Find(&rows).Error
+	if err != nil {
+		return nil, 0, fmt.Errorf("タスクの一覧の取得に失敗しました: %w", err)
+	}
+
+	tasks := make([]TaskWithUnits, 0, len(rows))
+	for i := range rows {
+		tasks = append(tasks, rows[i].withUnits())
+	}
+
+	return tasks, total, nil
+}
+
+// FindByIDAndUserID は、利用者のタスクを返します。無い場合は ErrTaskNotFound です。
+func (s *TaskStore) FindByIDAndUserID(
+	ctx context.Context, id, userID uint,
+) (*TaskWithUnits, error) {
+	var row taskWithLinks
+	err := gormtx.DBFromContext(ctx, s.db).Preload("Links").
+		Where("id = ? AND user_id = ?", id, userID).Take(&row).Error
+	if err != nil {
+		return nil, findError(err)
+	}
+	task := row.withUnits()
+	return &task, nil
+}
+
+// FindByID は、所有者を問わずタスクを返します。無い場合は ErrTaskNotFound です。
+func (s *TaskStore) FindByID(ctx context.Context, id uint) (*Task, error) {
+	var task Task
+	if err := gormtx.DBFromContext(ctx, s.db).Take(&task, "id = ?", id).Error; err != nil {
+		return nil, findError(err)
+	}
+	return &task, nil
 }
 
 // FindStatusesByGoalID は、目標に紐づく削除されていないタスクの状態を返します。所有者では絞り込みません。
@@ -36,4 +93,57 @@ func (s *TaskStore) FindStatusesByGoalID(
 	}
 
 	return statuses, nil
+}
+
+// FindByUserIDAndDueDateRange は、期限日が from の日から to の日まで（両端を含む）の
+// 利用者のタスクを返します。並び順は決めていません。
+func (s *TaskStore) FindByUserIDAndDueDateRange(
+	ctx context.Context, userID uint, from, to time.Time,
+) ([]Task, error) {
+	// 境界の日がずれないように、日付の文字列で比較する
+	var tasks []Task
+	err := gormtx.DBFromContext(ctx, s.db).Where("user_id = ?", userID).
+		Where("due_date BETWEEN ? AND ?", from.Format(time.DateOnly), to.Format(time.DateOnly)).
+		Find(&tasks).Error
+	if err != nil {
+		return nil, fmt.Errorf("期間内のタスクの取得に失敗しました: %w", err)
+	}
+
+	return tasks, nil
+}
+
+// CountStats は、cond に一致するタスクの総件数と完了件数を返します。
+func (s *TaskStore) CountStats(
+	ctx context.Context, cond TaskCountCondition,
+) (TaskCountStats, error) {
+	query := gormtx.DBFromContext(ctx, s.db).Model(&Task{}).Scopes(cond.scope).Select(
+		"COUNT(*) AS total, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS completed",
+		TaskStatusCompleted)
+	var stats TaskCountStats
+	if err := query.Scan(&stats).Error; err != nil {
+		return TaskCountStats{}, fmt.Errorf("タスクの件数の集計に失敗しました: %w", err)
+	}
+
+	return stats, nil
+}
+
+// pageOffset は、page より前の件数を返します。int に収まらない場合は int の最大値にします。
+func pageOffset(page, perPage int) int {
+	if page <= 1 || perPage <= 0 {
+		return 0
+	}
+	if page-1 > math.MaxInt/perPage {
+		return math.MaxInt
+	}
+
+	return (page - 1) * perPage
+}
+
+// findError は、1件の取得のエラーを返します。
+func findError(err error) error {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrTaskNotFound
+	}
+
+	return fmt.Errorf("タスクの取得に失敗しました: %w", err)
 }

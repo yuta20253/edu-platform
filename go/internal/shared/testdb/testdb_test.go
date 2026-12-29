@@ -777,6 +777,59 @@ func TestCreateTables_GoalTables(t *testing.T) {
 	}
 }
 
+func TestCreateTables(t *testing.T) {
+	db := openScratchDB(t)
+	// 参照先は呼び出しで指定しない。先に作られていなければ外部キーの定義でDDLが失敗する
+	testdb.CreateTables(t, db, testdb.QuestionHistories)
+
+	tt := questionHistoriesTable()
+	requireColumnDefinitions(t, db, tt.table, tt.columns)
+
+	uniques := mustUniqueIndexColumns(t, db, tt.table)
+	for _, want := range tt.uniques {
+		if !uniques[want] {
+			t.Errorf("%sの一意インデックス = %v, want %qを含む", tt.table, uniques, want)
+		}
+	}
+
+	if got := mustForeignKeys(t, db, tt.table); !maps.Equal(got, tt.fks) {
+		t.Errorf("%sの外部キー = %v, want %v", tt.table, got, tt.fks)
+	}
+}
+
+// questionHistoriesTable は、Railsの db/schema.rb の解答履歴のテーブルの定義です。
+func questionHistoriesTable() curriculumTable {
+	return curriculumTable{
+		table: "question_histories",
+		columns: []usersColumn{
+			{column: "id", typ: "bigint"},
+			{column: "user_id", typ: "bigint"},
+			{column: "course_id", typ: "bigint"},
+			{column: "unit_id", typ: "bigint"},
+			{column: "question_id", typ: "bigint"},
+			{column: "question_choice_id", typ: "bigint"},
+			{column: "answer_text", typ: "text", null: true},
+			{column: "time_spent_sec", typ: "int", null: true},
+			{column: "is_correct", typ: "tinyint(1)", deflt: ptr("0")},
+			{column: "explanation_viewed", typ: "tinyint(1)", deflt: ptr("0")},
+			{column: "answered_at", typ: "datetime(6)"},
+			{column: "deleted_at", typ: "datetime(6)", null: true},
+			{column: "created_at", typ: "datetime(6)"},
+			{column: "updated_at", typ: "datetime(6)"},
+			{column: "task_id", typ: "bigint"},
+		},
+		uniques: []string{"user_id,task_id,unit_id,question_id"},
+		fks: map[string][2]string{
+			"fk_rails_da0bd8e8ed": {"course_id", "courses"},
+			"fk_rails_c06b31aa3a": {"question_choice_id", "question_choices"},
+			"fk_rails_09c4b9fbbf": {"question_id", "questions"},
+			"fk_rails_cd6d272f4b": {"task_id", "tasks"},
+			"fk_rails_8cb2d37417": {"unit_id", "units"},
+			"fk_rails_6d57d3a89e": {"user_id", "users"},
+		},
+	}
+}
+
 // goalTables は、Railsの db/schema.rb の目標・タスクのテーブルの定義です。
 func goalTables() []curriculumTable {
 	common := []usersColumn{

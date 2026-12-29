@@ -25,7 +25,8 @@ func TestGoalTaskDirectory_FindTaskStatusesByGoalID(t *testing.T) {
 			"status": status,
 		})
 	}
-	directory := newGoalTaskDirectory(taskmanagement.NewContext(tx))
+	directory := newGoalTaskDirectory()
+	directory.taskContext = taskmanagement.NewContext(tx, nil, nil, nil)
 
 	got, err := directory.FindTaskStatusesByGoalID(t.Context(), goalID, false)
 	if err != nil {
@@ -46,7 +47,8 @@ func TestGoalTaskDirectory_FindTaskStatusesByGoalID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("接続を閉じられませんでした: %v", err)
 	}
-	failing := newGoalTaskDirectory(taskmanagement.NewContext(closed))
+	failing := newGoalTaskDirectory()
+	failing.taskContext = taskmanagement.NewContext(closed, nil, nil, nil)
 	if _, err = failing.FindTaskStatusesByGoalID(t.Context(), goalID, false); err == nil {
 		t.Error("FindTaskStatusesByGoalID() error = nil, want error")
 	}
