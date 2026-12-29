@@ -218,6 +218,24 @@ func TestContext_AdminStats(t *testing.T) {
 	if err != nil || !slices.Equal(byDate, wantDate) {
 		t.Errorf("AggregateAdminAnswersByDate() = %+v, %v", byDate, err)
 	}
+	// 解答が無い単元で絞り込むと、単元の指定が渡っていれば空になる
+	others := []uint{e.unitID + 1}
+	noUnit, err := qa.AggregateAdminAnswersByUnit(ctx, users, others, day, day)
+	if err != nil || len(noUnit) != 0 {
+		t.Errorf("別の単元の AggregateAdminAnswersByUnit() = %+v, %v", noUnit, err)
+	}
+	noQuestion, err := qa.AggregateAdminAnswersByQuestion(ctx, users, others, day, day)
+	if err != nil || len(noQuestion) != 0 {
+		t.Errorf("別の単元の AggregateAdminAnswersByQuestion() = %+v, %v", noQuestion, err)
+	}
+	noUser, err := qa.AggregateAdminAnswersByUser(ctx, users, others, day, day)
+	if err != nil || len(noUser) != 0 {
+		t.Errorf("別の単元の AggregateAdminAnswersByUser() = %+v, %v", noUser, err)
+	}
+	noDate, err := qa.AggregateAdminAnswersByDate(ctx, users, others, day, day)
+	if err != nil || len(noDate) != 0 {
+		t.Errorf("別の単元の AggregateAdminAnswersByDate() = %+v, %v", noDate, err)
+	}
 	unitIDs, err := qa.FindUnitIDsAnsweredInPeriod(ctx, day, day)
 	if err != nil || !slices.Equal(unitIDs, units) {
 		t.Errorf("FindUnitIDsAnsweredInPeriod() = %v, %v", unitIDs, err)
