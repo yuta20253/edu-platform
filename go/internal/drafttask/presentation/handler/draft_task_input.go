@@ -71,7 +71,11 @@ func (h *DraftTaskHandler) buildDraftTask(
 	if body.GoalID == nil {
 		messages = append(messages, application.ErrGoalRequired.Error())
 	}
-	messages = append(messages, validationMessages(draftTask, body.Priority == nil, dateErr)...)
+	invalid, err := validationMessages(draftTask, body.Priority == nil, dateErr)
+	if err != nil {
+		return nil, err
+	}
+	messages = append(messages, invalid...)
 
 	owned, err := h.ownsGoal(ctx, userID, body.GoalID)
 	if err != nil {
@@ -114,13 +118,17 @@ func (h *DraftTaskHandler) ownsGoal(
 
 // validationMessages は、Validate の失敗のメッセージを返します。
 // 優先度が未指定の場合は未入力のメッセージにし、期限日を解釈できない場合は未入力を加えません。
+// 状態は入力で受け取らないため、状態の失敗はメッセージにせず、内部エラーとして返します。
 func validationMessages(
 	draftTask *application.DraftTask, noPriority bool, dateErr error,
-) []string {
+) ([]string, error) {
 	var messages []string
 	for _, err := range unjoin(draftTask.Validate()) {
 		if dateErr != nil && errors.Is(err, application.ErrDueDateRequired) {
 			continue
+		}
+		if errors.Is(err, application.ErrInvalidDraftTaskStatus) {
+			return nil, err
 		}
 		if noPriority && errors.Is(err, application.ErrInvalidPriority) {
 			err = application.ErrPriorityRequired
@@ -128,19 +136,5 @@ func validationMessages(
 		messages = append(messages, err.Error())
 	}
 
-	return messages
-}
-
-// unjoin は、errors.Join でまとめたエラーを、個々のエラーに分けます。
-func unjoin(err error) []error {
-	if err == nil {
-		return nil
-	}
-
-	var joined interface{ Unwrap() []error }
-	if errors.As(err, &joined) {
-		return joined.Unwrap()
-	}
-
-	return []error{err}
+	return messages, nil
 }

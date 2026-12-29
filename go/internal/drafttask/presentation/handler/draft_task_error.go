@@ -51,3 +51,17 @@ func toAppError(err error) error {
 
 	return err
 }
+
+// unjoin は、errors.Join でまとめたエラーを、個々のエラーに分けます。
+func unjoin(err error) []error {
+	if err == nil {
+		return nil
+	}
+
+	var joined interface{ Unwrap() []error }
+	if errors.As(err, &joined) {
+		return joined.Unwrap()
+	}
+
+	return []error{err}
+}
