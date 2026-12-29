@@ -14,6 +14,10 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 )
 
+// joinActiveQuestions は、論理削除していない問題への解答に絞る結合です。
+const joinActiveQuestions = "JOIN questions ON questions.id = question_histories.question_id" +
+	" AND questions.deleted_at IS NULL"
+
 type questionHistoryRepository struct {
 	db *gorm.DB
 }
@@ -112,8 +116,7 @@ func (r *questionHistoryRepository) CountAnsweredByTask(
 ) (int, error) {
 	var count int64
 	err := gormtx.DBFromContext(ctx, r.db).Model(&questionHistoryModel{}).
-		Joins("JOIN questions ON questions.id = question_histories.question_id"+
-			" AND questions.deleted_at IS NULL").
+		Joins(joinActiveQuestions).
 		Where("question_histories.user_id = ? AND question_histories.task_id = ?",
 			userID, taskID).
 		Where("question_histories.deleted_at IS NULL").
