@@ -25,8 +25,7 @@ func (d taskUnitDirectory) ExistsAll(
 	return d.curriculumContext.ExistsAllUnits(ctx, unitIDs.Slice())
 }
 
-// FindUnitsByIDs は、unitIDs の単元の情報を、教科の名前を含めて返します。
-// 教科が無いコースの単元は、教科の名前を空にします。
+// FindUnitsByIDs は、unitIDs の単元の情報を返します。教科の名前は空です。
 func (d taskUnitDirectory) FindUnitsByIDs(
 	ctx context.Context, unitIDs taskmanagement.UnitIDSet,
 ) ([]taskmanagement.UnitRef, error) {
@@ -39,9 +38,30 @@ func (d taskUnitDirectory) FindUnitsByIDs(
 		return nil, err
 	}
 
-	courseIDs := make([]uint, 0, len(units))
+	refs := make([]taskmanagement.UnitRef, 0, len(units))
 	for _, u := range units {
-		courseIDs = append(courseIDs, u.CourseID)
+		refs = append(refs, taskmanagement.UnitRef{
+			ID: u.ID, CourseID: u.CourseID, UnitName: u.UnitName,
+			CourseLevelNumber: u.CourseLevelNumber, CourseLevelName: u.CourseLevelName,
+		})
+	}
+
+	return refs, nil
+}
+
+// FindUnitsWithSubjectsByIDs は、unitIDs の単元の情報を、教科の名前を含めて返します。
+// 教科が無いコースの単元は、教科の名前を空にします。
+func (d taskUnitDirectory) FindUnitsWithSubjectsByIDs(
+	ctx context.Context, unitIDs taskmanagement.UnitIDSet,
+) ([]taskmanagement.UnitRef, error) {
+	refs, err := d.FindUnitsByIDs(ctx, unitIDs)
+	if err != nil || len(refs) == 0 {
+		return refs, err
+	}
+
+	courseIDs := make([]uint, 0, len(refs))
+	for _, r := range refs {
+		courseIDs = append(courseIDs, r.CourseID)
 	}
 	subjects, err := d.curriculumContext.FindCourseSubjects(ctx, courseIDs)
 	if err != nil {
@@ -51,14 +71,8 @@ func (d taskUnitDirectory) FindUnitsByIDs(
 	for _, s := range subjects {
 		names[s.CourseID] = s.SubjectName
 	}
-
-	refs := make([]taskmanagement.UnitRef, 0, len(units))
-	for _, u := range units {
-		refs = append(refs, taskmanagement.UnitRef{
-			ID: u.ID, CourseID: u.CourseID, UnitName: u.UnitName,
-			CourseLevelNumber: u.CourseLevelNumber, CourseLevelName: u.CourseLevelName,
-			CourseSubjectName: names[u.CourseID],
-		})
+	for i := range refs {
+		refs[i].CourseSubjectName = names[refs[i].CourseID]
 	}
 
 	return refs, nil

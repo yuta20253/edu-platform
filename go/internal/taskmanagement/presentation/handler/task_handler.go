@@ -108,7 +108,7 @@ func (h *TaskHandler) ShowTask(c *gin.Context) {
 		return
 	}
 
-	units, err := h.units.FindUnitsByIDs(ctx, task.UnitIDs)
+	units, err := h.units.FindUnitsWithSubjectsByIDs(ctx, task.UnitIDs)
 	if err != nil {
 		_ = c.Error(err)
 

@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement"
+	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 	"github.com/yuta20253/edu-platform/go/internal/taskmanagement/application"
 	"github.com/yuta20253/edu-platform/go/internal/taskmanagement/infrastructure/contextadapter"
 	"github.com/yuta20253/edu-platform/go/internal/taskmanagement/presentation"
@@ -34,7 +35,7 @@ func NewContext(
 
 	return &Context{
 		svc: application.NewService(
-			tasks, links, contextadapter.NewGoalStatusReevaluator(goals),
+			gormtx.NewTransactionManager(db), tasks, links, contextadapter.NewGoalStatusReevaluator(goals),
 		),
 		taskHandler: handler.NewTaskHandler(
 			db, tasks, links, application.NewTaskUnitRelationPolicy(),

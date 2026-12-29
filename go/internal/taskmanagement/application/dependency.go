@@ -36,7 +36,10 @@ type UnitDirectory interface {
 	// ExistsAll は、unitIDs の単元がすべて存在するかを返します。
 	ExistsAll(ctx context.Context, unitIDs UnitIDSet) (bool, error)
 	// FindUnitsByIDs は、unitIDs の単元の情報を返します。存在しない識別子は含みません。
+	// 教科の名前は取得しません。
 	FindUnitsByIDs(ctx context.Context, unitIDs UnitIDSet) ([]UnitRef, error)
+	// FindUnitsWithSubjectsByIDs は、FindUnitsByIDs の情報に教科の名前を加えて返します。
+	FindUnitsWithSubjectsByIDs(ctx context.Context, unitIDs UnitIDSet) ([]UnitRef, error)
 }
 
 // StartedUnitDirectory は、解答を管理する Context への参照です。

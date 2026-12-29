@@ -1,9 +1,14 @@
 package application
 
-import "context"
+import (
+	"context"
+
+	"github.com/yuta20253/edu-platform/go/internal/shared/transaction"
+)
 
 // Service は、task-management が他Contextへ公開する操作を持ちます。
 type Service struct {
+	tx          transaction.TransactionManager
 	tasks       *TaskStore
 	links       *TaskUnitLinkStore
 	reevaluator GoalStatusReevaluator
@@ -11,11 +16,12 @@ type Service struct {
 
 // NewService は Service を返します。
 func NewService(
+	tx transaction.TransactionManager,
 	tasks *TaskStore,
 	links *TaskUnitLinkStore,
 	reevaluator GoalStatusReevaluator,
 ) *Service {
-	return &Service{tasks: tasks, links: links, reevaluator: reevaluator}
+	return &Service{tx: tx, tasks: tasks, links: links, reevaluator: reevaluator}
 }
 
 // FindTaskStatusesByGoalID は、目標に紐づくタスクの状態の名前を、タスクごとに1件ずつ返します。
