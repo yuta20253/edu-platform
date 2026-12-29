@@ -239,10 +239,22 @@ func TestAdminAnswerStatsRepository_UnitIDs(t *testing.T) {
 
 func TestAdminAnswerStatsRepository_FindUnitIDsAnsweredInPeriod(t *testing.T) {
 	d := newAdminData(t)
+	task := d.task(d.other)
+	// 境界の時刻の解答だけがある単元。期間は日本時間の 3/1 0時から 3/4 0時の手前まで
+	only := func(when time.Time) uint {
+		unitID := d.unit()
+		d.answer(d.other, task, unitID, map[string]any{"answered_at": when})
+
+		return unitID
+	}
+	start := time.Date(2031, 3, 1, 0, 0, 0, 0, jst).UTC()
+	atStart := only(start)
+	only(start.Add(-time.Second))
+	only(time.Date(2031, 3, 4, 0, 0, 0, 0, jst).UTC())
 
 	got, err := d.repo().FindUnitIDsAnsweredInPeriod(t.Context(), d.from, d.to)
 	slices.Sort(got)
-	want := []uint{d.unit1, d.unit2, d.otherOnly}
+	want := []uint{d.unit1, d.unit2, d.otherOnly, atStart}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("FindUnitIDsAnsweredInPeriod() = %v, %v, want %v", got, err, want)
 	}
