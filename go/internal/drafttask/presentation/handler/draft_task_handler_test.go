@@ -2,12 +2,16 @@ package handler_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -49,6 +53,7 @@ func newRouter(h *handler.DraftTaskHandler, operator *uint) *gin.Engine {
 		}
 	})
 	router.GET(draftTasksPath+"/:id", h.ShowDraftTask)
+	router.POST(draftTasksPath, h.CreateDraftTask)
 
 	return router
 }
@@ -254,6 +259,229 @@ func TestShowDraftTask(t *testing.T) {
 		router := newRouter(newHandler(e.db, failingUnits{}), &nobody)
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, draftTasksPath+"/1", nil))
+		requireStatus(t, w, http.StatusUnauthorized)
+	})
+}
+
+// allUnits は、どの単元も存在すると答える UnitDirectory です。
+type allUnits struct{ failingUnits }
+
+func (allUnits) ExistsAll(context.Context, application.UnitIDSet) (bool, error) {
+	return true, nil
+}
+
+// body は、妥当な項目を overrides で置き換えた作成の本文を返します。
+// 値は JSON の字面で、空文字列の項目はキーを持たせません。
+func (e *env) body(overrides map[string]string) string {
+	fields := map[string]string{
+		"goal_id": fmt.Sprint(e.goalID), "title": `"題"`, "content": `"内容"`,
+		"priority": "3", "due_date": `"2026-12-31"`,
+		"unit_ids": fmt.Sprintf("[%d]", e.unit),
+	}
+	maps.Copy(fields, overrides)
+
+	items := []string{}
+	for _, key := range slices.Sorted(maps.Keys(fields)) {
+		if fields[key] != "" {
+			items = append(items, `"`+key+`":`+fields[key])
+		}
+	}
+
+	return `{"draft_task":{` + strings.Join(items, ",") + `}}`
+}
+
+func (e *env) create(body string) *httptest.ResponseRecorder {
+	return e.request(http.MethodPost, draftTasksPath, body)
+}
+
+// count は、ログイン中の生徒の下書きタスクと、その単元の関連付けの件数を返します。
+func (e *env) count() (draftTasks, links int64) {
+	e.t.Helper()
+
+	err := e.db.Raw("SELECT COUNT(*) FROM draft_tasks WHERE user_id = ?", e.userID).
+		Scan(&draftTasks).Error
+	if err != nil {
+		e.t.Fatalf("件数の取得に失敗しました: %v", err)
+	}
+	err = e.db.Raw("SELECT COUNT(*) FROM draft_task_units WHERE draft_task_id IN "+
+		"(SELECT id FROM draft_tasks WHERE user_id = ?)", e.userID).Scan(&links).Error
+	if err != nil {
+		e.t.Fatalf("件数の取得に失敗しました: %v", err)
+	}
+
+	return draftTasks, links
+}
+
+// requireCreated は、201で識別子が返り、単元が links 件関連付くことを確かめて、識別子を返します。
+func (e *env) requireCreated(w *httptest.ResponseRecorder, links int) uint {
+	e.t.Helper()
+
+	requireStatus(e.t, w, http.StatusCreated)
+	id, err := strconv.ParseUint(w.Body.String(), 10, 64)
+	if err != nil || id == 0 {
+		e.t.Fatalf("本文 = %s, want 識別子", w.Body.String())
+	}
+
+	var got int
+	query := "SELECT COUNT(*) FROM draft_task_units WHERE draft_task_id = ?"
+	if err = e.db.Raw(query, id).Scan(&got).Error; err != nil || got != links {
+		e.t.Errorf("単元の関連付け = %d件（%v）, want %d件", got, err, links)
+	}
+
+	return uint(id)
+}
+
+// requireErrors は、422で messages がこの順に返り、何も保存されないことを確かめます。
+func (e *env) requireErrors(body string, messages ...string) {
+	e.t.Helper()
+
+	before, beforeLinks := e.count()
+	w := e.create(body)
+	requireStatus(e.t, w, http.StatusUnprocessableEntity)
+	want, err := json.Marshal(map[string][]string{"errors": messages})
+	if err != nil {
+		e.t.Fatalf("Marshal() error = %v", err)
+	}
+	requireBody(e.t, w, string(want))
+	if after, afterLinks := e.count(); after != before || afterLinks != beforeLinks {
+		e.t.Errorf("下書きタスクが保存されています: %d件・関連付け%d件", after, afterLinks)
+	}
+}
+
+func TestCreateDraftTask(t *testing.T) {
+	e := newEnv(t)
+	othersGoal := fmt.Sprint(e.goal(e.student()))
+	const (
+		goalNotOwned = "目標が不正です"
+		unitNotFound = "単元に不正な値が含まれています"
+		noTitle      = "タイトルを入力してください"
+	)
+
+	t.Run("作成", func(t *testing.T) {
+		second := e.newUnit()
+		id := e.requireCreated(e.create(e.body(map[string]string{
+			"unit_ids": fmt.Sprintf("[%d,%d]", e.unit, second), "memo": `"メモ"`,
+			"status": "2", "estimated_time": "30", "completed_at": `"2026-01-01"`,
+		})), 2)
+
+		requireContains(t, e.show(id), fmt.Sprintf(`"goal_id":%d`, e.goalID),
+			`"status":"not_started"`, `"priority":"normal"`, `"due_date":"2026/12/31"`,
+			`"completed_at":null`, `"unit_name":"方程式"`)
+	})
+
+	t.Run("単元なし", func(t *testing.T) {
+		e.requireCreated(e.create(e.body(map[string]string{"unit_ids": ""})), 0)
+		e.requireCreated(e.create(e.body(map[string]string{"unit_ids": "[]"})), 0)
+	})
+
+	t.Run("全項目が未入力", func(t *testing.T) {
+		e.requireErrors(`{"draft_task":{"title":""}}`,
+			"目標を入力してください", noTitle, "内容を入力してください",
+			"優先度を入力してください", "期限を入力してください", goalNotOwned)
+	})
+
+	t.Run("必須パラメータと壊れた本文", func(t *testing.T) {
+		const missing = `{"errors":["必須パラメータ「draft_task」がありません"]}`
+		for body, want := range map[string]string{
+			`{}`:                missing,
+			`{"draft_task":{}}`: missing,
+			``:                  missing,
+			`[1]`:               missing,
+			`{"draft_task":`:    `{"errors":["リクエストの形式が正しくありません"]}`,
+		} {
+			w := e.create(body)
+			requireStatus(t, w, http.StatusBadRequest)
+			requireBody(t, w, want)
+		}
+	})
+
+	t.Run("緩い型の入力", func(t *testing.T) {
+		goal := e.goal(e.userID)
+		id := e.requireCreated(e.create(e.body(map[string]string{
+			"goal_id": fmt.Sprintf(`"%d"`, goal), "priority": `"3"`,
+			"unit_ids": fmt.Sprintf(`["","%d",null,false]`, e.unit),
+		})), 1)
+		requireContains(t, e.show(id), fmt.Sprintf(`"goal_id":%d`, goal), `"priority":"normal"`)
+
+		e.requireCreated(e.create(e.body(map[string]string{"unit_ids": `"1"`})), 0)
+	})
+
+	t.Run("単元の重複", func(t *testing.T) {
+		e.requireErrors(e.body(map[string]string{
+			"unit_ids": fmt.Sprintf("[%d,%d]", e.unit, e.unit),
+		}), unitNotFound)
+	})
+
+	t.Run("優先度", func(t *testing.T) {
+		e.requireErrors(e.body(map[string]string{"priority": ""}), "優先度を入力してください")
+		e.requireErrors(e.body(map[string]string{"priority": `""`}), "優先度を入力してください")
+		for _, priority := range []string{"0", "9", `"normal"`} {
+			e.requireErrors(e.body(map[string]string{"priority": priority}), "優先度は一覧にありません")
+		}
+	})
+
+	t.Run("他の生徒の目標", func(t *testing.T) {
+		e.requireErrors(e.body(map[string]string{"goal_id": othersGoal}), goalNotOwned)
+	})
+
+	t.Run("複数の失敗", func(t *testing.T) {
+		e.requireErrors(e.body(map[string]string{
+			"title": `""`, "goal_id": othersGoal, "unit_ids": "[0]",
+		}), noTitle, goalNotOwned, unitNotFound)
+	})
+
+	t.Run("存在しない単元", func(t *testing.T) {
+		e.requireErrors(e.body(map[string]string{
+			"unit_ids": fmt.Sprintf("[%d,0,-1,true]", e.unit),
+		}), unitNotFound)
+	})
+
+	t.Run("長いタイトル", func(t *testing.T) {
+		e.requireErrors(e.body(map[string]string{
+			"title": `"` + strings.Repeat("あ", 101) + `"`,
+		}), "タイトルは100文字以内で入力してください")
+	})
+
+	t.Run("長い内容とメモ", func(t *testing.T) {
+		long := `"` + strings.Repeat("a", 10001) + `"`
+		e.requireErrors(e.body(map[string]string{
+			"title": `""`, "content": long, "memo": long, "priority": "9", "goal_id": othersGoal,
+		}), noTitle, "内容は10000文字以内で入力してください", "優先度は一覧にありません",
+			"メモは10000文字以内で入力してください", goalNotOwned)
+	})
+
+	t.Run("解釈できない期限", func(t *testing.T) {
+		e.requireErrors(e.body(map[string]string{
+			"due_date": `"明日"`, "goal_id": othersGoal, "unit_ids": "[0]",
+		}), goalNotOwned, "期限は正しい日付を入力してください", unitNotFound)
+	})
+
+	t.Run("関連付けの失敗で巻き戻す", func(t *testing.T) {
+		before, _ := e.count()
+		router := newRouter(newHandler(e.db, allUnits{}), &e.userID)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, draftTasksPath,
+			strings.NewReader(e.body(map[string]string{"unit_ids": "[0]"}))))
+
+		requireStatus(t, w, http.StatusInternalServerError)
+		if after, _ := e.count(); after != before {
+			t.Errorf("下書きタスク = %d件, want %d件", after, before)
+		}
+	})
+
+	t.Run("依存の失敗", func(t *testing.T) {
+		router := newRouter(newHandler(e.db, failingUnits{}), &e.userID)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, draftTasksPath,
+			strings.NewReader(e.body(nil))))
+		requireStatus(t, w, http.StatusInternalServerError)
+	})
+
+	t.Run("未ログイン", func(t *testing.T) {
+		nobody := uint(0)
+		router := newRouter(newHandler(e.db, failingUnits{}), &nobody)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, draftTasksPath, nil))
 		requireStatus(t, w, http.StatusUnauthorized)
 	})
 }
