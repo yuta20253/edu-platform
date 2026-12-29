@@ -51,7 +51,7 @@ func (s *ShowUnitDetailService) ShowUnitDetail(
 
 	row, err := infrastructure.FindUnitByID(ctx, s.db, unitID)
 	if errors.Is(err, infrastructure.ErrUnitNotFound) {
-		return nil, ErrUnitInconsistent
+		return nil, fmt.Errorf("task_id=%d unit_id=%d: %w", taskID, unitID, ErrUnitInconsistent)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("単元の詳細の取得に失敗しました: %w", err)
