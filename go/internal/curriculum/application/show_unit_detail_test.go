@@ -3,6 +3,7 @@ package application_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"gorm.io/gorm"
@@ -115,7 +116,11 @@ func testShowUnitDetailVerifyFailure(t *testing.T) {
 func testShowUnitDetailInconsistent(t *testing.T) {
 	got, err := showUnitDetail(t, setupTx(t), nil, 0)
 	if got != nil || !errors.Is(err, application.ErrUnitInconsistent) {
-		t.Errorf("ShowUnitDetail() = %v, %v, want %v", got, err, application.ErrUnitInconsistent)
+		t.Fatalf("ShowUnitDetail() = %v, %v, want %v", got, err, application.ErrUnitInconsistent)
+	}
+	// 調査できるように、対象の識別子を含める
+	if !strings.Contains(err.Error(), "task_id=2 unit_id=0") {
+		t.Errorf("error = %q, want task_id=2 unit_id=0 を含む", err)
 	}
 }
 
