@@ -1,0 +1,44 @@
+package handler
+
+import (
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/yuta20253/edu-platform/go/internal/drafttask/application"
+	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
+)
+
+// requestError は、利用者に返すメッセージを持つエラーです。
+type requestError struct {
+	status   int
+	messages []string
+}
+
+func (e *requestError) Error() string { return strings.Join(e.messages, "、") }
+
+// StatusCode は、レスポンスのステータスを返します。
+func (e *requestError) StatusCode() int { return e.status }
+
+// LogLevel は slog.LevelInfo を返します。
+func (e *requestError) LogLevel() slog.Level { return slog.LevelInfo }
+
+// Messages は、レスポンスの errors 配列に入れるメッセージを返します。
+func (e *requestError) Messages() []string { return e.messages }
+
+func newRequestError(status int, messages ...string) *requestError {
+	return &requestError{status: status, messages: messages}
+}
+
+var errUnauthenticated = newRequestError(http.StatusUnauthorized, "ログインしてください")
+
+// toAppError は、draft-task のエラーを、ステータスを持つエラーにします。
+// それ以外のエラーはそのまま返し、500にします。
+func toAppError(err error) error {
+	if errors.Is(err, application.ErrDraftTaskNotFound) {
+		return apperror.NewNotFound(application.ErrDraftTaskNotFound.Error())
+	}
+
+	return err
+}
