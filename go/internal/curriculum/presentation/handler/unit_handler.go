@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -10,9 +9,6 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/curriculum/presentation/response"
 	"github.com/yuta20253/edu-platform/go/internal/shared/currentuser"
 )
-
-// errUnauthenticated は、current user が無い場合の401のエラーです。
-type errUnauthenticated struct{}
 
 // UnitHandler は、単元のHandlerです。
 type UnitHandler struct {
@@ -47,11 +43,3 @@ func (h *UnitHandler) ShowUnitDetail(c *gin.Context) {
 
 	c.JSON(http.StatusOK, response.NewUnitDetailResponse(*detail))
 }
-
-func (errUnauthenticated) Error() string { return "ログインしてください" }
-
-// StatusCode は401を返します。
-func (errUnauthenticated) StatusCode() int { return http.StatusUnauthorized }
-
-// LogLevel は slog.LevelInfo を返します。
-func (errUnauthenticated) LogLevel() slog.Level { return slog.LevelInfo }
