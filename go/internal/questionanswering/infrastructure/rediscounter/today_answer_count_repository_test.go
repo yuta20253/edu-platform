@@ -1,6 +1,7 @@
 package rediscounter_test
 
 import (
+	"context"
 	"os"
 	"strconv"
 	"testing"
@@ -43,9 +44,11 @@ func newUserID(t *testing.T, client *redis.Client) uint {
 		t.Fatalf("ParseUint() error = %v", err)
 	}
 	t.Cleanup(func() {
-		keys, err := client.Keys(t.Context(), prefix(uint(n))+"*").Result()
+		// t.Context() は後片付けの時点で取り消されている
+		ctx := context.Background()
+		keys, err := client.Keys(ctx, prefix(uint(n))+"*").Result()
 		if err == nil && len(keys) > 0 {
-			err = client.Del(t.Context(), keys...).Err()
+			err = client.Del(ctx, keys...).Err()
 		}
 		if err != nil {
 			t.Logf("キーを削除できませんでした: %v", err)
