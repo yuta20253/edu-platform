@@ -31,6 +31,9 @@ type (
 	GoalSchedule = application.GoalSchedule
 )
 
+// ErrGoalNotFound は、目標が無いエラーです。application のエラーを再公開します。
+var ErrGoalNotFound = application.ErrGoalNotFound
+
 // Context は、goal-management Context の依存関係と公開操作を持ちます。
 type Context struct {
 	goals       *application.GoalStore

@@ -2,10 +2,12 @@ package contextadapter_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement"
 	"github.com/yuta20253/edu-platform/go/internal/questionanswering/application"
+	"github.com/yuta20253/edu-platform/go/internal/questionanswering/domain"
 	"github.com/yuta20253/edu-platform/go/internal/questionanswering/infrastructure/contextadapter"
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
 )
@@ -37,6 +39,10 @@ func TestGoalStatusReevaluator(t *testing.T) {
 		t.Errorf("status = %d, err = %v, want 2", status, err)
 	}
 
+	err = reevaluator.ReevaluateGoalStatus(t.Context(), goalID+1)
+	if !errors.Is(err, domain.ErrGoalNotFound) {
+		t.Errorf("存在しない目標 error = %v, want ErrGoalNotFound", err)
+	}
 	if err := reevaluator.ReevaluateGoalStatus(canceled(), goalID); err == nil {
 		t.Error("ReevaluateGoalStatus() error = nil, want error")
 	}
