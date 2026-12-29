@@ -16,6 +16,13 @@ type requestError struct {
 	messages []string
 }
 
+var (
+	errUnauthenticated  = newRequestError(http.StatusUnauthorized, "ログインしてください")
+	errMissingDraftTask = newRequestError(
+		http.StatusBadRequest, "必須パラメータ「draft_task」がありません")
+	errMalformedBody = newRequestError(http.StatusBadRequest, "リクエストの形式が正しくありません")
+)
+
 func (e *requestError) Error() string { return strings.Join(e.messages, "、") }
 
 // StatusCode は、レスポンスのステータスを返します。
@@ -34,13 +41,6 @@ func newRequestError(status int, messages ...string) *requestError {
 func unprocessable(messages ...string) *requestError {
 	return newRequestError(http.StatusUnprocessableEntity, messages...)
 }
-
-var (
-	errUnauthenticated  = newRequestError(http.StatusUnauthorized, "ログインしてください")
-	errMissingDraftTask = newRequestError(
-		http.StatusBadRequest, "必須パラメータ「draft_task」がありません")
-	errMalformedBody = newRequestError(http.StatusBadRequest, "リクエストの形式が正しくありません")
-)
 
 // toAppError は、draft-task のエラーを、ステータスを持つエラーにします。
 // それ以外のエラーはそのまま返し、500にします。
