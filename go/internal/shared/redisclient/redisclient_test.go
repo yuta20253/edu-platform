@@ -1,7 +1,12 @@
 package redisclient_test
 
 import (
+	"bufio"
+	"net"
 	"os"
+	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/redisclient"
@@ -52,5 +57,107 @@ func TestOpen(t *testing.T) {
 				t.Errorf("Open(%q) error = nil, want error", url)
 			}
 		})
+	}
+}
+
+// dropOnIncr は、INCR を受け取ると応答せずに接続を切る偽の Redis です。
+// 接続先の URL と、届いた INCR の回数を返します。
+func dropOnIncr(t *testing.T) (string, *atomic.Int32) {
+	t.Helper()
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("Listen() error = %v", err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+
+	received := new(atomic.Int32)
+	serve := func(conn net.Conn) {
+		defer func() { _ = conn.Close() }()
+
+		reader := bufio.NewReader(conn)
+		for {
+			name, err := readCommand(reader)
+			if err != nil {
+				return
+			}
+			reply := "+OK\r\n"
+			switch name {
+			case "incr":
+				received.Add(1)
+
+				return
+			case "hello":
+				reply = "-ERR unknown command\r\n"
+			}
+			if _, err := conn.Write([]byte(reply)); err != nil {
+				return
+			}
+		}
+	}
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go serve(conn)
+		}
+	}()
+
+	return "redis://" + listener.Addr().String() + "/0", received
+}
+
+// readCommand は、RESP の配列で送られたコマンドを1つ読み、コマンド名を返します。
+func readCommand(reader *bufio.Reader) (string, error) {
+	readLine := func() (string, error) {
+		line, err := reader.ReadString('\n')
+
+		return strings.TrimSpace(line), err
+	}
+
+	header, err := readLine()
+	if err != nil {
+		return "", err
+	}
+	count, err := strconv.Atoi(strings.TrimPrefix(header, "*"))
+	if err != nil {
+		return "", err
+	}
+	var name string
+	for i := range count {
+		// 引数の長さの行と、値の行
+		if _, err := readLine(); err != nil {
+			return "", err
+		}
+		value, err := readLine()
+		if err != nil {
+			return "", err
+		}
+		if i == 0 {
+			name = strings.ToLower(value)
+		}
+	}
+
+	return name, nil
+}
+
+func TestOpen_再試行しない(t *testing.T) {
+	url, received := dropOnIncr(t)
+	client, err := redisclient.Open(url)
+	if err != nil {
+		t.Fatalf("Open() error = %v", err)
+	}
+	t.Cleanup(func() {
+		if err := client.Close(); err != nil {
+			t.Errorf("Close() error = %v", err)
+		}
+	})
+
+	if err := client.Incr(t.Context(), "key").Err(); err == nil {
+		t.Error("Incr() error = nil, want error")
+	}
+	if got := received.Load(); got != 1 {
+		t.Errorf("届いた INCR = %d回, want 1回", got)
 	}
 }

@@ -15,5 +15,8 @@ func Open(url string) (*redis.Client, error) {
 		return nil, fmt.Errorf("Redisの接続先の解釈に失敗しました")
 	}
 
+	// 加算などのコマンドが二重に実行されないように、自動の再試行はしない
+	options.MaxRetries = -1
+
 	return redis.NewClient(options), nil
 }
