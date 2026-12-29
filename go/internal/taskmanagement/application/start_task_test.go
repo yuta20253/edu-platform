@@ -27,7 +27,7 @@ func (f *fakeReevaluator) ReevaluateGoalStatus(_ context.Context, goalID uint) e
 }
 
 func newService(db *gorm.DB, reevaluator application.GoalStatusReevaluator) *application.Service {
-	return application.NewService(
+	return application.NewService(gormtx.NewTransactionManager(db),
 		application.NewTaskStore(db), application.NewTaskUnitLinkStore(db), reevaluator)
 }
 
@@ -35,6 +35,7 @@ func TestService_StartTask(t *testing.T) {
 	t.Run("未着手", assertStartTaskStarts)
 	t.Run("進行中と完了", assertStartTaskDoesNothing)
 	t.Run("呼び出し側のトランザクション", assertStartTaskJoinsTransaction)
+	t.Run("再評価に失敗したら戻す", assertStartTaskRollsBack)
 	t.Run("失敗を返す", assertStartTaskFails)
 }
 
@@ -91,6 +92,22 @@ func assertStartTaskJoinsTransaction(t *testing.T) {
 	})
 	if !errors.Is(err, rollback) {
 		t.Fatalf("RunInTx() error = %v", err)
+	}
+
+	task, err := application.NewTaskStore(db).FindByID(t.Context(), taskID)
+	if err != nil || task.Status != application.TaskStatusNotStarted {
+		t.Errorf("FindByID() = %+v, %v, want 未着手のまま", task, err)
+	}
+}
+
+func assertStartTaskRollsBack(t *testing.T) {
+	db := openTaskDB(t)
+	_, taskID := committedTask(t, db)
+	failure := errors.New("再評価の失敗")
+
+	_, err := newService(db, &fakeReevaluator{err: failure}).StartTask(t.Context(), taskID)
+	if !errors.Is(err, failure) {
+		t.Fatalf("StartTask() error = %v, want %v", err, failure)
 	}
 
 	task, err := application.NewTaskStore(db).FindByID(t.Context(), taskID)

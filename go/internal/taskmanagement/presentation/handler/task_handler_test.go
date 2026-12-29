@@ -80,6 +80,17 @@ func (f *fakeUnits) ExistsAll(ctx context.Context, _ application.UnitIDSet) (boo
 }
 
 func (f *fakeUnits) FindUnitsByIDs(
+	ctx context.Context, ids application.UnitIDSet,
+) ([]application.UnitRef, error) {
+	units, err := f.FindUnitsWithSubjectsByIDs(ctx, ids)
+	for i := range units {
+		units[i].CourseSubjectName = ""
+	}
+
+	return units, err
+}
+
+func (f *fakeUnits) FindUnitsWithSubjectsByIDs(
 	_ context.Context, ids application.UnitIDSet,
 ) ([]application.UnitRef, error) {
 	f.calls = append(f.calls, ids.Slice())

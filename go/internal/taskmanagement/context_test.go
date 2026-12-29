@@ -28,6 +28,12 @@ func (stubUnits) FindUnitsByIDs(
 	return nil, nil
 }
 
+func (stubUnits) FindUnitsWithSubjectsByIDs(
+	context.Context, taskmanagement.UnitIDSet,
+) ([]taskmanagement.UnitRef, error) {
+	return nil, nil
+}
+
 type stubStarted struct{}
 
 func (stubStarted) FindStartedUnitIDsByTaskID(

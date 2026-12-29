@@ -41,9 +41,9 @@ func TestTaskUnitDirectory(t *testing.T) {
 		}
 	}
 
-	got, err := directory.FindUnitsByIDs(t.Context(), ids)
+	got, err := directory.FindUnitsWithSubjectsByIDs(t.Context(), ids)
 	if err != nil {
-		t.Fatalf("FindUnitsByIDs() error = %v", err)
+		t.Fatalf("FindUnitsWithSubjectsByIDs() error = %v", err)
 	}
 	slices.SortFunc(got, func(a, b taskmanagement.UnitRef) int { return int(a.ID) - int(b.ID) })
 	want := []taskmanagement.UnitRef{
@@ -53,7 +53,18 @@ func TestTaskUnitDirectory(t *testing.T) {
 			CourseLevelNumber: 1, CourseLevelName: "基礎"},
 	}
 	if !slices.Equal(got, want) {
-		t.Errorf("FindUnitsByIDs() = %+v, want %+v", got, want)
+		t.Errorf("FindUnitsWithSubjectsByIDs() = %+v, want %+v", got, want)
+	}
+
+	// 一覧で使う取得は、教科を問い合わせない
+	plain, err := directory.FindUnitsByIDs(t.Context(), ids)
+	if err != nil {
+		t.Fatalf("FindUnitsByIDs() error = %v", err)
+	}
+	slices.SortFunc(plain, func(a, b taskmanagement.UnitRef) int { return int(a.ID) - int(b.ID) })
+	want[0].CourseSubjectName = ""
+	if !slices.Equal(plain, want) {
+		t.Errorf("FindUnitsByIDs() = %+v, want %+v", plain, want)
 	}
 
 	empty, err := directory.FindUnitsByIDs(t.Context(), taskmanagement.UnitIDSet{})
@@ -68,5 +79,8 @@ func TestTaskUnitDirectory(t *testing.T) {
 	}
 	if _, err = directory.FindUnitsByIDs(canceled, ids); err == nil {
 		t.Error("FindUnitsByIDs() error = nil, want error")
+	}
+	if _, err = directory.FindUnitsWithSubjectsByIDs(canceled, ids); err == nil {
+		t.Error("FindUnitsWithSubjectsByIDs() error = nil, want error")
 	}
 }
