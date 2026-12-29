@@ -20,6 +20,8 @@ type Config struct {
 	AppEnv     string
 	// FrontendURL はフロントエンドのURLです。招待メールのリンクの基点に使います。
 	FrontendURL string
+	// RedisURL は Redis の接続先です。環境変数 REDIS_URL から読み込みます。
+	RedisURL string
 	// JWTSecretKey はJWTの署名鍵です。環境変数 DEVISE_JWT_SECRET_KEY から読み込みます。
 	JWTSecretKey string
 	// SecretKeyBase はリセットトークンのダイジェスト用の鍵です。環境変数 SECRET_KEY_BASE から読み込みます。
@@ -43,6 +45,7 @@ func Load() (*Config, error) {
 		LogLevel:    os.Getenv("LOG_LEVEL"),
 		AppEnv:      os.Getenv("APP_ENV"),
 		FrontendURL: os.Getenv("FRONTEND_URL"),
+		RedisURL:    os.Getenv("REDIS_URL"),
 
 		JWTSecretKey:  os.Getenv("DEVISE_JWT_SECRET_KEY"),
 		SecretKeyBase: os.Getenv("SECRET_KEY_BASE"),
