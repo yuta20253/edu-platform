@@ -180,87 +180,120 @@ func (failingUnits) FindUnitsByIDs(
 	return nil, errors.New("単元を参照できません")
 }
 
-func TestShowDraftTask(t *testing.T) {
+// showEnv は、単元を1件持つ下書きタスクがある環境です。
+type showEnv struct {
+	*env
+	id uint
+}
+
+func newShowEnv(t *testing.T) showEnv {
+	t.Helper()
+
 	e := newEnv(t)
 	id := e.draftTask(e.userID, map[string]any{
 		"goal_id": e.goalID, "priority": 5, "status": 1, "due_date": "2026-12-31",
 		"memo": "見せないメモ",
 	}, e.unit)
-	get := func(t *testing.T, id uint) *httptest.ResponseRecorder {
-		t.Helper()
 
-		w := e.show(id)
-		requireStatus(t, w, http.StatusOK)
+	return showEnv{env: e, id: id}
+}
 
-		return w
+// found は、下書きタスクを取得して、200であることを確かめます。
+func (e *env) found(t *testing.T, id uint) *httptest.ResponseRecorder {
+	t.Helper()
+
+	w := e.show(id)
+	requireStatus(t, w, http.StatusOK)
+
+	return w
+}
+
+func TestShowDraftTask(t *testing.T) {
+	s := newShowEnv(t)
+	for _, tt := range []struct {
+		name   string
+		assert func(t *testing.T, s showEnv)
+	}{
+		{"単元とコース", assertShowUnitAndCourse},
+		{"メモを含まない", assertShowWithoutMemo},
+		{"単元が無い", assertShowWithoutUnits},
+		{"状態と優先度", assertShowStatusAndPriority},
+		{"startedを含まない", assertShowWithoutStarted},
+		{"論理削除済み", assertShowDeleted},
+		{"見つからない", assertShowNotFound},
+		{"数値でないid", assertShowNonNumericID},
+		{"依存の失敗", assertShowDependencyError},
+		{"未ログイン", assertShowUnauthenticated},
+	} {
+		t.Run(tt.name, func(t *testing.T) { tt.assert(t, s) })
 	}
+}
 
-	t.Run("単元とコース", func(t *testing.T) {
-		requireBody(t, get(t, id), fmt.Sprintf(
-			`{"id":%d,"user_id":%d,"goal_id":%d,"title":"下書き","content":"内容",`+
-				`"due_date":"2026/12/31","priority":"very_high","status":"in_progress",`+
-				`"completed_at":null,"units":[{"id":%d,"course_id":%d,"unit_name":"方程式",`+
-				`"course":{"id":%d,"level_number":2,"level_name":"標準"}}]}`,
-			id, e.userID, e.goalID, e.unit, e.courseID, e.courseID))
-	})
+func assertShowUnitAndCourse(t *testing.T, s showEnv) {
+	requireBody(t, s.found(t, s.id), fmt.Sprintf(
+		`{"id":%d,"user_id":%d,"goal_id":%d,"title":"下書き","content":"内容",`+
+			`"due_date":"2026/12/31","priority":"very_high","status":"in_progress",`+
+			`"completed_at":null,"units":[{"id":%d,"course_id":%d,"unit_name":"方程式",`+
+			`"course":{"id":%d,"level_number":2,"level_name":"標準"}}]}`,
+		s.id, s.userID, s.goalID, s.unit, s.courseID, s.courseID))
+}
 
-	t.Run("メモを含まない", func(t *testing.T) {
-		if body := get(t, id).Body.String(); strings.Contains(body, "memo") ||
-			strings.Contains(body, "見せないメモ") {
-			t.Errorf("本文にメモがあります: %s", body)
-		}
-	})
+func assertShowWithoutMemo(t *testing.T, s showEnv) {
+	if body := s.found(t, s.id).Body.String(); strings.Contains(body, "memo") ||
+		strings.Contains(body, "見せないメモ") {
+		t.Errorf("本文にメモがあります: %s", body)
+	}
+}
 
-	t.Run("単元が無い", func(t *testing.T) {
-		requireContains(t, get(t, e.draftTask(e.userID, nil)), `"units":[]`, `"goal_id":null`)
-	})
+func assertShowWithoutUnits(t *testing.T, s showEnv) {
+	requireContains(t, s.found(t, s.draftTask(s.userID, nil)), `"units":[]`, `"goal_id":null`)
+}
 
-	t.Run("状態と優先度", func(t *testing.T) {
-		requireContains(t, get(t, id), `"status":"in_progress"`, `"priority":"very_high"`)
-	})
+func assertShowStatusAndPriority(t *testing.T, s showEnv) {
+	requireContains(t, s.found(t, s.id), `"status":"in_progress"`, `"priority":"very_high"`)
+}
 
-	t.Run("startedを含まない", func(t *testing.T) {
-		// "not_started" の値ではなく、キーの有無を確かめる
-		if body := get(t, id).Body.String(); strings.Contains(body, `"started":`) {
-			t.Errorf("本文に started があります: %s", body)
-		}
-	})
+func assertShowWithoutStarted(t *testing.T, s showEnv) {
+	// "not_started" の値ではなく、キーの有無を確かめる
+	if body := s.found(t, s.id).Body.String(); strings.Contains(body, `"started":`) {
+		t.Errorf("本文に started があります: %s", body)
+	}
+}
 
-	t.Run("論理削除済み", func(t *testing.T) {
-		deleted := e.draftTask(e.userID, map[string]any{"deleted_at": time.Now().UTC()})
-		requireContains(t, get(t, deleted), fmt.Sprintf(`"id":%d,`, deleted))
-	})
+func assertShowDeleted(t *testing.T, s showEnv) {
+	deleted := s.draftTask(s.userID, map[string]any{"deleted_at": time.Now().UTC()})
+	requireContains(t, s.found(t, deleted), fmt.Sprintf(`"id":%d,`, deleted))
+}
 
-	t.Run("見つからない", func(t *testing.T) {
-		others := e.draftTask(e.student(), nil)
-		for _, target := range []uint{others, others + 1000} {
-			w := e.show(target)
-			requireStatus(t, w, http.StatusNotFound)
-			requireBody(t, w, `{"errors":["下書きタスクが見つかりません"]}`)
-		}
-	})
-
-	t.Run("数値でないid", func(t *testing.T) {
-		w := e.request(http.MethodGet, draftTasksPath+"/abc", "")
+func assertShowNotFound(t *testing.T, s showEnv) {
+	others := s.draftTask(s.student(), nil)
+	for _, target := range []uint{others, others + 1000} {
+		w := s.show(target)
 		requireStatus(t, w, http.StatusNotFound)
 		requireBody(t, w, `{"errors":["下書きタスクが見つかりません"]}`)
-	})
+	}
+}
 
-	t.Run("依存の失敗", func(t *testing.T) {
-		router := newRouter(newHandler(e.db, failingUnits{}), &e.userID)
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, httptest.NewRequest(
-			http.MethodGet, fmt.Sprintf("%s/%d", draftTasksPath, id), nil))
-		requireStatus(t, w, http.StatusInternalServerError)
-	})
+func assertShowNonNumericID(t *testing.T, s showEnv) {
+	w := s.request(http.MethodGet, draftTasksPath+"/abc", "")
+	requireStatus(t, w, http.StatusNotFound)
+	requireBody(t, w, `{"errors":["下書きタスクが見つかりません"]}`)
+}
 
-	t.Run("未ログイン", func(t *testing.T) {
-		nobody := uint(0)
-		router := newRouter(newHandler(e.db, failingUnits{}), &nobody)
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, draftTasksPath+"/1", nil))
-		requireStatus(t, w, http.StatusUnauthorized)
-	})
+func assertShowDependencyError(t *testing.T, s showEnv) {
+	router := newRouter(newHandler(s.db, failingUnits{}), &s.userID)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(
+		http.MethodGet, fmt.Sprintf("%s/%d", draftTasksPath, s.id), nil))
+	requireStatus(t, w, http.StatusInternalServerError)
+}
+
+func assertShowUnauthenticated(t *testing.T, s showEnv) {
+	nobody := uint(0)
+	router := newRouter(newHandler(s.db, failingUnits{}), &nobody)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, draftTasksPath+"/1", nil))
+	requireStatus(t, w, http.StatusUnauthorized)
 }
 
 // allUnits は、どの単元も存在すると答える UnitDirectory です。
@@ -348,140 +381,176 @@ func (e *env) requireErrors(body string, messages ...string) {
 	}
 }
 
+// 作成の検証で返るメッセージです。
+const (
+	goalNotOwned = "目標が不正です"
+	unitNotFound = "単元に不正な値が含まれています"
+	noTitle      = "タイトルを入力してください"
+)
+
+// othersGoal は、他の生徒の目標を作り、その識別子を JSON の字面で返します。
+func (e *env) othersGoal() string {
+	e.t.Helper()
+
+	return fmt.Sprint(e.goal(e.student()))
+}
+
 func TestCreateDraftTask(t *testing.T) {
 	e := newEnv(t)
-	othersGoal := fmt.Sprint(e.goal(e.student()))
-	const (
-		goalNotOwned = "目標が不正です"
-		unitNotFound = "単元に不正な値が含まれています"
-		noTitle      = "タイトルを入力してください"
-	)
+	for _, tt := range []struct {
+		name   string
+		assert func(t *testing.T, e *env)
+	}{
+		{"作成", assertCreate},
+		{"単元なし", assertCreateWithoutUnits},
+		{"全項目が未入力", assertCreateAllBlank},
+		{"必須パラメータと壊れた本文", assertCreateBadRequest},
+		{"緩い型の入力", assertCreateLooseInput},
+		{"単元の重複", assertCreateDuplicatedUnits},
+		{"優先度", assertCreatePriority},
+		{"他の生徒の目標", assertCreateOthersGoal},
+		{"複数の失敗", assertCreateMultipleErrors},
+		{"存在しない単元", assertCreateUnknownUnit},
+		{"長いタイトル", assertCreateLongTitle},
+		{"長い内容とメモ", assertCreateLongText},
+		{"解釈できない期限", assertCreateInvalidDueDate},
+		{"関連付けの失敗で巻き戻す", assertCreateRollback},
+		{"依存の失敗", assertCreateDependencyError},
+		{"未ログイン", assertCreateUnauthenticated},
+	} {
+		// 失敗の報告先を、サブテストにする
+		t.Run(tt.name, func(t *testing.T) {
+			sub := *e
+			sub.t = t
+			tt.assert(t, &sub)
+		})
+	}
+}
 
-	t.Run("作成", func(t *testing.T) {
-		second := e.newUnit()
-		id := e.requireCreated(e.create(e.body(map[string]string{
-			"unit_ids": fmt.Sprintf("[%d,%d]", e.unit, second), "memo": `"メモ"`,
-			"status": "2", "estimated_time": "30", "completed_at": `"2026-01-01"`,
-		})), 2)
+func assertCreate(t *testing.T, e *env) {
+	second := e.newUnit()
+	id := e.requireCreated(e.create(e.body(map[string]string{
+		"unit_ids": fmt.Sprintf("[%d,%d]", e.unit, second), "memo": `"メモ"`,
+		"status": "2", "estimated_time": "30", "completed_at": `"2026-01-01"`,
+	})), 2)
 
-		requireContains(t, e.show(id), fmt.Sprintf(`"goal_id":%d`, e.goalID),
-			`"status":"not_started"`, `"priority":"normal"`, `"due_date":"2026/12/31"`,
-			`"completed_at":null`, `"unit_name":"方程式"`)
-	})
+	requireContains(t, e.show(id), fmt.Sprintf(`"goal_id":%d`, e.goalID),
+		`"status":"not_started"`, `"priority":"normal"`, `"due_date":"2026/12/31"`,
+		`"completed_at":null`, `"unit_name":"方程式"`)
+}
 
-	t.Run("単元なし", func(t *testing.T) {
-		e.requireCreated(e.create(e.body(map[string]string{"unit_ids": ""})), 0)
-		e.requireCreated(e.create(e.body(map[string]string{"unit_ids": "[]"})), 0)
-	})
+func assertCreateWithoutUnits(t *testing.T, e *env) {
+	e.requireCreated(e.create(e.body(map[string]string{"unit_ids": ""})), 0)
+	e.requireCreated(e.create(e.body(map[string]string{"unit_ids": "[]"})), 0)
+}
 
-	t.Run("全項目が未入力", func(t *testing.T) {
-		e.requireErrors(`{"draft_task":{"title":""}}`,
-			"目標を入力してください", noTitle, "内容を入力してください",
-			"優先度を入力してください", "期限を入力してください", goalNotOwned)
-	})
+func assertCreateAllBlank(t *testing.T, e *env) {
+	e.requireErrors(`{"draft_task":{"title":""}}`,
+		"目標を入力してください", noTitle, "内容を入力してください",
+		"優先度を入力してください", "期限を入力してください", goalNotOwned)
+}
 
-	t.Run("必須パラメータと壊れた本文", func(t *testing.T) {
-		const missing = `{"errors":["必須パラメータ「draft_task」がありません"]}`
-		for body, want := range map[string]string{
-			`{}`:                missing,
-			`{"draft_task":{}}`: missing,
-			``:                  missing,
-			`[1]`:               missing,
-			`{"draft_task":`:    `{"errors":["リクエストの形式が正しくありません"]}`,
-		} {
-			w := e.create(body)
-			requireStatus(t, w, http.StatusBadRequest)
-			requireBody(t, w, want)
-		}
-	})
+func assertCreateBadRequest(t *testing.T, e *env) {
+	const missing = `{"errors":["必須パラメータ「draft_task」がありません"]}`
+	for body, want := range map[string]string{
+		`{}`:                missing,
+		`{"draft_task":{}}`: missing,
+		``:                  missing,
+		`[1]`:               missing,
+		`{"draft_task":`:    `{"errors":["リクエストの形式が正しくありません"]}`,
+	} {
+		w := e.create(body)
+		requireStatus(t, w, http.StatusBadRequest)
+		requireBody(t, w, want)
+	}
+}
 
-	t.Run("緩い型の入力", func(t *testing.T) {
-		goal := e.goal(e.userID)
-		id := e.requireCreated(e.create(e.body(map[string]string{
-			"goal_id": fmt.Sprintf(`"%d"`, goal), "priority": `"3"`,
-			"unit_ids": fmt.Sprintf(`["","%d",null,false]`, e.unit),
-		})), 1)
-		requireContains(t, e.show(id), fmt.Sprintf(`"goal_id":%d`, goal), `"priority":"normal"`)
+func assertCreateLooseInput(t *testing.T, e *env) {
+	goal := e.goal(e.userID)
+	id := e.requireCreated(e.create(e.body(map[string]string{
+		"goal_id": fmt.Sprintf(`"%d"`, goal), "priority": `"3"`,
+		"unit_ids": fmt.Sprintf(`["","%d",null,false]`, e.unit),
+	})), 1)
+	requireContains(t, e.show(id), fmt.Sprintf(`"goal_id":%d`, goal), `"priority":"normal"`)
 
-		e.requireCreated(e.create(e.body(map[string]string{"unit_ids": `"1"`})), 0)
-	})
+	e.requireCreated(e.create(e.body(map[string]string{"unit_ids": `"1"`})), 0)
+}
 
-	t.Run("単元の重複", func(t *testing.T) {
-		e.requireErrors(e.body(map[string]string{
-			"unit_ids": fmt.Sprintf("[%d,%d]", e.unit, e.unit),
-		}), unitNotFound)
-	})
+func assertCreateDuplicatedUnits(t *testing.T, e *env) {
+	e.requireErrors(e.body(map[string]string{
+		"unit_ids": fmt.Sprintf("[%d,%d]", e.unit, e.unit),
+	}), unitNotFound)
+}
 
-	t.Run("優先度", func(t *testing.T) {
-		e.requireErrors(e.body(map[string]string{"priority": ""}), "優先度を入力してください")
-		e.requireErrors(e.body(map[string]string{"priority": `""`}), "優先度を入力してください")
-		for _, priority := range []string{"0", "9", `"normal"`} {
-			e.requireErrors(e.body(map[string]string{"priority": priority}), "優先度は一覧にありません")
-		}
-	})
+func assertCreatePriority(t *testing.T, e *env) {
+	e.requireErrors(e.body(map[string]string{"priority": ""}), "優先度を入力してください")
+	e.requireErrors(e.body(map[string]string{"priority": `""`}), "優先度を入力してください")
+	for _, priority := range []string{"0", "9", `"normal"`} {
+		e.requireErrors(e.body(map[string]string{"priority": priority}), "優先度は一覧にありません")
+	}
+}
 
-	t.Run("他の生徒の目標", func(t *testing.T) {
-		e.requireErrors(e.body(map[string]string{"goal_id": othersGoal}), goalNotOwned)
-	})
+func assertCreateOthersGoal(t *testing.T, e *env) {
+	e.requireErrors(e.body(map[string]string{"goal_id": e.othersGoal()}), goalNotOwned)
+}
 
-	t.Run("複数の失敗", func(t *testing.T) {
-		e.requireErrors(e.body(map[string]string{
-			"title": `""`, "goal_id": othersGoal, "unit_ids": "[0]",
-		}), noTitle, goalNotOwned, unitNotFound)
-	})
+func assertCreateMultipleErrors(t *testing.T, e *env) {
+	e.requireErrors(e.body(map[string]string{
+		"title": `""`, "goal_id": e.othersGoal(), "unit_ids": "[0]",
+	}), noTitle, goalNotOwned, unitNotFound)
+}
 
-	t.Run("存在しない単元", func(t *testing.T) {
-		e.requireErrors(e.body(map[string]string{
-			"unit_ids": fmt.Sprintf("[%d,0,-1,true]", e.unit),
-		}), unitNotFound)
-	})
+func assertCreateUnknownUnit(t *testing.T, e *env) {
+	e.requireErrors(e.body(map[string]string{
+		"unit_ids": fmt.Sprintf("[%d,0,-1,true]", e.unit),
+	}), unitNotFound)
+}
 
-	t.Run("長いタイトル", func(t *testing.T) {
-		e.requireErrors(e.body(map[string]string{
-			"title": `"` + strings.Repeat("あ", 101) + `"`,
-		}), "タイトルは100文字以内で入力してください")
-	})
+func assertCreateLongTitle(t *testing.T, e *env) {
+	e.requireErrors(e.body(map[string]string{
+		"title": `"` + strings.Repeat("あ", 101) + `"`,
+	}), "タイトルは100文字以内で入力してください")
+}
 
-	t.Run("長い内容とメモ", func(t *testing.T) {
-		long := `"` + strings.Repeat("a", 10001) + `"`
-		e.requireErrors(e.body(map[string]string{
-			"title": `""`, "content": long, "memo": long, "priority": "9", "goal_id": othersGoal,
-		}), noTitle, "内容は10000文字以内で入力してください", "優先度は一覧にありません",
-			"メモは10000文字以内で入力してください", goalNotOwned)
-	})
+func assertCreateLongText(t *testing.T, e *env) {
+	long := `"` + strings.Repeat("a", 10001) + `"`
+	e.requireErrors(e.body(map[string]string{
+		"title": `""`, "content": long, "memo": long, "priority": "9", "goal_id": e.othersGoal(),
+	}), noTitle, "内容は10000文字以内で入力してください", "優先度は一覧にありません",
+		"メモは10000文字以内で入力してください", goalNotOwned)
+}
 
-	t.Run("解釈できない期限", func(t *testing.T) {
-		e.requireErrors(e.body(map[string]string{
-			"due_date": `"明日"`, "goal_id": othersGoal, "unit_ids": "[0]",
-		}), goalNotOwned, "期限は正しい日付を入力してください", unitNotFound)
-	})
+func assertCreateInvalidDueDate(t *testing.T, e *env) {
+	e.requireErrors(e.body(map[string]string{
+		"due_date": `"明日"`, "goal_id": e.othersGoal(), "unit_ids": "[0]",
+	}), goalNotOwned, "期限は正しい日付を入力してください", unitNotFound)
+}
 
-	t.Run("関連付けの失敗で巻き戻す", func(t *testing.T) {
-		before, _ := e.count()
-		router := newRouter(newHandler(e.db, allUnits{}), &e.userID)
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, draftTasksPath,
-			strings.NewReader(e.body(map[string]string{"unit_ids": "[0]"}))))
+func assertCreateRollback(t *testing.T, e *env) {
+	before, _ := e.count()
+	router := newRouter(newHandler(e.db, allUnits{}), &e.userID)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, draftTasksPath,
+		strings.NewReader(e.body(map[string]string{"unit_ids": "[0]"}))))
 
-		requireStatus(t, w, http.StatusInternalServerError)
-		if after, _ := e.count(); after != before {
-			t.Errorf("下書きタスク = %d件, want %d件", after, before)
-		}
-	})
+	requireStatus(t, w, http.StatusInternalServerError)
+	if after, _ := e.count(); after != before {
+		t.Errorf("下書きタスク = %d件, want %d件", after, before)
+	}
+}
 
-	t.Run("依存の失敗", func(t *testing.T) {
-		router := newRouter(newHandler(e.db, failingUnits{}), &e.userID)
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, draftTasksPath,
-			strings.NewReader(e.body(nil))))
-		requireStatus(t, w, http.StatusInternalServerError)
-	})
+func assertCreateDependencyError(t *testing.T, e *env) {
+	router := newRouter(newHandler(e.db, failingUnits{}), &e.userID)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, draftTasksPath,
+		strings.NewReader(e.body(nil))))
+	requireStatus(t, w, http.StatusInternalServerError)
+}
 
-	t.Run("未ログイン", func(t *testing.T) {
-		nobody := uint(0)
-		router := newRouter(newHandler(e.db, failingUnits{}), &nobody)
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, draftTasksPath, nil))
-		requireStatus(t, w, http.StatusUnauthorized)
-	})
+func assertCreateUnauthenticated(t *testing.T, e *env) {
+	nobody := uint(0)
+	router := newRouter(newHandler(e.db, failingUnits{}), &nobody)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodPost, draftTasksPath, nil))
+	requireStatus(t, w, http.StatusUnauthorized)
 }

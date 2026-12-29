@@ -67,11 +67,29 @@ func runValidateCases(t *testing.T, cases []validateCase) {
 	}
 }
 
-func TestDraftTask_Validate(t *testing.T) {
+// assertTextLength は、内容とメモの文字数の境界を確かめます。
+func assertTextLength(t *testing.T) {
 	long := strings.Repeat("あ", 10000)
 	emoji := strings.Repeat("🙂", 10000)
 	tooLong := long + "あ"
+	blank := strings.Repeat(" ", 10001)
+	runValidateCases(t, []validateCase{
+		{name: "全角10000文字", change: func(d *application.DraftTask) {
+			d.Content, d.Memo = long, &long
+		}},
+		{name: "絵文字10000文字", change: func(d *application.DraftTask) {
+			d.Content, d.Memo = emoji, &emoji
+		}},
+		{name: "10001文字", change: func(d *application.DraftTask) {
+			d.Content, d.Memo = tooLong, &tooLong
+		}, want: []error{application.ErrContentTooLong, application.ErrMemoTooLong}},
+		{name: "メモが未指定", change: func(d *application.DraftTask) { d.Memo = nil }},
+		{name: "空白だけで10001文字", change: func(d *application.DraftTask) { d.Content = blank },
+			want: []error{application.ErrContentRequired, application.ErrContentTooLong}},
+	})
+}
 
+func TestDraftTask_Validate(t *testing.T) {
 	t.Run("タイトルと内容が空白だけ", func(t *testing.T) {
 		runValidateCases(t, []validateCase{
 			{name: "タイトルが空", change: func(d *application.DraftTask) { d.Title = "" },
@@ -94,23 +112,7 @@ func TestDraftTask_Validate(t *testing.T) {
 		})
 	})
 
-	t.Run("内容とメモの文字数", func(t *testing.T) {
-		blank := strings.Repeat(" ", 10001)
-		runValidateCases(t, []validateCase{
-			{name: "全角10000文字", change: func(d *application.DraftTask) {
-				d.Content, d.Memo = long, &long
-			}},
-			{name: "絵文字10000文字", change: func(d *application.DraftTask) {
-				d.Content, d.Memo = emoji, &emoji
-			}},
-			{name: "10001文字", change: func(d *application.DraftTask) {
-				d.Content, d.Memo = tooLong, &tooLong
-			}, want: []error{application.ErrContentTooLong, application.ErrMemoTooLong}},
-			{name: "メモが未指定", change: func(d *application.DraftTask) { d.Memo = nil }},
-			{name: "空白だけで10001文字", change: func(d *application.DraftTask) { d.Content = blank },
-				want: []error{application.ErrContentRequired, application.ErrContentTooLong}},
-		})
-	})
+	t.Run("内容とメモの文字数", assertTextLength)
 
 	t.Run("期限が未設定", func(t *testing.T) {
 		runValidateCases(t, []validateCase{
@@ -123,7 +125,8 @@ func TestDraftTask_Validate(t *testing.T) {
 	t.Run("複数の失敗", func(t *testing.T) {
 		runValidateCases(t, []validateCase{
 			{name: "全項目", change: func(d *application.DraftTask) {
-				*d = application.DraftTask{Memo: &tooLong, Status: 9}
+				memo := strings.Repeat("あ", 10001)
+				*d = application.DraftTask{Memo: &memo, Status: 9}
 			}, want: []error{
 				application.ErrTitleRequired, application.ErrContentRequired,
 				application.ErrInvalidPriority, application.ErrDueDateRequired,

@@ -20,6 +20,24 @@ func readBody(t *testing.T, body string) (request.CreateDraftTaskBody, bool) {
 	return req.Body()
 }
 
+// assertUnitIDs は、unit_ids の読み方を確かめます。
+func assertUnitIDs(t *testing.T) {
+	for raw, want := range map[string][]uint{
+		`[null,false,""," ",1,1]`: {1, 1},
+		`[true,"abc",2.5]`:        {0, 0, 2},
+		`[]`:                      {},
+		`"1"`:                     nil,
+		`[1,{}]`:                  nil,
+		`[[1]]`:                   nil,
+		`null`:                    nil,
+	} {
+		got, _ := readBody(t, `{"draft_task":{"title":"題","unit_ids":`+raw+`}}`)
+		if !slices.Equal(got.UnitIDs, want) {
+			t.Errorf("unit_ids=%s: %v, want %v", raw, got.UnitIDs, want)
+		}
+	}
+}
+
 func TestCreateDraftTaskRequest_Body(t *testing.T) {
 	t.Run("全項目", func(t *testing.T) {
 		got, ok := readBody(t, `{"draft_task":{"goal_id":"3","title":"題","content":10,`+
@@ -55,22 +73,7 @@ func TestCreateDraftTaskRequest_Body(t *testing.T) {
 		}
 	})
 
-	t.Run("単元の並び", func(t *testing.T) {
-		for raw, want := range map[string][]uint{
-			`[null,false,""," ",1,1]`: {1, 1},
-			`[true,"abc",2.5]`:        {0, 0, 2},
-			`[]`:                      {},
-			`"1"`:                     nil,
-			`[1,{}]`:                  nil,
-			`[[1]]`:                   nil,
-			`null`:                    nil,
-		} {
-			got, _ := readBody(t, `{"draft_task":{"title":"題","unit_ids":`+raw+`}}`)
-			if !slices.Equal(got.UnitIDs, want) {
-				t.Errorf("unit_ids=%s: %v, want %v", raw, got.UnitIDs, want)
-			}
-		}
-	})
+	t.Run("単元の並び", assertUnitIDs)
 
 	t.Run("必須のキー", func(t *testing.T) {
 		for body, want := range map[string]bool{
