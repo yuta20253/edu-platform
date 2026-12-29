@@ -45,7 +45,7 @@ func newUnits(t *testing.T) units {
 
 func TestUnitDirectory_ExistsAll(t *testing.T) {
 	u := newUnits(t)
-	directory := contextadapter.NewUnitDirectory(curriculum.NewContext(u.tx))
+	directory := contextadapter.NewUnitDirectory(curriculum.NewContext(u.tx, nil))
 
 	for name, tt := range map[string]struct {
 		ids  application.UnitIDSet
@@ -68,7 +68,7 @@ func TestUnitDirectory_ExistsAll(t *testing.T) {
 
 func TestUnitDirectory_FindUnitsByIDs(t *testing.T) {
 	u := newUnits(t)
-	directory := contextadapter.NewUnitDirectory(curriculum.NewContext(u.tx))
+	directory := contextadapter.NewUnitDirectory(curriculum.NewContext(u.tx, nil))
 
 	got, err := directory.FindUnitsByIDs(t.Context(), application.UnitIDSet{u.unit, u.deleted})
 	if err != nil {

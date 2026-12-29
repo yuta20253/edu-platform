@@ -69,7 +69,8 @@ func assemble(cfg *config.Config, logger *slog.Logger, db *gorm.DB) (*app, error
 	issuer.issuer = authCtx
 	reader.getter = authCtx
 
-	curriculumCtx := curriculum.NewContext(db)
+	taskUnits := newCurriculumTaskUnitDirectory()
+	curriculumCtx := curriculum.NewContext(db, taskUnits)
 	taskDirectory := newGoalTaskDirectory()
 	goalManagementCtx := goalmanagement.NewContext(db, taskDirectory, curriculumCtx)
 	taskManagementCtx := taskmanagement.NewContext(
@@ -77,6 +78,7 @@ func assemble(cfg *config.Config, logger *slog.Logger, db *gorm.DB) (*app, error
 		newTaskStartedUnitDirectory(questionanswering.NewContext(db)),
 	)
 	taskDirectory.taskContext = taskManagementCtx
+	taskUnits.taskContext = taskManagementCtx
 
 	return &app{
 		enforcer:             enforcer,

@@ -1,5 +1,5 @@
 // Package curriculum は、学習内容（コース・単元・問題）を参照する curriculum Context です。
-// 生徒向けのコース一覧と、他Contextへ公開する参照操作を提供します。
+// 生徒向けのコース一覧と単元の詳細、他Contextへ公開する参照操作を提供します。
 package curriculum
 
 import (
@@ -17,13 +17,18 @@ import (
 type Context struct {
 	svc           *application.Service
 	courseHandler *handler.CourseHandler
+	unitHandler   *handler.UnitHandler
 }
 
 // NewContext は、curriculum Context を組み立てます。
-func NewContext(db *gorm.DB) *Context {
+func NewContext(db *gorm.DB, tasks TaskUnitDirectory) *Context {
 	svc := application.NewService(db)
 
-	return &Context{svc: svc, courseHandler: handler.NewCourseHandler(svc)}
+	return &Context{
+		svc:           svc,
+		courseHandler: handler.NewCourseHandler(svc),
+		unitHandler:   handler.NewUnitHandler(application.NewShowUnitDetailService(db, tasks)),
+	}
 }
 
 // RegisterRoutes は、curriculum のエンドポイントを rg（/api/v1のグループ）へ登録します。
@@ -33,7 +38,7 @@ func (c *Context) RegisterRoutes(
 	auth gin.HandlerFunc,
 	requireStudent gin.HandlerFunc,
 ) {
-	presentation.RegisterRoutes(rg, auth, requireStudent, c.courseHandler)
+	presentation.RegisterRoutes(rg, auth, requireStudent, c.courseHandler, c.unitHandler)
 }
 
 // ExistsAllUnits は、unitIDs の単元がすべて存在するかを返します。空の場合は true です。

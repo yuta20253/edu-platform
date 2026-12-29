@@ -24,7 +24,7 @@ func TestTaskUnitDirectory(t *testing.T) {
 		map[string]any{"course_id": course, "unit_name": "方程式"})
 	second := testdb.Insert(t, tx, testdb.Units,
 		map[string]any{"course_id": orphan, "unit_name": "図形"})
-	directory := newTaskUnitDirectory(curriculum.NewContext(tx))
+	directory := newTaskUnitDirectory(curriculum.NewContext(tx, nil))
 	ids := taskmanagement.NewUnitIDSet([]uint{first, second})
 
 	for label, tt := range map[string]struct {
