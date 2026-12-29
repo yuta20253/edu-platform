@@ -41,46 +41,49 @@ func TestTaskUnitDirectory(t *testing.T) {
 		}
 	}
 
-	got, err := directory.FindUnitsWithSubjectsByIDs(t.Context(), ids)
-	if err != nil {
-		t.Fatalf("FindUnitsWithSubjectsByIDs() error = %v", err)
-	}
-	slices.SortFunc(got, func(a, b taskmanagement.UnitRef) int { return int(a.ID) - int(b.ID) })
 	want := []taskmanagement.UnitRef{
 		{ID: first, CourseID: course, UnitName: "方程式",
 			CourseLevelNumber: 2, CourseLevelName: "標準", CourseSubjectName: name},
 		{ID: second, CourseID: orphan, UnitName: "図形",
 			CourseLevelNumber: 1, CourseLevelName: "基礎"},
 	}
-	if !slices.Equal(got, want) {
-		t.Errorf("FindUnitsWithSubjectsByIDs() = %+v, want %+v", got, want)
-	}
-
+	assertUnitRefs(t, directory.FindUnitsWithSubjectsByIDs, ids, want)
 	// 一覧で使う取得は、教科を問い合わせない
-	plain, err := directory.FindUnitsByIDs(t.Context(), ids)
-	if err != nil {
-		t.Fatalf("FindUnitsByIDs() error = %v", err)
-	}
-	slices.SortFunc(plain, func(a, b taskmanagement.UnitRef) int { return int(a.ID) - int(b.ID) })
 	want[0].CourseSubjectName = ""
-	if !slices.Equal(plain, want) {
-		t.Errorf("FindUnitsByIDs() = %+v, want %+v", plain, want)
-	}
-
-	empty, err := directory.FindUnitsByIDs(t.Context(), taskmanagement.UnitIDSet{})
-	if err != nil || len(empty) != 0 {
-		t.Errorf("FindUnitsByIDs(空) = %v, %v", empty, err)
-	}
+	assertUnitRefs(t, directory.FindUnitsByIDs, ids, want)
 
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err = directory.ExistsAll(canceled, ids); err == nil {
+	if _, err := directory.ExistsAll(canceled, ids); err == nil {
 		t.Error("ExistsAll() error = nil, want error")
 	}
-	if _, err = directory.FindUnitsByIDs(canceled, ids); err == nil {
+	if _, err := directory.FindUnitsByIDs(canceled, ids); err == nil {
 		t.Error("FindUnitsByIDs() error = nil, want error")
 	}
-	if _, err = directory.FindUnitsWithSubjectsByIDs(canceled, ids); err == nil {
+	if _, err := directory.FindUnitsWithSubjectsByIDs(canceled, ids); err == nil {
 		t.Error("FindUnitsWithSubjectsByIDs() error = nil, want error")
+	}
+}
+
+// assertUnitRefs は、find が ids の単元として want を返し、空の場合は空を返すことを確かめます。
+func assertUnitRefs(
+	t *testing.T,
+	find func(context.Context, taskmanagement.UnitIDSet) ([]taskmanagement.UnitRef, error),
+	ids taskmanagement.UnitIDSet, want []taskmanagement.UnitRef,
+) {
+	t.Helper()
+
+	got, err := find(t.Context(), ids)
+	if err != nil {
+		t.Fatalf("単元の取得の error = %v", err)
+	}
+	slices.SortFunc(got, func(a, b taskmanagement.UnitRef) int { return int(a.ID) - int(b.ID) })
+	if !slices.Equal(got, want) {
+		t.Errorf("単元の取得 = %+v, want %+v", got, want)
+	}
+
+	empty, err := find(t.Context(), taskmanagement.UnitIDSet{})
+	if err != nil || len(empty) != 0 {
+		t.Errorf("単元の取得(空) = %v, %v", empty, err)
 	}
 }
