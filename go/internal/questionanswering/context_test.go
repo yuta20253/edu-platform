@@ -120,7 +120,7 @@ func TestContext_FindTodayAnswerCount(t *testing.T) {
 	}
 	userID := uint(n)
 	key := "student:today_answer_count:" + strconv.FormatUint(n, 10) + ":2099-04-01"
-	if err := e.client.Set(t.Context(), key, 4, time.Minute).Err(); err != nil {
+	if err = e.client.Set(t.Context(), key, 4, time.Minute).Err(); err != nil {
 		t.Fatalf("Set() error = %v", err)
 	}
 

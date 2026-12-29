@@ -72,6 +72,24 @@ func TestQuestionDirectory(t *testing.T) {
 		}
 	})
 
+	t.Run("削除済みの問題は一覧に含めない", func(t *testing.T) {
+		err := e.tx.Exec("UPDATE questions SET deleted_at = ? WHERE id = ?",
+			time.Now().UTC(), questionID).Error
+		if err != nil {
+			t.Fatalf("論理削除に失敗しました: %v", err)
+		}
+		got, err := directory.FindUnitQuestions(t.Context(), e.unitID)
+		if err != nil || len(got) != 0 {
+			t.Errorf("FindUnitQuestions() = %+v, %v, want 空", got, err)
+		}
+	})
+}
+
+func TestQuestionDirectory_エラー(t *testing.T) {
+	e := newEnv(t)
+	directory := contextadapter.NewQuestionDirectory(curriculum.NewContext(e.tx, nil))
+	questionID, choiceID := e.question(t, e.unitID)
+
 	t.Run("相手のエラーを変換する", func(t *testing.T) {
 		_, err := directory.FindQuestionForAnswer(t.Context(), e.unit(t), questionID, choiceID)
 		if !errors.Is(err, domain.ErrInvalidQuestion) {
@@ -84,18 +102,6 @@ func TestQuestionDirectory(t *testing.T) {
 		_, err = directory.FindQuestionForAnswerUpdate(t.Context(), questionID, choiceID+1)
 		if !errors.Is(err, domain.ErrInvalidQuestionChoice) {
 			t.Errorf("更新の選択肢が違う error = %v, want ErrInvalidQuestionChoice", err)
-		}
-	})
-
-	t.Run("削除済みの問題は一覧に含めない", func(t *testing.T) {
-		err := e.tx.Exec("UPDATE questions SET deleted_at = ? WHERE id = ?",
-			time.Now().UTC(), questionID).Error
-		if err != nil {
-			t.Fatalf("論理削除に失敗しました: %v", err)
-		}
-		got, err := directory.FindUnitQuestions(t.Context(), e.unitID)
-		if err != nil || len(got) != 0 {
-			t.Errorf("FindUnitQuestions() = %+v, %v, want 空", got, err)
 		}
 	})
 
