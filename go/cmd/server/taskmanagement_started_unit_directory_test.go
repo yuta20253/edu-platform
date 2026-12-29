@@ -37,7 +37,9 @@ func TestTaskStartedUnitDirectory(t *testing.T) {
 		"user_id": userID, "task_id": taskID, "course_id": course, "unit_id": unit,
 		"question_id": question, "question_choice_id": choice, "answered_at": time.Now().UTC(),
 	})
-	directory := newTaskStartedUnitDirectory(questionanswering.NewContext(tx))
+	directory := newTaskStartedUnitDirectory()
+	directory.questionAnsweringContext = questionanswering.NewContext(
+		tx, nil, time.Now, nil, nil, nil)
 
 	got, err := directory.FindStartedUnitIDsByTaskID(t.Context(), taskID, userID)
 	if err != nil || !maps.Equal(got, taskmanagement.NewUnitIDSet([]uint{unit})) {
