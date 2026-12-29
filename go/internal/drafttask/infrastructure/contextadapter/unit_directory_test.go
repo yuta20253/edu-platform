@@ -51,9 +51,9 @@ func TestUnitDirectory_ExistsAll(t *testing.T) {
 		ids  application.UnitIDSet
 		want bool
 	}{
-		"すべて存在":  {application.UnitIDSet{u.unit, u.deleted}, true},
+		"すべて存在":   {application.UnitIDSet{u.unit, u.deleted}, true},
 		"存在しないID": {application.UnitIDSet{u.unit, 0}, false},
-		"重複":     {application.UnitIDSet{u.unit, u.unit}, false},
+		"重複":      {application.UnitIDSet{u.unit, u.unit}, false},
 	} {
 		got, err := directory.ExistsAll(t.Context(), tt.ids)
 		if err != nil || got != tt.want {
