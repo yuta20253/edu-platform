@@ -57,9 +57,11 @@ func (h *DraftTaskHandler) buildDraftTask(
 	ctx context.Context, userID uint, body request.CreateDraftTaskBody,
 ) (*application.DraftTask, error) {
 	dueDate, dateErr := application.NewDueDate(body.DueDate)
+	estimatedTime := 0
 	draftTask := &application.DraftTask{
 		UserID: userID, GoalID: body.GoalID, Title: body.Title, Content: body.Content,
 		DueDate: dueDate, Memo: body.Memo, Status: application.DraftTaskStatusNotStarted,
+		EstimatedTime: &estimatedTime,
 	}
 	if body.Priority != nil {
 		draftTask.Priority = application.DraftTaskPriority(*body.Priority)
