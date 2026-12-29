@@ -31,7 +31,16 @@ func newRequestError(status int, messages ...string) *requestError {
 	return &requestError{status: status, messages: messages}
 }
 
-var errUnauthenticated = newRequestError(http.StatusUnauthorized, "ログインしてください")
+func unprocessable(messages ...string) *requestError {
+	return newRequestError(http.StatusUnprocessableEntity, messages...)
+}
+
+var (
+	errUnauthenticated  = newRequestError(http.StatusUnauthorized, "ログインしてください")
+	errMissingDraftTask = newRequestError(
+		http.StatusBadRequest, "必須パラメータ「draft_task」がありません")
+	errMalformedBody = newRequestError(http.StatusBadRequest, "リクエストの形式が正しくありません")
+)
 
 // toAppError は、draft-task のエラーを、ステータスを持つエラーにします。
 // それ以外のエラーはそのまま返し、500にします。
