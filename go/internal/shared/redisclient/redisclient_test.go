@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/yuta20253/edu-platform/go/internal/shared/redisclient"
 )
@@ -160,4 +161,55 @@ func TestOpen_再試行しない(t *testing.T) {
 	if got := received.Load(); got != 1 {
 		t.Errorf("届いた INCR = %d回, want 1回", got)
 	}
+}
+
+func TestOpen_待ち時間の上限(t *testing.T) {
+	t.Run("URLの指定にかかわらず0.3秒で、接続は1回だけ試みる", func(t *testing.T) {
+		client, err := redisclient.Open(
+			"redis://example.invalid:6379/0?dial_timeout=10s&read_timeout=10s&write_timeout=10s")
+		if err != nil {
+			t.Fatalf("Open() error = %v", err)
+		}
+		t.Cleanup(func() {
+			if err := client.Close(); err != nil {
+				t.Errorf("Close() error = %v", err)
+			}
+		})
+
+		got := client.Options()
+		want := 300 * time.Millisecond
+		if got.DialTimeout != want || got.ReadTimeout != want || got.WriteTimeout != want {
+			t.Errorf("タイムアウト = %v, %v, %v, want %v",
+				got.DialTimeout, got.ReadTimeout, got.WriteTimeout, want)
+		}
+		if got.DialerRetries != 1 {
+			t.Errorf("DialerRetries = %d, want 1", got.DialerRetries)
+		}
+	})
+
+	t.Run("応答が無ければ打ち切る", func(t *testing.T) {
+		// 接続は受け付けるが、何も返さない
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatalf("Listen() error = %v", err)
+		}
+		t.Cleanup(func() { _ = listener.Close() })
+		client, err := redisclient.Open("redis://" + listener.Addr().String() + "/0")
+		if err != nil {
+			t.Fatalf("Open() error = %v", err)
+		}
+		t.Cleanup(func() {
+			if err := client.Close(); err != nil {
+				t.Errorf("Close() error = %v", err)
+			}
+		})
+
+		started := time.Now()
+		if err := client.Ping(t.Context()).Err(); err == nil {
+			t.Error("Ping() error = nil, want error")
+		}
+		if elapsed := time.Since(started); elapsed > time.Second {
+			t.Errorf("所要時間 = %v, want 1秒以内", elapsed)
+		}
+	})
 }
