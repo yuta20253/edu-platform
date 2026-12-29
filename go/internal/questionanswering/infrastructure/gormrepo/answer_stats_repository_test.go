@@ -145,9 +145,17 @@ func TestAnswerStatsRepository_AggregateAnswersByUnit(t *testing.T) {
 
 func TestAnswerStatsRepository_AggregateAnswersByCourse(t *testing.T) {
 	d := newStatsData(t)
+	// 期間内の、論理削除した問題への解答も数える
+	question := d.answer(d.user1, d.task(d.user1), d.unit1,
+		map[string]any{"is_correct": true, "answered_at": d.inStart})
+	err := d.tx.Exec("UPDATE questions SET deleted_at = ? WHERE id = ?",
+		d.firstAt, question).Error
+	if err != nil {
+		t.Fatalf("問題の論理削除に失敗しました: %v", err)
+	}
 
 	got, err := d.repo().AggregateAnswersByCourse(t.Context(), d.user1, d.from, d.to)
-	want := []repository.CourseAnswerStats{{CourseID: d.courseID, Total: 2, Correct: 1}}
+	want := []repository.CourseAnswerStats{{CourseID: d.courseID, Total: 3, Correct: 2}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("AggregateAnswersByCourse() = %+v, %v, want %+v", got, err, want)
 	}
@@ -189,6 +197,15 @@ func TestAnswerStatsRepository_AggregateAnswersByUserForUnit(t *testing.T) {
 	got, err := d.repo().AggregateAnswersByUserForUnit(t.Context(), d.unit2)
 	want := []repository.UserAnswerStats{{UserID: d.user1, Total: 1, Correct: 1}}
 	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("AggregateAnswersByUserForUnit() = %+v, %v, want %+v", got, err, want)
+	}
+
+	// unit1 は、論理削除した履歴と、論理削除した問題への解答も数える
+	got, err = d.repo().AggregateAnswersByUserForUnit(t.Context(), d.unit1)
+	want = []repository.UserAnswerStats{
+		{UserID: d.user1, Total: 3, Correct: 1}, {UserID: d.user2, Total: 1, Correct: 1},
+	}
+	if err != nil || !slices.Equal(sortByUser(got), want) {
 		t.Errorf("AggregateAnswersByUserForUnit() = %+v, %v, want %+v", got, err, want)
 	}
 
