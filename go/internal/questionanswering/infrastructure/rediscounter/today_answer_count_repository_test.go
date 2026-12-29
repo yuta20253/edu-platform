@@ -25,6 +25,10 @@ func openRedis(t *testing.T) *redis.Client {
 			t.Errorf("Close() error = %v", err)
 		}
 	})
+	// Redisを書き換えるため、開発用の番号(0)には接続しない
+	if client.Options().DB == 0 {
+		t.Fatalf("TEST_REDIS_URLの接続先のDB番号が0です。テスト用の番号を指定してください")
+	}
 
 	return client
 }

@@ -18,6 +18,9 @@ func TestOpen(t *testing.T) {
 				t.Errorf("Close() error = %v", err)
 			}
 		})
+		if client.Options().DB == 0 {
+			t.Fatalf("TEST_REDIS_URLの接続先のDB番号が0です。テスト用の番号を指定してください")
+		}
 
 		if err := client.Ping(t.Context()).Err(); err != nil {
 			t.Errorf("Ping() error = %v", err)
