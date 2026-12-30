@@ -38,13 +38,23 @@ func (h *ConfirmationHandler) ShowConfirmation(c *gin.Context) {
 		return
 	}
 
-	// クエリの不備は、対象が無い場合の404より後に返すため、UseCaseへ渡します。
-	answered, inputErr := answeredQuestionIDs(c.Request.URL.RawQuery)
+	raw, isContainer, err := answeredQuestionIDsValue(c.Request.URL.RawQuery)
+	if err != nil {
+		// 型の衝突はクエリの解析の失敗なので、対象の確認より先に返します。
+		_ = c.Error(err)
+
+		return
+	}
+	// 配列やハッシュの形は、対象が無い場合の404より後に返すため、UseCaseへ渡します。
+	var inputErr error
+	if isContainer {
+		inputErr = errAnsweredQuestionIDsMissing{}
+	}
 	items, err := h.usecase.Execute(ctx, dto.ShowConfirmationQuery{
 		UserID:              user.AccountID,
 		TaskID:              parseID(c.Param("id")),
 		UnitID:              parseID(c.Param("unit_id")),
-		AnsweredQuestionIDs: answered,
+		AnsweredQuestionIDs: parseQuestionIDs(raw),
 		InputError:          inputErr,
 	})
 	if err != nil {
@@ -56,13 +66,8 @@ func (h *ConfirmationHandler) ShowConfirmation(c *gin.Context) {
 	c.JSON(http.StatusOK, response.NewConfirmationResponse(items))
 }
 
-// answeredQuestionIDs は、カンマ区切りのクエリパラメータを読みます。0になる要素は捨てます。
-func answeredQuestionIDs(rawQuery string) (valueobject.QuestionIDSet, error) {
-	raw, err := answeredQuestionIDsValue(rawQuery)
-	if err != nil {
-		return nil, err
-	}
-
+// parseQuestionIDs は、カンマ区切りの識別子を読みます。0になる要素は捨てます。
+func parseQuestionIDs(raw string) valueobject.QuestionIDSet {
 	var ids []uint
 	for element := range strings.SplitSeq(raw, ",") {
 		if id := parseID(element); id != 0 {
@@ -70,16 +75,16 @@ func answeredQuestionIDs(rawQuery string) (valueobject.QuestionIDSet, error) {
 		}
 	}
 
-	return valueobject.NewQuestionIDSet(ids), nil
+	return valueobject.NewQuestionIDSet(ids)
 }
 
-// answeredQuestionIDsValue は、クエリから answered_question_ids の文字列を返します。
+// answeredQuestionIDsValue は、クエリから answered_question_ids の文字列と、
+// 配列やハッシュの形が残ったかを返します。
 // 解釈はRails（Rack）に合わせ、出現順に意味があるため url.Values を使いません。
 //   - 同じキーは後の値が残ります。「=」の無いキーは値なしです。
-//   - 値（空文字を含む）の後に配列やハッシュの形が来る場合と、
-//     配列やハッシュの形が最後に残る場合はエラーです。
+//   - 値（空文字を含む）の後に配列やハッシュの形が来る場合は、型の衝突のエラーです。
 //   - 「=」の無い「[]」は、値のある指定の後でなければ読み飛ばします。
-func answeredQuestionIDsValue(rawQuery string) (string, error) {
+func answeredQuestionIDsValue(rawQuery string) (string, bool, error) {
 	const bracket = answeredQuestionIDsKey + "["
 
 	var value string
@@ -100,14 +105,11 @@ func answeredQuestionIDsValue(rawQuery string) (string, error) {
 			// 「=」の無い「[]」は値を持たないので読み飛ばします。
 		case len(key) > len(bracket) && strings.HasPrefix(key, bracket):
 			if hasValue {
-				return "", errAnsweredQuestionIDsMissing{}
+				return "", false, errAnsweredQuestionIDsMissing{}
 			}
 			isContainer = true
 		}
 	}
-	if isContainer {
-		return "", errAnsweredQuestionIDsMissing{}
-	}
 
-	return value, nil
+	return value, isContainer, nil
 }
