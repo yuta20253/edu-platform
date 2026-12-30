@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/curriculum/infrastructure"
+	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
 )
 
 func questionSearchCalls(s searchSeed) []searchCall {
@@ -24,6 +25,11 @@ func questionLookupCalls(s searchSeed) []searchCall {
 			_, found, err := infrastructure.FindQuestionChoice(ctx, db, s.question, s.choice)
 
 			return boolCount(found), err
+		}},
+		{"FindQuestionChoicesByIDs", func(ctx context.Context, db *gorm.DB) (int, error) {
+			numbers, err := infrastructure.FindQuestionChoicesByIDs(ctx, db, []uint{s.choice})
+
+			return len(numbers), err
 		}},
 		{"FindQuestionInUnit", func(ctx context.Context, db *gorm.DB) (int, error) {
 			_, found, err := infrastructure.FindQuestionInUnit(ctx, db, s.unit, s.question)
@@ -141,6 +147,41 @@ func TestFindQuestionChoice(t *testing.T) {
 			if err != nil || found || got != nil {
 				t.Errorf("選択肢%d = %+v, %v, %v, want 該当なし", id, got, found, err)
 			}
+		}
+	})
+}
+
+func TestFindQuestionChoicesByIDs(t *testing.T) {
+	f := newQuestionFixture(t)
+
+	t.Run("削除済みも返す", func(t *testing.T) {
+		got, err := infrastructure.FindQuestionChoicesByIDs(
+			t.Context(), f.tx, []uint{f.choice, f.deletedChoice, f.otherChoice + 1000})
+		if err != nil || len(got) != 2 {
+			t.Fatalf("FindQuestionChoicesByIDs() = %v, %v, want 2件", got, err)
+		}
+		for id, want := range map[uint]int{f.choice: 1, f.deletedChoice: 2} {
+			if got[id] == nil || *got[id] != want {
+				t.Errorf("選択肢%dの番号 = %v, want %d", id, got[id], want)
+			}
+		}
+	})
+
+	t.Run("番号が無ければnil", func(t *testing.T) {
+		id := insert(t, f.tx, testdb.QuestionChoices, map[string]any{"question_id": f.q1})
+
+		got, err := infrastructure.FindQuestionChoicesByIDs(t.Context(), f.tx, []uint{id})
+		if number, ok := got[id]; err != nil || !ok || number != nil {
+			t.Errorf("FindQuestionChoicesByIDs() = %v, %v, want 値がnil", got, err)
+		}
+	})
+
+	t.Run("空なら問い合わせない", func(t *testing.T) {
+		counted, queries := countQueries(f.tx)
+
+		got, err := infrastructure.FindQuestionChoicesByIDs(t.Context(), counted, nil)
+		if err != nil || got == nil || len(got) != 0 || queries.Load() != 0 {
+			t.Errorf("FindQuestionChoicesByIDs() = %#v, %v, クエリ %d回", got, err, queries.Load())
 		}
 	})
 }
