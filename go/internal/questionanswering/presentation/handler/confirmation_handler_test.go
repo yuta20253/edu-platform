@@ -70,6 +70,7 @@ func TestConfirmationHandler_ShowConfirmation(t *testing.T) {
 	t.Run("壊れたエンコードの組は無視する", testConfirmationBrokenEncoding)
 	t.Run("配列の形は400", testConfirmationArrayForm)
 	t.Run("対象が無いと404", testConfirmationNotFound)
+	t.Run("対象が無ければ配列の形でも404", testConfirmationNotFoundBeforeInput)
 
 	t.Run("current userが無いと401", func(t *testing.T) {
 		f := newFixture(t)
@@ -176,5 +177,16 @@ func testConfirmationUnspecified(t *testing.T) {
 		if !slices.EqualFunc(body, want, maps.Equal) || len(f.histories.requested) != 0 {
 			t.Errorf("%s: body = %v, 調べた問題 = %v", query, body, f.histories.requested)
 		}
+	}
+}
+
+func testConfirmationNotFoundBeforeInput(t *testing.T) {
+	// タスク6は操作者のものではなく、単元4はタスクに紐づかない
+	for path, body := range map[string]string{
+		"/api/v1/student/tasks/6/units/3/confirmation": taskNotFoundBody,
+		"/api/v1/student/tasks/5/units/4/confirmation": unitNotFoundBody,
+	} {
+		w := newFixture(t).get(path + "?answered_question_ids[]=1")
+		requireResponse(t, w, http.StatusNotFound, body)
 	}
 }

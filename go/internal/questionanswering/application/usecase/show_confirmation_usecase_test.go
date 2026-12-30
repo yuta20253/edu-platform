@@ -42,6 +42,7 @@ type confirmationFixture struct {
 	questions *fakeQuestions
 	histories *fakeHistories
 	answered  []uint
+	inputErr  error
 }
 
 // newConfirmationFixture は、問題1・2のうち、問題1に解答履歴があるデータです。
@@ -68,6 +69,7 @@ func (f confirmationFixture) execute(t *testing.T) ([]dto.ConfirmationItem, erro
 		t.Context(), dto.ShowConfirmationQuery{
 			UserID: userID, TaskID: taskID, UnitID: unitID,
 			AnsweredQuestionIDs: valueobject.NewQuestionIDSet(f.answered),
+			InputError:          f.inputErr,
 		})
 }
 
@@ -131,6 +133,7 @@ func TestShowConfirmationUseCase_Execute(t *testing.T) {
 	t.Run("削除済みの選択肢も番号を返す", testConfirmationDeletedChoice)
 	t.Run("確認に失敗したらエラー", testConfirmationTargetError)
 	t.Run("取得に失敗したらエラー", testConfirmationFetchErrors)
+	t.Run("入力の不備は対象の確認の後に返す", testConfirmationInputError)
 }
 
 func testConfirmationNoAnswered(t *testing.T) {
@@ -221,6 +224,30 @@ func testConfirmationTargetError(t *testing.T) {
 		}
 		if len(f.questions.listedUnits) != 0 || len(f.histories.findScopes) != 0 {
 			t.Errorf("確認の失敗の後に取得しています")
+		}
+	}
+}
+
+func testConfirmationInputError(t *testing.T) {
+	inputErr := errors.New("入力が不正です")
+
+	for _, target := range []error{nil, domain.ErrTaskNotFound, domain.ErrUnitNotFound} {
+		f := newConfirmationFixture(t)
+		f.tasks.err = target
+		f.inputErr = inputErr
+
+		_, err := f.execute(t)
+
+		// 対象が無ければ、入力の不備より対象のエラーが先
+		want := target
+		if target == nil {
+			want = inputErr
+		}
+		if !errors.Is(err, want) || len(f.tasks.verified) != 1 {
+			t.Errorf("Execute() error = %v, want %v", err, want)
+		}
+		if len(f.questions.listedUnits) != 0 || len(f.histories.findScopes) != 0 {
+			t.Errorf("入力の不備の後に取得しています")
 		}
 	}
 }
