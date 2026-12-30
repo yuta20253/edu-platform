@@ -82,6 +82,7 @@ func answeredQuestionIDs(rawQuery string) (valueobject.QuestionIDSet, error) {
 //   - 同じキーは後の値が残ります。「=」の無いキーは値なしです。
 //   - 値（空文字を含む）の後に配列やハッシュの形が来る場合と、
 //     配列やハッシュの形が最後に残る場合はエラーです。
+//   - 「=」の無い「[]」は、値のある指定の後でなければ読み飛ばします。
 func answeredQuestionIDsValue(rawQuery string) (string, error) {
 	const bracket = answeredQuestionIDsKey + "["
 
@@ -98,6 +99,8 @@ func answeredQuestionIDsValue(rawQuery string) (string, error) {
 		switch {
 		case key == answeredQuestionIDsKey:
 			value, hasValue, isContainer = decoded, assigned, false
+		case key == bracket+"]" && !assigned && !hasValue:
+			// 「=」の無い「[]」は値を持たないので読み飛ばします。
 		case len(key) > len(bracket) && strings.HasPrefix(key, bracket):
 			if hasValue {
 				return "", errAnsweredQuestionIDsMissing{}
