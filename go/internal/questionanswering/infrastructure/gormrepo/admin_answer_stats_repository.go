@@ -22,32 +22,6 @@ func NewAdminAnswerStatsRepository(db *gorm.DB) repository.AdminAnswerStatsRepos
 	return &adminAnswerStatsRepository{db: db}
 }
 
-// histories は、論理削除していない解答履歴への問い合わせを返します。
-func (r *adminAnswerStatsRepository) histories(ctx context.Context) *gorm.DB {
-	return gormtx.DBFromContext(ctx, r.db).Model(&questionHistoryModel{}).
-		Where("question_histories.deleted_at IS NULL")
-}
-
-// inPeriod は、期間内の、論理削除していない問題への解答に絞る問い合わせを返します。
-func (r *adminAnswerStatsRepository) inPeriod(ctx context.Context, from, to time.Time) *gorm.DB {
-	start, end := japanDayRange(from, to)
-
-	return r.histories(ctx).Joins(joinActiveQuestions).Where(
-		"question_histories.answered_at >= ? AND question_histories.answered_at < ?", start, end)
-}
-
-// filtered は、inPeriod を利用者と単元で絞り込みます。
-func (r *adminAnswerStatsRepository) filtered(
-	ctx context.Context, userIDs, unitIDs []uint, from, to time.Time,
-) *gorm.DB {
-	query := r.inPeriod(ctx, from, to).Where("question_histories.user_id IN ?", userIDs)
-	if unitIDs != nil {
-		query = query.Where("question_histories.unit_id IN ?", unitIDs)
-	}
-
-	return query
-}
-
 // AggregateByUnit は、指定の利用者の解答数・正答数を単元ごとに返します。
 func (r *adminAnswerStatsRepository) AggregateByUnit(
 	ctx context.Context, userIDs []uint, unitIDs []uint, from, to time.Time,
@@ -100,4 +74,30 @@ func (r *adminAnswerStatsRepository) AggregateByDate(
 	}
 
 	return stats, err
+}
+
+// histories は、論理削除していない解答履歴への問い合わせを返します。
+func (r *adminAnswerStatsRepository) histories(ctx context.Context) *gorm.DB {
+	return gormtx.DBFromContext(ctx, r.db).Model(&questionHistoryModel{}).
+		Where("question_histories.deleted_at IS NULL")
+}
+
+// inPeriod は、期間内の、論理削除していない問題への解答に絞る問い合わせを返します。
+func (r *adminAnswerStatsRepository) inPeriod(ctx context.Context, from, to time.Time) *gorm.DB {
+	start, end := japanDayRange(from, to)
+
+	return r.histories(ctx).Joins(joinActiveQuestions).Where(
+		"question_histories.answered_at >= ? AND question_histories.answered_at < ?", start, end)
+}
+
+// filtered は、inPeriod を利用者と単元で絞り込みます。
+func (r *adminAnswerStatsRepository) filtered(
+	ctx context.Context, userIDs, unitIDs []uint, from, to time.Time,
+) *gorm.DB {
+	query := r.inPeriod(ctx, from, to).Where("question_histories.user_id IN ?", userIDs)
+	if unitIDs != nil {
+		query = query.Where("question_histories.unit_id IN ?", unitIDs)
+	}
+
+	return query
 }

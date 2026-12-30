@@ -102,14 +102,6 @@ func (r *questionHistoryRepository) FindByQuestionIDs(
 	return toEntities(models)
 }
 
-// inUnit は、利用者のタスクの単元の解答履歴に絞る問い合わせを返します。
-func (r *questionHistoryRepository) inUnit(
-	ctx context.Context, userID, taskID, unitID uint,
-) *gorm.DB {
-	return gormtx.DBFromContext(ctx, r.db).Model(&questionHistoryModel{}).
-		Where("user_id = ? AND task_id = ? AND unit_id = ?", userID, taskID, unitID)
-}
-
 // CountAnsweredByTask は、論理削除していない問題への、論理削除していない解答履歴を数えます。
 func (r *questionHistoryRepository) CountAnsweredByTask(
 	ctx context.Context, userID, taskID uint,
@@ -141,4 +133,12 @@ func (r *questionHistoryRepository) FindStartedUnitIDs(
 	}
 
 	return valueobject.NewUnitIDSet(ids), nil
+}
+
+// inUnit は、利用者のタスクの単元の解答履歴に絞る問い合わせを返します。
+func (r *questionHistoryRepository) inUnit(
+	ctx context.Context, userID, taskID, unitID uint,
+) *gorm.DB {
+	return gormtx.DBFromContext(ctx, r.db).Model(&questionHistoryModel{}).
+		Where("user_id = ? AND task_id = ? AND unit_id = ?", userID, taskID, unitID)
 }

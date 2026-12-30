@@ -26,30 +26,6 @@ func NewAnswerStatsRepository(db *gorm.DB) repository.AnswerStatsRepository {
 	return &answerStatsRepository{db: db}
 }
 
-func (r *answerStatsRepository) histories(ctx context.Context) *gorm.DB {
-	return gormtx.DBFromContext(ctx, r.db).Model(&questionHistoryModel{})
-}
-
-// scanStats は、query の結果を dest に読み込みます。
-func scanStats(query *gorm.DB, dest any) error {
-	if err := query.Scan(dest).Error; err != nil {
-		return fmt.Errorf("解答の集計に失敗しました: %w", err)
-	}
-
-	return nil
-}
-
-// japanDayRange は、from の日の始まりから to の日の終わりの直後までを返します。
-// from と to は、年月日が日本時間の暦日を表します。
-func japanDayRange(from, to time.Time) (start, end time.Time) {
-	y, m, d := from.Date()
-	start = time.Date(y, m, d, 0, 0, 0, 0, japanStandardTime).UTC()
-	y, m, d = to.Date()
-	end = time.Date(y, m, d+1, 0, 0, 0, 0, japanStandardTime).UTC()
-
-	return start, end
-}
-
 // CountAnswers は、利用者の全期間の解答数・正答数を返します。
 func (r *answerStatsRepository) CountAnswers(
 	ctx context.Context, userID uint,
@@ -110,6 +86,30 @@ func (r *answerStatsRepository) AggregateAnswersByUserForUnit(
 	ctx context.Context, unitID uint,
 ) ([]repository.UserAnswerStats, error) {
 	return r.aggregateByUser(ctx, "unit_id = ?", unitID)
+}
+
+func (r *answerStatsRepository) histories(ctx context.Context) *gorm.DB {
+	return gormtx.DBFromContext(ctx, r.db).Model(&questionHistoryModel{})
+}
+
+// scanStats は、query の結果を dest に読み込みます。
+func scanStats(query *gorm.DB, dest any) error {
+	if err := query.Scan(dest).Error; err != nil {
+		return fmt.Errorf("解答の集計に失敗しました: %w", err)
+	}
+
+	return nil
+}
+
+// japanDayRange は、from の日の始まりから to の日の終わりの直後までを返します。
+// from と to は、年月日が日本時間の暦日を表します。
+func japanDayRange(from, to time.Time) (start, end time.Time) {
+	y, m, d := from.Date()
+	start = time.Date(y, m, d, 0, 0, 0, 0, japanStandardTime).UTC()
+	y, m, d = to.Date()
+	end = time.Date(y, m, d+1, 0, 0, 0, 0, japanStandardTime).UTC()
+
+	return start, end
 }
 
 func (r *answerStatsRepository) aggregateByUser(
