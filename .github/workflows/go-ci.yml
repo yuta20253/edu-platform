@@ -41,8 +41,18 @@ jobs:
           --health-timeout 5s
           --health-retries 10
           --health-start-period 30s
+      redis:
+        image: redis:7
+        ports:
+          - '6379:6379'
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     env:
       TEST_DATABASE_DSN: root:password@tcp(127.0.0.1:3306)/myapp_test?charset=utf8mb4&parseTime=True&loc=Local
+      TEST_REDIS_URL: redis://127.0.0.1:6379/15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

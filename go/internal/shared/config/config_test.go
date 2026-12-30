@@ -23,6 +23,7 @@ func validEnv() map[string]string {
 		"LOG_LEVEL":    "debug",
 		"APP_ENV":      "development",
 		"FRONTEND_URL": "http://localhost:3000",
+		"REDIS_URL":    "redis://redis:6379/0",
 
 		"DEVISE_JWT_SECRET_KEY": "jwt-secret",
 		"SECRET_KEY_BASE":       "secret-key-base",
@@ -44,6 +45,7 @@ func loadCases() []loadCase {
 				LogLevel:      "debug",
 				AppEnv:        "development",
 				FrontendURL:   "http://localhost:3000",
+				RedisURL:      "redis://redis:6379/0",
 				JWTSecretKey:  "jwt-secret",
 				SecretKeyBase: "secret-key-base",
 			},
@@ -61,6 +63,7 @@ func loadCases() []loadCase {
 				LogLevel:    "debug",
 				AppEnv:      "development",
 				FrontendURL: "http://localhost:3000",
+				RedisURL:    "redis://redis:6379/0",
 			},
 		},
 		{

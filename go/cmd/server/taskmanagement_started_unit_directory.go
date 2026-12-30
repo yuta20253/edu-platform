@@ -13,15 +13,17 @@ type taskStartedUnitDirectory struct {
 	questionAnsweringContext *questionanswering.Context
 }
 
+var _ taskmanagement.StartedUnitDirectory = (*taskStartedUnitDirectory)(nil)
+
 // newTaskStartedUnitDirectory は、taskmanagement に渡す StartedUnitDirectory を返します。
-func newTaskStartedUnitDirectory(
-	questionAnsweringContext *questionanswering.Context,
-) taskmanagement.StartedUnitDirectory {
-	return taskStartedUnitDirectory{questionAnsweringContext: questionAnsweringContext}
+// questionanswering は taskmanagement を使うため、組み立てたあとに
+// questionAnsweringContext を差し込みます。
+func newTaskStartedUnitDirectory() *taskStartedUnitDirectory {
+	return &taskStartedUnitDirectory{}
 }
 
 // FindStartedUnitIDsByTaskID は、利用者がタスクで学習を開始した単元を返します。
-func (d taskStartedUnitDirectory) FindStartedUnitIDsByTaskID(
+func (d *taskStartedUnitDirectory) FindStartedUnitIDsByTaskID(
 	ctx context.Context, taskID, userID uint,
 ) (taskmanagement.UnitIDSet, error) {
 	ids, err := d.questionAnsweringContext.FindStartedUnitIDs(ctx, userID, taskID)

@@ -23,6 +23,7 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue"
 	"github.com/yuta20253/edu-platform/go/internal/shared/jobqueue/worker"
 	"github.com/yuta20253/edu-platform/go/internal/shared/middleware"
+	"github.com/yuta20253/edu-platform/go/internal/shared/redisclient"
 	"github.com/yuta20253/edu-platform/go/internal/user"
 )
 
@@ -80,14 +81,19 @@ func main() {
 	}
 }
 
-// setup は、認証用の鍵を検証してから、各 Context を組み立てます。
+// setup は、認証用の鍵を検証し、Redis のクライアントを生成してから、各 Context を組み立てます。
 // エラーの場合は起動しません。
 func setup(cfg *config.Config, logger *slog.Logger, db *gorm.DB) (*app, error) {
 	if err := cfg.ValidateAuthKeys(); err != nil {
 		return nil, err
 	}
 
-	return assemble(cfg, logger, db)
+	redisClient, err := redisclient.Open(cfg.RedisURL)
+	if err != nil {
+		return nil, err
+	}
+
+	return assemble(cfg, logger, db, redisClient)
 }
 
 // newLogger は APP_ENV が production なら JSON 形式、それ以外は Text 形式のロガーを返します。

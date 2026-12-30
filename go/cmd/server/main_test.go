@@ -474,7 +474,7 @@ func newTestTx(t *testing.T) *gorm.DB {
 
 func testConfig(appEnv string) *config.Config {
 	return &config.Config{
-		AppEnv: appEnv, FrontendURL: "http://front",
+		AppEnv: appEnv, FrontendURL: "http://front", RedisURL: os.Getenv("TEST_REDIS_URL"),
 		JWTSecretKey: testJWTSecretKey, SecretKeyBase: testSecretKeyBase,
 	}
 }
@@ -680,6 +680,16 @@ func TestServer_StartupRequiresKeys(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("Redisの接続先が解釈できない", func(t *testing.T) {
+		t.Chdir("../..")
+
+		cfg := testConfig("")
+		cfg.RedisURL = ""
+		if a, err := setup(cfg, logger, nil); err == nil || a != nil {
+			t.Fatalf("setup() = %v, %v, want エラー", a, err)
+		}
+	})
 
 	t.Run("認可の設定が読めない", func(t *testing.T) {
 		// cmd/server には model.conf が無い

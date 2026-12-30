@@ -72,6 +72,16 @@ func TestContext_ReevaluateGoalStatus(t *testing.T) {
 	}
 }
 
+func TestContext_ReevaluateGoalStatusNotFound(t *testing.T) {
+	c, tx, userID := newContext(t)
+	deleted := insertGoal(t, tx, userID, map[string]any{"deleted_at": time.Now().UTC()})
+
+	_, err := c.ReevaluateGoalStatus(context.Background(), deleted)
+	if !errors.Is(err, goalmanagement.ErrGoalNotFound) {
+		t.Errorf("err = %v, want ErrGoalNotFound", err)
+	}
+}
+
 func TestContext_FindGoalsInPeriod(t *testing.T) {
 	c, tx, userID := newContext(t)
 	first := insertGoal(t, tx, userID, map[string]any{"due_date": "2026-12-01", "status": 1})

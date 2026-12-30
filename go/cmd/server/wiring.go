@@ -3,8 +3,10 @@ package main
 import (
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/casbin/casbin/v2"
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/authentication"
@@ -43,8 +45,11 @@ type app struct {
 // assemble は、各 Context を組み立てます。
 // authentication は profile と teacher-permission を使い、profile と user は authentication の
 // 操作を使います。依存が輪にならないように、profile と user へ渡すアダプタを先に作り、
-// 最後に authentication の Context を差し込みます。
-func assemble(cfg *config.Config, logger *slog.Logger, db *gorm.DB) (*app, error) {
+// 最後に authentication の Context を差し込みます。task-management と question-answering も
+// 互いを使うため、同じように後から差し込みます。
+func assemble(
+	cfg *config.Config, logger *slog.Logger, db *gorm.DB, redisClient *redis.Client,
+) (*app, error) {
 	enforcer, err := casbin.NewEnforcer(casbinModelPath, casbinPolicyPath)
 	if err != nil {
 		return nil, fmt.Errorf("認可の設定の読み込みに失敗しました: %w", err)
@@ -73,9 +78,12 @@ func assemble(cfg *config.Config, logger *slog.Logger, db *gorm.DB) (*app, error
 	curriculumCtx := curriculum.NewContext(db, taskUnits)
 	taskDirectory := newGoalTaskDirectory()
 	goalManagementCtx := goalmanagement.NewContext(db, taskDirectory, curriculumCtx)
+	startedUnits := newTaskStartedUnitDirectory()
 	taskManagementCtx := taskmanagement.NewContext(
-		db, goalManagementCtx, newTaskUnitDirectory(curriculumCtx),
-		newTaskStartedUnitDirectory(questionanswering.NewContext(db)),
+		db, goalManagementCtx, newTaskUnitDirectory(curriculumCtx), startedUnits,
+	)
+	startedUnits.questionAnsweringContext = questionanswering.NewContext(
+		db, redisClient, time.Now, taskManagementCtx, curriculumCtx, goalManagementCtx,
 	)
 	taskDirectory.taskContext = taskManagementCtx
 	taskUnits.taskContext = taskManagementCtx
