@@ -67,6 +67,7 @@ func TestConfirmationHandler_ShowConfirmation(t *testing.T) {
 	})
 
 	t.Run("同じキーは後の値を読む", testConfirmationLastValueWins)
+	t.Run("壊れたエンコードの組は無視する", testConfirmationBrokenEncoding)
 	t.Run("配列の形は400", testConfirmationArrayForm)
 	t.Run("対象が無いと404", testConfirmationNotFound)
 
@@ -77,6 +78,13 @@ func TestConfirmationHandler_ShowConfirmation(t *testing.T) {
 		requireResponse(t, f.get(confirmationPath), http.StatusUnauthorized,
 			`{"errors":["ログインしてください"]}`)
 	})
+}
+
+func testConfirmationBrokenEncoding(t *testing.T) {
+	requireRequested(t, "?answered_question_ids=%zz,2")
+	requireRequested(t, "?answered_question_ids=1&answered_question_ids=%zz", 1)
+	requireRequested(t, "?answered_question_ids=1&answered_question_ids%zz=2", 1)
+	requireRequested(t, "?answered_question_ids=1&answered_question_ids[]=%zz", 1)
 }
 
 func testConfirmationArrayForm(t *testing.T) {

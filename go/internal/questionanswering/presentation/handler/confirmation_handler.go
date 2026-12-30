@@ -93,6 +93,7 @@ func answeredQuestionIDsValue(rawQuery string) (string, error) {
 		key, keyErr := url.QueryUnescape(rawKey)
 		decoded, valueErr := url.QueryUnescape(rawValue)
 		if keyErr != nil || valueErr != nil {
+			// 壊れた%エンコードの組は、他のエンドポイント（url.Values）と同じく無視します。
 			continue
 		}
 
