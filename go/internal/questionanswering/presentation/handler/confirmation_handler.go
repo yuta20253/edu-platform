@@ -38,18 +38,14 @@ func (h *ConfirmationHandler) ShowConfirmation(c *gin.Context) {
 		return
 	}
 
-	answered, err := answeredQuestionIDs(c.Request.URL.RawQuery)
-	if err != nil {
-		_ = c.Error(err)
-
-		return
-	}
-
+	// クエリの不備は、対象が無い場合の404より後に返すため、UseCaseへ渡します。
+	answered, inputErr := answeredQuestionIDs(c.Request.URL.RawQuery)
 	items, err := h.usecase.Execute(ctx, dto.ShowConfirmationQuery{
 		UserID:              user.AccountID,
 		TaskID:              parseID(c.Param("id")),
 		UnitID:              parseID(c.Param("unit_id")),
 		AnsweredQuestionIDs: answered,
+		InputError:          inputErr,
 	})
 	if err != nil {
 		_ = c.Error(err)

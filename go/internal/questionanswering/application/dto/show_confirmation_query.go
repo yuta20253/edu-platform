@@ -9,4 +9,7 @@ type ShowConfirmationQuery struct {
 	UnitID uint
 	// AnsweredQuestionIDs は、解答済みとして指定された問題です。解答履歴はこの問題だけを調べます。
 	AnsweredQuestionIDs valueobject.QuestionIDSet
+	// InputError は、呼び出し元が見つけた入力の不備です。
+	// 対象の確認を先にするため、確認の後にそのまま返します。
+	InputError error
 }

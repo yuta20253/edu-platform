@@ -39,6 +39,9 @@ func (u *ShowConfirmationUseCase) Execute(
 	if err := u.tasks.VerifyTaskUnit(ctx, q.TaskID, q.UnitID, q.UserID); err != nil {
 		return nil, toAppError(err)
 	}
+	if q.InputError != nil {
+		return nil, q.InputError
+	}
 
 	questions, err := u.questions.FindUnitQuestions(ctx, q.UnitID)
 	if err != nil {
