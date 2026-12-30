@@ -3,6 +3,7 @@ package contextadapter_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,8 +101,9 @@ func TestQuestionDirectory_FindChoiceNumbers(t *testing.T) {
 
 	t.Run("失敗を返す", func(t *testing.T) {
 		_, err := directory.FindChoiceNumbers(canceled(), []uint{choiceID})
-		if !errors.Is(err, context.Canceled) {
-			t.Errorf("FindChoiceNumbers() error = %v, want context.Canceled", err)
+		if !errors.Is(err, context.Canceled) ||
+			!strings.HasPrefix(err.Error(), "問題の参照に失敗しました") {
+			t.Errorf("FindChoiceNumbers() error = %v, want ラップした context.Canceled", err)
 		}
 	})
 }
