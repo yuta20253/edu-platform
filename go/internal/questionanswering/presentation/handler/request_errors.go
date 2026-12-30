@@ -17,7 +17,7 @@ func (errUnauthenticated) StatusCode() int { return http.StatusUnauthorized }
 func (errUnauthenticated) LogLevel() slog.Level { return slog.LevelInfo }
 
 // errAnsweredQuestionIDsMissing は、answered_question_ids が配列やハッシュの形で送られ、
-// 文字列の指定が無い場合の400のエラーです。
+// 文字列として読めない場合の400のエラーです。
 type errAnsweredQuestionIDsMissing struct{}
 
 func (errAnsweredQuestionIDsMissing) Error() string {

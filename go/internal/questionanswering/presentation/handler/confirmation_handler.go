@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -37,7 +38,7 @@ func (h *ConfirmationHandler) ShowConfirmation(c *gin.Context) {
 		return
 	}
 
-	answered, err := answeredQuestionIDs(c)
+	answered, err := answeredQuestionIDs(c.Request.URL.RawQuery)
 	if err != nil {
 		_ = c.Error(err)
 
@@ -60,14 +61,10 @@ func (h *ConfirmationHandler) ShowConfirmation(c *gin.Context) {
 }
 
 // answeredQuestionIDs は、カンマ区切りのクエリパラメータを読みます。0になる要素は捨てます。
-func answeredQuestionIDs(c *gin.Context) (valueobject.QuestionIDSet, error) {
-	raw, ok := c.GetQuery(answeredQuestionIDsKey)
-	if !ok {
-		for key := range c.Request.URL.Query() {
-			if strings.HasPrefix(key, answeredQuestionIDsKey+"[") {
-				return nil, errAnsweredQuestionIDsMissing{}
-			}
-		}
+func answeredQuestionIDs(rawQuery string) (valueobject.QuestionIDSet, error) {
+	raw, err := answeredQuestionIDsValue(rawQuery)
+	if err != nil {
+		return nil, err
 	}
 
 	var ids []uint
@@ -78,4 +75,39 @@ func answeredQuestionIDs(c *gin.Context) (valueobject.QuestionIDSet, error) {
 	}
 
 	return valueobject.NewQuestionIDSet(ids), nil
+}
+
+// answeredQuestionIDsValue は、クエリから answered_question_ids の文字列を返します。
+// 解釈はRails（Rack）に合わせ、出現順に意味があるため url.Values を使いません。
+//   - 同じキーは後の値が残ります。「=」の無いキーは値なしです。
+//   - 値（空文字を含む）の後に配列やハッシュの形が来る場合と、
+//     配列やハッシュの形が最後に残る場合はエラーです。
+func answeredQuestionIDsValue(rawQuery string) (string, error) {
+	const bracket = answeredQuestionIDsKey + "["
+
+	var value string
+	var hasValue, isContainer bool
+	for pair := range strings.SplitSeq(rawQuery, "&") {
+		rawKey, rawValue, assigned := strings.Cut(pair, "=")
+		key, keyErr := url.QueryUnescape(rawKey)
+		decoded, valueErr := url.QueryUnescape(rawValue)
+		if keyErr != nil || valueErr != nil {
+			continue
+		}
+
+		switch {
+		case key == answeredQuestionIDsKey:
+			value, hasValue, isContainer = decoded, assigned, false
+		case len(key) > len(bracket) && strings.HasPrefix(key, bracket):
+			if hasValue {
+				return "", errAnsweredQuestionIDsMissing{}
+			}
+			isContainer = true
+		}
+	}
+	if isContainer {
+		return "", errAnsweredQuestionIDsMissing{}
+	}
+
+	return value, nil
 }
