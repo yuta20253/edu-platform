@@ -194,23 +194,11 @@ func TestQuestionHandler_ListQuestions(t *testing.T) {
 		}
 	})
 
-	t.Run("200で配列を返す", func(t *testing.T) {
-		body := array(t, newFixture(t).get(questionsPath))
-		if len(body) != 2 || body[0]["id"] != float64(1) || body[0]["answered"] != true ||
-			body[1]["id"] != float64(2) || body[1]["answered"] != false {
-			t.Errorf("body = %v", body)
-		}
-	})
+	t.Run("200で配列を返す", testListArray)
 
 	t.Run("各キーを持つ", testListKeys)
 
-	t.Run("correct_answerを含まない", func(t *testing.T) {
-		for _, item := range array(t, newFixture(t).get(questionsPath)) {
-			if _, ok := item["correct_answer"]; ok {
-				t.Errorf("item = %v", item)
-			}
-		}
-	})
+	t.Run("correct_answerを含まない", testListHidesAnswer)
 
 	t.Run("0件は空配列", func(t *testing.T) {
 		f := newFixture(t)
@@ -219,13 +207,7 @@ func TestQuestionHandler_ListQuestions(t *testing.T) {
 		requireResponse(t, f.get(questionsPath), http.StatusOK, "[]")
 	})
 
-	t.Run("ルートのidをタスクとして読む", func(t *testing.T) {
-		// タスクは5、単元は3。取り違えるとタスクが見つからない
-		w := newFixture(t).get("/api/v1/student/tasks/5abc/units/3abc/questions")
-		if w.Code != http.StatusOK {
-			t.Errorf("status = %d, want 200（%s）", w.Code, w.Body.String())
-		}
-	})
+	t.Run("ルートのidをタスクとして読む", testListRouteParams)
 
 	t.Run("整数でないidは404", func(t *testing.T) {
 		w := newFixture(t).get("/api/v1/student/tasks/abc/units/3/questions")
@@ -289,5 +271,29 @@ func testListKeys(t *testing.T) {
 		if !ok || !maps.Equal(child, want) {
 			t.Errorf("%s = %v, want %v", name, children[0], want)
 		}
+	}
+}
+
+func testListArray(t *testing.T) {
+	body := array(t, newFixture(t).get(questionsPath))
+	if len(body) != 2 || body[0]["id"] != float64(1) || body[0]["answered"] != true ||
+		body[1]["id"] != float64(2) || body[1]["answered"] != false {
+		t.Errorf("body = %v", body)
+	}
+}
+
+func testListHidesAnswer(t *testing.T) {
+	for _, item := range array(t, newFixture(t).get(questionsPath)) {
+		if _, ok := item["correct_answer"]; ok {
+			t.Errorf("item = %v", item)
+		}
+	}
+}
+
+func testListRouteParams(t *testing.T) {
+	// タスクは5、単元は3。取り違えるとタスクが見つからない
+	w := newFixture(t).get("/api/v1/student/tasks/5abc/units/3abc/questions")
+	if w.Code != http.StatusOK {
+		t.Errorf("status = %d, want 200（%s）", w.Code, w.Body.String())
 	}
 }

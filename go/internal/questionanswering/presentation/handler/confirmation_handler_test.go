@@ -38,18 +38,7 @@ func requireRequested(t *testing.T, query string, want ...uint) {
 }
 
 func TestConfirmationHandler_ShowConfirmation(t *testing.T) {
-	t.Run("200で配列を返す", func(t *testing.T) {
-		body := array(t, newFixture(t).get(confirmationPath+"?answered_question_ids=1"))
-
-		want := map[string]any{
-			"question_id": float64(1), "question_text": "問題", "correct_answer": "1",
-			"is_correct": true, "selected_choice_number": float64(3), "status": "answered",
-			"time_spent_sec": float64(30),
-		}
-		if len(body) != 2 || !maps.Equal(body[0], want) {
-			t.Errorf("body = %v", body)
-		}
-	})
+	t.Run("200で配列を返す", testConfirmationArray)
 
 	t.Run("question_idキーで返す", func(t *testing.T) {
 		for i, item := range array(t, newFixture(t).get(confirmationPath)) {
@@ -60,26 +49,9 @@ func TestConfirmationHandler_ShowConfirmation(t *testing.T) {
 		}
 	})
 
-	t.Run("履歴が無い項目はnull", func(t *testing.T) {
-		body := array(t, newFixture(t).get(confirmationPath+"?answered_question_ids=1,2"))
+	t.Run("履歴が無い項目はnull", testConfirmationNullFields)
 
-		// キーを省かず、null で返す
-		if len(body) != 2 || !maps.Equal(body[1], unansweredBody(2)) {
-			t.Errorf("body = %v", body)
-		}
-	})
-
-	t.Run("未指定はすべてunanswered", func(t *testing.T) {
-		for _, query := range []string{"", "?answered_question_ids="} {
-			f := newFixture(t)
-
-			body := array(t, f.get(confirmationPath+query))
-			want := []map[string]any{unansweredBody(1), unansweredBody(2)}
-			if !slices.EqualFunc(body, want, maps.Equal) || len(f.histories.requested) != 0 {
-				t.Errorf("%s: body = %v, 調べた問題 = %v", query, body, f.histories.requested)
-			}
-		}
-	})
+	t.Run("未指定はすべてunanswered", testConfirmationUnspecified)
 
 	t.Run("カンマ区切りを分解する", func(t *testing.T) {
 		requireRequested(t, "?answered_question_ids=1,2,3", 1, 2, 3)
@@ -130,5 +102,39 @@ func testConfirmationNotFound(t *testing.T) {
 		"/api/v1/student/tasks/5/units/4/confirmation": unitNotFoundBody,
 	} {
 		requireResponse(t, newFixture(t).get(path), http.StatusNotFound, body)
+	}
+}
+
+func testConfirmationArray(t *testing.T) {
+	body := array(t, newFixture(t).get(confirmationPath+"?answered_question_ids=1"))
+
+	want := map[string]any{
+		"question_id": float64(1), "question_text": "問題", "correct_answer": "1",
+		"is_correct": true, "selected_choice_number": float64(3), "status": "answered",
+		"time_spent_sec": float64(30),
+	}
+	if len(body) != 2 || !maps.Equal(body[0], want) {
+		t.Errorf("body = %v", body)
+	}
+}
+
+func testConfirmationNullFields(t *testing.T) {
+	body := array(t, newFixture(t).get(confirmationPath+"?answered_question_ids=1,2"))
+
+	// キーを省かず、null で返す
+	if len(body) != 2 || !maps.Equal(body[1], unansweredBody(2)) {
+		t.Errorf("body = %v", body)
+	}
+}
+
+func testConfirmationUnspecified(t *testing.T) {
+	for _, query := range []string{"", "?answered_question_ids="} {
+		f := newFixture(t)
+
+		body := array(t, f.get(confirmationPath+query))
+		want := []map[string]any{unansweredBody(1), unansweredBody(2)}
+		if !slices.EqualFunc(body, want, maps.Equal) || len(f.histories.requested) != 0 {
+			t.Errorf("%s: body = %v, 調べた問題 = %v", query, body, f.histories.requested)
+		}
 	}
 }
