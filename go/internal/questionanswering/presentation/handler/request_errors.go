@@ -15,3 +15,17 @@ func (errUnauthenticated) StatusCode() int { return http.StatusUnauthorized }
 
 // LogLevel は slog.LevelInfo を返します。
 func (errUnauthenticated) LogLevel() slog.Level { return slog.LevelInfo }
+
+// errAnsweredQuestionIDsMissing は、answered_question_ids が配列やハッシュの形で送られ、
+// 文字列の指定が無い場合の400のエラーです。
+type errAnsweredQuestionIDsMissing struct{}
+
+func (errAnsweredQuestionIDsMissing) Error() string {
+	return "必須パラメータ「answered_question_ids」がありません"
+}
+
+// StatusCode は400を返します。
+func (errAnsweredQuestionIDsMissing) StatusCode() int { return http.StatusBadRequest }
+
+// LogLevel は slog.LevelInfo を返します。
+func (errAnsweredQuestionIDsMissing) LogLevel() slog.Level { return slog.LevelInfo }
