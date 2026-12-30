@@ -71,6 +71,7 @@ func TestConfirmationHandler_ShowConfirmation(t *testing.T) {
 	t.Run("配列の形は400", testConfirmationArrayForm)
 	t.Run("対象が無いと404", testConfirmationNotFound)
 	t.Run("対象が無ければ配列の形でも404", testConfirmationNotFoundBeforeInput)
+	t.Run("型が衝突すれば対象が無くても400", testConfirmationConflictBeforeTarget)
 
 	t.Run("current userが無いと401", func(t *testing.T) {
 		f := newFixture(t)
@@ -188,5 +189,16 @@ func testConfirmationNotFoundBeforeInput(t *testing.T) {
 	} {
 		w := newFixture(t).get(path + "?answered_question_ids[]=1")
 		requireResponse(t, w, http.StatusNotFound, body)
+	}
+}
+
+func testConfirmationConflictBeforeTarget(t *testing.T) {
+	const body = `{"errors":["必須パラメータ「answered_question_ids」がありません"]}`
+	for _, path := range []string{
+		"/api/v1/student/tasks/6/units/3/confirmation",
+		"/api/v1/student/tasks/5/units/4/confirmation",
+	} {
+		w := newFixture(t).get(path + "?answered_question_ids=1&answered_question_ids[]=2")
+		requireResponse(t, w, http.StatusBadRequest, body)
 	}
 }
