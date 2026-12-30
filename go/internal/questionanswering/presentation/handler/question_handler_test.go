@@ -138,6 +138,9 @@ func (f *fixture) get(path string) *httptest.ResponseRecorder {
 	questions := handler.NewQuestionHandler(
 		usecase.NewListQuestionsUseCase(fakeTasks{}, f.questions, f.histories))
 	router.GET(base+"/questions", questions.ListQuestions)
+	confirmations := handler.NewConfirmationHandler(
+		usecase.NewShowConfirmationUseCase(fakeTasks{}, f.questions, f.histories))
+	router.GET(base+"/confirmation", confirmations.ShowConfirmation)
 
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))

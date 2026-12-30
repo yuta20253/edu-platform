@@ -1,0 +1,134 @@
+package handler_test
+
+import (
+	"maps"
+	"net/http"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/yuta20253/edu-platform/go/internal/questionanswering/domain/valueobject"
+)
+
+const confirmationPath = "/api/v1/student/tasks/5/units/3/confirmation"
+
+func unansweredBody(questionID float64) map[string]any {
+	return map[string]any{
+		"question_id": questionID, "question_text": "問題", "correct_answer": nil,
+		"is_correct": nil, "selected_choice_number": nil, "status": "unanswered",
+		"time_spent_sec": nil,
+	}
+}
+
+// requireRequested は、query を付けた GET で、want の問題の解答履歴を1回調べることを確かめます。
+// want が空なら、解答履歴を調べないことを確かめます。
+func requireRequested(t *testing.T, query string, want ...uint) {
+	t.Helper()
+
+	f := newFixture(t)
+	array(t, f.get(confirmationPath+query))
+
+	var sets []valueobject.QuestionIDSet
+	if len(want) > 0 {
+		sets = []valueobject.QuestionIDSet{valueobject.NewQuestionIDSet(want)}
+	}
+	if !reflect.DeepEqual(f.histories.requested, sets) {
+		t.Errorf("%s: 調べた問題 = %v, want %v", query, f.histories.requested, sets)
+	}
+}
+
+func TestConfirmationHandler_ShowConfirmation(t *testing.T) {
+	t.Run("200で配列を返す", func(t *testing.T) {
+		body := array(t, newFixture(t).get(confirmationPath+"?answered_question_ids=1"))
+
+		want := map[string]any{
+			"question_id": float64(1), "question_text": "問題", "correct_answer": "1",
+			"is_correct": true, "selected_choice_number": float64(3), "status": "answered",
+			"time_spent_sec": float64(30),
+		}
+		if len(body) != 2 || !maps.Equal(body[0], want) {
+			t.Errorf("body = %v", body)
+		}
+	})
+
+	t.Run("question_idキーで返す", func(t *testing.T) {
+		for i, item := range array(t, newFixture(t).get(confirmationPath)) {
+			_, hasID := item["id"]
+			if hasID || item["question_id"] != float64(i+1) {
+				t.Errorf("item = %v", item)
+			}
+		}
+	})
+
+	t.Run("履歴が無い項目はnull", func(t *testing.T) {
+		body := array(t, newFixture(t).get(confirmationPath+"?answered_question_ids=1,2"))
+
+		// キーを省かず、null で返す
+		if len(body) != 2 || !maps.Equal(body[1], unansweredBody(2)) {
+			t.Errorf("body = %v", body)
+		}
+	})
+
+	t.Run("未指定はすべてunanswered", func(t *testing.T) {
+		for _, query := range []string{"", "?answered_question_ids="} {
+			f := newFixture(t)
+
+			body := array(t, f.get(confirmationPath+query))
+			want := []map[string]any{unansweredBody(1), unansweredBody(2)}
+			if !slices.EqualFunc(body, want, maps.Equal) || len(f.histories.requested) != 0 {
+				t.Errorf("%s: body = %v, 調べた問題 = %v", query, body, f.histories.requested)
+			}
+		}
+	})
+
+	t.Run("カンマ区切りを分解する", func(t *testing.T) {
+		requireRequested(t, "?answered_question_ids=1,2,3", 1, 2, 3)
+	})
+
+	t.Run("読めない要素は無視する", func(t *testing.T) {
+		requireRequested(t, "?answered_question_ids=,1,abc,0,-2,,2,", 1, 2)
+		requireRequested(t, "?answered_question_ids=abc,")
+	})
+
+	t.Run("空白や後ろの文字を読み飛ばす", func(t *testing.T) {
+		requireRequested(t, "?answered_question_ids=%202,1abc", 1, 2)
+	})
+
+	t.Run("配列の形は400", testConfirmationArrayForm)
+	t.Run("対象が無いと404", testConfirmationNotFound)
+
+	t.Run("current userが無いと401", func(t *testing.T) {
+		f := newFixture(t)
+		f.userID = 0
+
+		requireResponse(t, f.get(confirmationPath), http.StatusUnauthorized,
+			`{"errors":["ログインしてください"]}`)
+	})
+}
+
+func testConfirmationArrayForm(t *testing.T) {
+	const body = `{"errors":["必須パラメータ「answered_question_ids」がありません"]}`
+	for _, query := range []string{
+		"?answered_question_ids[]=1", "?answered_question_ids%5B%5D=1",
+		"?answered_question_ids[a]=1",
+	} {
+		f := newFixture(t)
+
+		requireResponse(t, f.get(confirmationPath+query), http.StatusBadRequest, body)
+		if len(f.histories.requested) != 0 {
+			t.Errorf("%s: 調べた問題 = %v", query, f.histories.requested)
+		}
+	}
+
+	// 文字列の指定があれば、配列の形があっても文字列を読む
+	requireRequested(t, "?answered_question_ids=1&answered_question_ids[]=2", 1)
+}
+
+func testConfirmationNotFound(t *testing.T) {
+	for path, body := range map[string]string{
+		"/api/v1/student/tasks/6/units/3/confirmation": taskNotFoundBody,
+		"/api/v1/student/tasks/5/units/4/confirmation": unitNotFoundBody,
+	} {
+		requireResponse(t, newFixture(t).get(path), http.StatusNotFound, body)
+	}
+}
