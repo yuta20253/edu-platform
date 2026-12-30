@@ -83,7 +83,10 @@ func testConfirmationArrayForm(t *testing.T) {
 	const body = `{"errors":["必須パラメータ「answered_question_ids」がありません"]}`
 	for _, query := range []string{
 		"?answered_question_ids[]=1", "?answered_question_ids%5B%5D=1",
-		"?answered_question_ids[a]=1", "?answered_question_ids[]",
+		"?answered_question_ids[a]=1", "?answered_question_ids[a]", "?answered_question_ids[]=",
+		// 値のある指定の後は、「=」が無くても400
+		"?answered_question_ids=1&answered_question_ids[]",
+		"?answered_question_ids[]=1&answered_question_ids[]",
 		// 文字列（空を含む）の後に配列の形が来る
 		"?answered_question_ids=1&answered_question_ids[]=2",
 		"?answered_question_ids=&answered_question_ids[]=2",
@@ -100,6 +103,16 @@ func testConfirmationArrayForm(t *testing.T) {
 			t.Errorf("%s: 調べた問題 = %v", query, f.histories.requested)
 		}
 	}
+
+	// 「=」の無い「[]」は値を持たないので、未指定と同じ
+	for _, query := range []string{
+		"?answered_question_ids[]", "?answered_question_ids%5B%5D",
+		"?answered_question_ids[]&answered_question_ids[]",
+		"?answered_question_ids&answered_question_ids[]",
+	} {
+		requireRequested(t, query)
+	}
+	requireRequested(t, "?answered_question_ids[]&answered_question_ids=1", 1)
 }
 
 // 同じキーが複数あるときは、出現順で後の値が残ります。
