@@ -66,6 +66,7 @@ func TestConfirmationHandler_ShowConfirmation(t *testing.T) {
 		requireRequested(t, "?answered_question_ids=%202,1abc", 1, 2)
 	})
 
+	t.Run("同じキーは後の値を読む", testConfirmationLastValueWins)
 	t.Run("配列の形は400", testConfirmationArrayForm)
 	t.Run("対象が無いと404", testConfirmationNotFound)
 
@@ -82,7 +83,15 @@ func testConfirmationArrayForm(t *testing.T) {
 	const body = `{"errors":["必須パラメータ「answered_question_ids」がありません"]}`
 	for _, query := range []string{
 		"?answered_question_ids[]=1", "?answered_question_ids%5B%5D=1",
-		"?answered_question_ids[a]=1",
+		"?answered_question_ids[a]=1", "?answered_question_ids[]",
+		// 文字列（空を含む）の後に配列の形が来る
+		"?answered_question_ids=1&answered_question_ids[]=2",
+		"?answered_question_ids=&answered_question_ids[]=2",
+		"?answered_question_ids=1&answered_question_ids[a]=2",
+		// 文字列の後の配列の形は、後ろに文字列があっても400
+		"?answered_question_ids=1&answered_question_ids[]=2&answered_question_ids=3",
+		// 「=」の無いキーは値が無いので、後の配列の形が残る
+		"?answered_question_ids&answered_question_ids[]=2",
 	} {
 		f := newFixture(t)
 
@@ -91,9 +100,19 @@ func testConfirmationArrayForm(t *testing.T) {
 			t.Errorf("%s: 調べた問題 = %v", query, f.histories.requested)
 		}
 	}
+}
 
-	// 文字列の指定があれば、配列の形があっても文字列を読む
-	requireRequested(t, "?answered_question_ids=1&answered_question_ids[]=2", 1)
+// 同じキーが複数あるときは、出現順で後の値が残ります。
+func testConfirmationLastValueWins(t *testing.T) {
+	requireRequested(t, "?answered_question_ids=1&answered_question_ids=2", 2)
+	requireRequested(t, "?answered_question_ids[]=2&answered_question_ids=1", 1)
+	requireRequested(t, "?answered_question_ids[a]=1&answered_question_ids=2", 2)
+	requireRequested(t, "?answered_question_ids=1&answered_question_ids=")
+	requireRequested(t, "?answered_question_ids=1&answered_question_ids")
+	requireRequested(t, "?answered_question_ids[]=2&answered_question_ids")
+	// 「[」だけで終わるキーは別のキーで、配列の形ではない
+	requireRequested(t, "?answered_question_ids=1&answered_question_ids[=2", 1)
+	requireRequested(t, "?answered_question_ids[=2")
 }
 
 func testConfirmationNotFound(t *testing.T) {
