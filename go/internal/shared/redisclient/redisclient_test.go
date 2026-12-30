@@ -54,8 +54,9 @@ func TestOpen(t *testing.T) {
 		"空": "", "Redisでないスキーム": "http://localhost:6379",
 	} {
 		t.Run(name+"はエラー", func(t *testing.T) {
-			if _, err := redisclient.Open(url); err == nil {
-				t.Errorf("Open(%q) error = nil, want error", url)
+			_, err := redisclient.Open(url)
+			if err == nil || !strings.Contains(err.Error(), "REDIS_URL") {
+				t.Errorf("Open(%q) error = %v, want REDIS_URLを含むエラー", url, err)
 			}
 		})
 	}

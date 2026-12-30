@@ -17,7 +17,7 @@ func Open(url string) (*redis.Client, error) {
 	options, err := redis.ParseURL(url)
 	if err != nil {
 		// URL にはパスワードが含まれることがあるため、元のエラーは含めない
-		return nil, fmt.Errorf("Redisの接続先の解釈に失敗しました")
+		return nil, fmt.Errorf("Redisの接続先（REDIS_URL）の解釈に失敗しました")
 	}
 
 	// 加算などのコマンドが二重に実行されないように、自動の再試行はしない
