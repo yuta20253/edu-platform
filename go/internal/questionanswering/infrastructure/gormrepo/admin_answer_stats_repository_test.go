@@ -13,12 +13,13 @@ import (
 // adminData は、管理者向けの集計の対象の解答履歴です。期間は日本時間の 2031/3/1〜3/3 です。
 //
 // 期間内の解答は、userA が unit1 に2件（正解1件）と最終日の unit2 に1件、userB が unit1 に
-// 正解1件です。そのほかに、数えてはいけない解答があります。
+// 正解1件です。userA は2日目に、論理削除した問題への正解を unit1 と deletedQOnly に1件ずつ
+// 持ちます。これは設問ごとの集計だけが数えません。そのほかに、数えてはいけない解答があります。
 type adminData struct {
 	historyData
 	userA, userB, other       uint
 	unit1, unit2              uint
-	deletedOnly, deletedQOnly uint // 削除した解答・削除した問題への解答しかない単元
+	deletedOnly, deletedQOnly uint // 削除した解答しかない単元・削除した問題への解答しかない単元
 	otherOnly                 uint // 集計の対象でない利用者だけが解答した単元
 	q1, q2, q3, q4            uint
 	from, to                  time.Time
@@ -138,8 +139,12 @@ func TestAdminAnswerStatsRepository_AggregateByUnit(t *testing.T) {
 	d := newAdminData(t)
 
 	want := []repository.UnitAdminAnswerStats{
-		{UnitID: d.unit1, Total: 3, Correct: 2}, {UnitID: d.unit2, Total: 1, Correct: 0},
+		{UnitID: d.unit1, Total: 4, Correct: 3}, {UnitID: d.unit2, Total: 1, Correct: 0},
+		{UnitID: d.deletedQOnly, Total: 1, Correct: 1},
 	}
+	slices.SortFunc(want, func(a, b repository.UnitAdminAnswerStats) int {
+		return cmp.Compare(a.UnitID, b.UnitID)
+	})
 	if got := d.byUnit(t, nil); !slices.Equal(got, want) {
 		t.Errorf("AggregateByUnit() = %+v, want %+v", got, want)
 	}
@@ -173,7 +178,7 @@ func TestAdminAnswerStatsRepository_AggregateByUser(t *testing.T) {
 	d := newAdminData(t)
 
 	want := []repository.UserAdminAnswerStats{
-		{UserID: d.userA, Total: 3, Correct: 1}, {UserID: d.userB, Total: 1, Correct: 1},
+		{UserID: d.userA, Total: 5, Correct: 3}, {UserID: d.userB, Total: 1, Correct: 1},
 	}
 	if got := d.byUser(t, nil); !slices.Equal(got, want) {
 		t.Errorf("AggregateByUser() = %+v, want %+v", got, want)
@@ -191,6 +196,7 @@ func TestAdminAnswerStatsRepository_AggregateByDate(t *testing.T) {
 	// 3/1 は userA が2回解答しているが、重複排除数は userB と合わせて2
 	want := []repository.DateAdminAnswerStats{
 		{Date: day(1), ActiveUserCount: 2, Total: 3, Correct: 2},
+		{Date: day(2), ActiveUserCount: 1, Total: 2, Correct: 2},
 		{Date: day(3), ActiveUserCount: 1, Total: 1, Correct: 0},
 	}
 	if got := d.byDate(t, nil); !slices.Equal(got, want) {
@@ -254,7 +260,8 @@ func TestAdminAnswerStatsRepository_FindUnitIDsAnsweredInPeriod(t *testing.T) {
 
 	got, err := d.repo().FindUnitIDsAnsweredInPeriod(t.Context(), d.from, d.to)
 	slices.Sort(got)
-	want := []uint{d.unit1, d.unit2, d.otherOnly, atStart}
+	want := []uint{d.unit1, d.unit2, d.deletedQOnly, d.otherOnly, atStart}
+	slices.Sort(want)
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("FindUnitIDsAnsweredInPeriod() = %v, %v, want %v", got, err, want)
 	}

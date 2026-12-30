@@ -37,8 +37,8 @@ type DateAdminAnswerStats struct {
 }
 
 // AdminAnswerStatsRepository は、管理者向けに解答履歴を集計します。
-// 論理削除した解答履歴と、論理削除した問題への解答は除きます（FindUserIDsAnsweredSince は
-// 問題の論理削除を見ません）。期間の from から to は日本時間の暦日で、両端の日を含みます。
+// 論理削除した解答履歴は除きます。論理削除した問題への解答は、AggregateByQuestion だけが
+// 除きます。期間の from から to は日本時間の暦日で、両端の日を含みます。
 // unitIDs が nil の場合は単元で絞り込みません。
 type AdminAnswerStatsRepository interface {
 	// AggregateByUnit は、指定の利用者の解答数・正答数を単元ごとに返します。

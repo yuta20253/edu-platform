@@ -35,11 +35,13 @@ func (r *adminAnswerStatsRepository) AggregateByUnit(
 }
 
 // AggregateByQuestion は、指定の利用者の解答数・正答数を設問ごとに返します。
+// 論理削除した問題への解答は除きます。
 func (r *adminAnswerStatsRepository) AggregateByQuestion(
 	ctx context.Context, userIDs []uint, unitIDs []uint, from, to time.Time,
 ) ([]repository.QuestionAdminAnswerStats, error) {
 	stats := []repository.QuestionAdminAnswerStats{}
 	err := scanStats(r.filtered(ctx, userIDs, unitIDs, from, to).
+		Joins(joinActiveQuestions).
 		Select("question_histories.question_id, questions.unit_id, "+countColumns).
 		Group("question_histories.question_id, questions.unit_id"), &stats)
 
@@ -82,11 +84,11 @@ func (r *adminAnswerStatsRepository) histories(ctx context.Context) *gorm.DB {
 		Where("question_histories.deleted_at IS NULL")
 }
 
-// inPeriod は、期間内の、論理削除していない問題への解答に絞る問い合わせを返します。
+// inPeriod は、期間内の解答に絞る問い合わせを返します。
 func (r *adminAnswerStatsRepository) inPeriod(ctx context.Context, from, to time.Time) *gorm.DB {
 	start, end := japanDayRange(from, to)
 
-	return r.histories(ctx).Joins(joinActiveQuestions).Where(
+	return r.histories(ctx).Where(
 		"question_histories.answered_at >= ? AND question_histories.answered_at < ?", start, end)
 }
 
