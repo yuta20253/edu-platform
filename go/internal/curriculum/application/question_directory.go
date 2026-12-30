@@ -66,6 +66,11 @@ func toQuestionInfo(r infrastructure.QuestionRow, courseID uint) QuestionInfo {
 	}
 }
 
+// FindChoiceNumbers は、選択肢の識別子ごとの番号を返します。論理削除した選択肢も含みます。
+func (s *Service) FindChoiceNumbers(ctx context.Context, ids []uint) (map[uint]*int, error) {
+	return infrastructure.FindQuestionChoicesByIDs(ctx, s.db, ids)
+}
+
 // selectedChoiceNumber は、問題の削除されていない選択肢の番号を返します。
 // 該当が無ければ ErrAnswerChoiceNotFound です。
 func (s *Service) selectedChoiceNumber(
