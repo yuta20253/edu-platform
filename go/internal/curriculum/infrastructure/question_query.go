@@ -13,7 +13,18 @@ import (
 const joinUnits = "JOIN units ON units.id = questions.unit_id"
 
 // FindQuestionsByUnitID は、単元の問題を、選択肢・ヒントとあわせて返します。
+//
+// 概要:
 // いずれも論理削除されていないものだけを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - unitID: 単元の識別子
+//
+// 戻り値:
+//   - []QuestionRow: 問題の行
+//   - error: 失敗の内容
 func FindQuestionsByUnitID(
 	ctx context.Context, db *gorm.DB, unitID uint,
 ) ([]QuestionRow, error) {
@@ -32,7 +43,15 @@ func FindQuestionsByUnitID(
 	return rows, nil
 }
 
-// takeOne は、query に一致する1件を返します。該当が無ければ found は false です。
+// takeOne は、query に一致する1件を返します。
+//
+// 引数:
+//   - query: 検索の条件
+//
+// 戻り値:
+//   - *T: 行
+//   - bool: 該当が無ければ偽
+//   - error: 失敗の内容
 func takeOne[T any](query *gorm.DB) (*T, bool, error) {
 	var row T
 	err := query.Take(&row).Error
@@ -47,6 +66,17 @@ func takeOne[T any](query *gorm.DB) (*T, bool, error) {
 }
 
 // FindQuestionChoice は、問題の論理削除されていない選択肢を1件返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - questionID: 問題の識別子
+//   - questionChoiceID: 選択肢の識別子
+//
+// 戻り値:
+//   - *QuestionChoiceRow: 選択肢の行
+//   - bool: 該当が無ければ偽
+//   - error: 失敗の内容
 func FindQuestionChoice(
 	ctx context.Context, db *gorm.DB, questionID, questionChoiceID uint,
 ) (*QuestionChoiceRow, bool, error) {
@@ -59,8 +89,19 @@ func FindQuestionChoice(
 	return row, found, nil
 }
 
-// FindQuestionChoicesByIDs は、選択肢の識別子ごとの番号を返します。論理削除済みも返します。
-// 番号の無い選択肢の値は nil です。ids が空なら問い合わせず、空のマップを返します。
+// FindQuestionChoicesByIDs は、選択肢の識別子ごとの番号を返します。
+//
+// 概要:
+// 論理削除済みも返します。ids が空なら問い合わせません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - ids: 選択肢の識別子の集合
+//
+// 戻り値:
+//   - map[uint]*int: 識別子ごとの番号。番号の無い選択肢の値は nil、ids が空なら空のマップ
+//   - error: 失敗の内容
 func FindQuestionChoicesByIDs(
 	ctx context.Context, db *gorm.DB, ids []uint,
 ) (map[uint]*int, error) {
@@ -81,6 +122,17 @@ func FindQuestionChoicesByIDs(
 }
 
 // FindQuestionInUnit は、単元に属する論理削除されていない問題の、コースの識別子と正解を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - unitID: 単元の識別子
+//   - questionID: 問題の識別子
+//
+// 戻り値:
+//   - *AnswerTargetRow: コースの識別子と正解
+//   - bool: 該当が無ければ偽
+//   - error: 失敗の内容
 func FindQuestionInUnit(
 	ctx context.Context, db *gorm.DB, unitID, questionID uint,
 ) (*AnswerTargetRow, bool, error) {
@@ -97,7 +149,20 @@ func FindQuestionInUnit(
 	return row, found, nil
 }
 
-// FindQuestionIncludingDeleted は、問題を1件返します。論理削除済みも返します。
+// FindQuestionIncludingDeleted は、問題を1件返します。
+//
+// 概要:
+// 論理削除済みも返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - questionID: 問題の識別子
+//
+// 戻り値:
+//   - *QuestionRow: 問題の行
+//   - bool: 該当が無ければ偽
+//   - error: 失敗の内容
 func FindQuestionIncludingDeleted(
 	ctx context.Context, db *gorm.DB, questionID uint,
 ) (*QuestionRow, bool, error) {
@@ -111,7 +176,18 @@ func FindQuestionIncludingDeleted(
 }
 
 // FindQuestionLocations は、問題と所属する単元・コースの対応を返します。
+//
+// 概要:
 // 問題・単元・コースのいずれかが論理削除されているものは含みません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - questionIDs: 問題の識別子の集合
+//
+// 戻り値:
+//   - []QuestionLocationRow: 問題の所属の行
+//   - error: 失敗の内容
 func FindQuestionLocations(
 	ctx context.Context, db *gorm.DB, questionIDs []uint,
 ) ([]QuestionLocationRow, error) {

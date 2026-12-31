@@ -7,9 +7,17 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/curriculum/presentation/handler"
 )
 
-// RegisterRoutes は、curriculum Context のエンドポイントを rg（/api/v1のグループ）へ登録します。
-// auth は認証Middleware、requireStudent は student ロールの確認Middlewareで、
-// どちらも全ルートに適用します。
+// RegisterRoutes は、curriculum Context のエンドポイントを登録します。
+//
+// 概要:
+// auth と requireStudent は、どちらも全ルートに適用します。
+//
+// 引数:
+//   - rg: /api/v1のグループ
+//   - auth: 認証Middleware
+//   - requireStudent: student ロールの確認Middleware
+//   - courseHandler: コースのHandler
+//   - unitHandler: 単元のHandler
 func RegisterRoutes(
 	rg *gin.RouterGroup,
 	auth gin.HandlerFunc,

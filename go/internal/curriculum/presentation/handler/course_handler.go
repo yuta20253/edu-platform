@@ -21,8 +21,16 @@ func NewCourseHandler(svc *application.Service) *CourseHandler {
 	return &CourseHandler{service: svc}
 }
 
-// ListCourses は、コースと単元の一覧をJSON配列で返します（GET /api/v1/student/courses）。
-// クエリパラメータ subject があれば、科目名で絞り込みます。
+// ListCourses は、コースと単元の一覧を返します（GET /api/v1/student/courses）。
+//
+// 概要:
+// 結果は JSON 配列です。クエリパラメータ subject があれば、科目名で絞り込みます。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 500: 一覧の取得に失敗した
 func (h *CourseHandler) ListCourses(c *gin.Context) {
 	courses, err := h.service.ListCourses(c.Request.Context(), c.Query("subject"))
 	if err != nil {

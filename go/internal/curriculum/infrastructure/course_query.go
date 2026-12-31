@@ -32,6 +32,14 @@ const courseWithSubjectColumns = "courses.id, courses.subject_id, subjects.name 
 const joinSubjects = "LEFT JOIN subjects ON subjects.id = courses.subject_id"
 
 // FindAllCourses は、論理削除済みを含むすべてのコースを、単元とあわせて返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//
+// 戻り値:
+//   - []CourseRow: コースの行
+//   - error: 失敗の内容
 func FindAllCourses(ctx context.Context, db *gorm.DB) ([]CourseRow, error) {
 	var rows []CourseRow
 	if err := gormtx.DBFromContext(ctx, db).Preload("Units").Find(&rows).Error; err != nil {
@@ -42,7 +50,18 @@ func FindAllCourses(ctx context.Context, db *gorm.DB) ([]CourseRow, error) {
 }
 
 // FindCoursesBySubjectName は、科目名が name に一致するコースを、単元とあわせて返します。
+//
+// 概要:
 // 論理削除済みも含みます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - name: 科目名
+//
+// 戻り値:
+//   - []CourseRow: コースの行
+//   - error: 失敗の内容
 func FindCoursesBySubjectName(ctx context.Context, db *gorm.DB, name string) ([]CourseRow, error) {
 	var rows []CourseRow
 	err := gormtx.DBFromContext(ctx, db).
@@ -58,9 +77,20 @@ func FindCoursesBySubjectName(ctx context.Context, db *gorm.DB, name string) ([]
 }
 
 // SearchCourses は、論理削除されていないコースを絞り込み・並び替え・ページングして返します。
-// 2つ目の戻り値は、ページングする前の件数です。
+//
+// 概要:
 // Sort・Order が使える値でなければ created_at・desc にします。PerPage は 0 以下なら 20、
 // 100 を超えるなら 100 にします。Page は 1 未満なら 1 にします。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - params: 絞り込み・並び替え・ページの指定
+//
+// 戻り値:
+//   - []CourseWithSubjectRow: コースの行
+//   - int64: ページングする前の件数
+//   - error: 失敗の内容
 func SearchCourses(
 	ctx context.Context, db *gorm.DB, params SearchCoursesParams,
 ) ([]CourseWithSubjectRow, int64, error) {
@@ -107,7 +137,17 @@ func normalizePerPage(perPage int) int {
 	return min(perPage, maxPerPage)
 }
 
-// courseOrder は、並び替えの指定を返します。使える値以外は SQL に渡しません。
+// courseOrder は、並び替えの指定を返します。
+//
+// 概要:
+// 使える値以外は SQL に渡しません。
+//
+// 引数:
+//   - sort: 並び替える列
+//   - order: 並び順
+//
+// 戻り値:
+//   - clause.OrderByColumn: 並び替えの指定
 func courseOrder(sort, order string) clause.OrderByColumn {
 	if !slices.Contains(sortColumns, sort) {
 		sort = defaultSort
@@ -122,8 +162,20 @@ func courseOrder(sort, order string) clause.OrderByColumn {
 	}
 }
 
-// FindCourseByID は、コースを1件返します。論理削除済みのコースも返します。
-// 該当が無ければ found は false です。
+// FindCourseByID は、コースを1件返します。
+//
+// 概要:
+// 論理削除済みのコースも返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - courseID: コースの識別子
+//
+// 戻り値:
+//   - *CourseWithSubjectRow: コースの行
+//   - bool: 該当が無ければ偽
+//   - error: 失敗の内容
 func FindCourseByID(
 	ctx context.Context, db *gorm.DB, courseID uint,
 ) (*CourseWithSubjectRow, bool, error) {

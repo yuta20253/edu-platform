@@ -8,8 +8,18 @@ import (
 )
 
 // SearchCourses は、論理削除されていないコースを絞り込み・並び替え・ページングして返します。
-// 2つ目の戻り値は、ページングする前の件数です。
+//
+// 概要:
 // Sort・Order の確認は呼び出し元が行います。PerPage は 0 以下なら 20、100 を超えるなら 100 です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - params: 絞り込み・並び替え・ページの指定
+//
+// 戻り値:
+//   - []CourseSummary: コースの一覧
+//   - int64: ページングする前の件数
+//   - error: 失敗の内容
 func (s *Service) SearchCourses(
 	ctx context.Context, params SearchCoursesParams,
 ) ([]CourseSummary, int64, error) {
@@ -48,8 +58,19 @@ func (s *Service) SearchCourses(
 	return courses, total, nil
 }
 
-// FindCourseDetail は、コースの詳細を返します。論理削除済みのコースも返します。
-// 単元と問題数は、論理削除されていないものが対象です。該当が無ければ found は false です。
+// FindCourseDetail は、コースの詳細を返します。
+//
+// 概要:
+// 論理削除済みのコースも返します。単元と問題数は、論理削除されていないものが対象です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - courseID: コースの識別子
+//
+// 戻り値:
+//   - CourseDetail: コースの詳細
+//   - bool: 該当が無ければ偽
+//   - error: 失敗の内容
 func (s *Service) FindCourseDetail(
 	ctx context.Context, courseID uint,
 ) (CourseDetail, bool, error) {
@@ -74,6 +95,14 @@ func (s *Service) FindCourseDetail(
 }
 
 // unitSummaries は、コースの単元を問題数とあわせて返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - courseID: コースの識別子
+//
+// 戻り値:
+//   - []UnitSummary: 単元の一覧
+//   - error: 失敗の内容
 func (s *Service) unitSummaries(ctx context.Context, courseID uint) ([]UnitSummary, error) {
 	rows, err := infrastructure.FindUnitsByCourseID(ctx, s.db, courseID)
 	if err != nil {

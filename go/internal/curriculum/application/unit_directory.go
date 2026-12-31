@@ -7,8 +7,18 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/curriculum/infrastructure"
 )
 
-// ExistsAllUnits は、unitIDs の単元がすべて存在するかを返します。論理削除済みも存在するとみなします。
-// 空の場合は true です。unitIDs に重複があると false になります。
+// ExistsAllUnits は、unitIDs の単元がすべて存在するかを返します。
+//
+// 概要:
+// 論理削除済みも存在するとみなします。unitIDs に重複があると false になります。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - bool: すべて存在するなら真。空の場合も真
+//   - error: 失敗の内容
 func (s *Service) ExistsAllUnits(ctx context.Context, unitIDs []uint) (bool, error) {
 	if len(unitIDs) == 0 {
 		return true, nil
@@ -22,7 +32,18 @@ func (s *Service) ExistsAllUnits(ctx context.Context, unitIDs []uint) (bool, err
 	return n == int64(len(unitIDs)), nil
 }
 
-// FindUnitsByIDs は、unitIDs の単元の情報を返します。存在しない識別子は含みません。
+// FindUnitsByIDs は、unitIDs の単元の情報を返します。
+//
+// 概要:
+// 存在しない識別子は含みません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - []UnitInfo: 単元の情報
+//   - error: 失敗の内容
 func (s *Service) FindUnitsByIDs(ctx context.Context, unitIDs []uint) ([]UnitInfo, error) {
 	rows, err := infrastructure.FindUnitsByIDs(ctx, s.db, unitIDs)
 	if err != nil {

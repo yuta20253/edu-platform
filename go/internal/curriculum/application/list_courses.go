@@ -32,8 +32,18 @@ type UnitWithTimestamps struct {
 	UpdatedAt time.Time
 }
 
-// ListCourses は、コースと単元の一覧を返します。論理削除済みも含みます。
-// subject が空文字・空白のみでなければ、科目名が一致するコースに絞ります。
+// ListCourses は、コースと単元の一覧を返します。
+//
+// 概要:
+// 論理削除済みも含みます。subject が空文字・空白のみでなければ、科目名が一致するコースに絞ります。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - subject: 科目名
+//
+// 戻り値:
+//   - []CourseWithUnits: コースと単元の一覧
+//   - error: 失敗の内容
 func (s *Service) ListCourses(ctx context.Context, subject string) ([]CourseWithUnits, error) {
 	var (
 		rows []infrastructure.CourseRow

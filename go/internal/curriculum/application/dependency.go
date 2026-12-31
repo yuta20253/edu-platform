@@ -17,6 +17,18 @@ var (
 // TaskUnitDirectory は、タスクを管理する Context への参照です。
 type TaskUnitDirectory interface {
 	// VerifyTaskUnit は、タスクが利用者のもので、単元が紐づいていることを確かめます。
-	// タスクが無い場合は ErrTaskNotFound、紐づいていない場合は ErrUnitNotFound を返します。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - taskID: タスクの識別子
+	//   - unitID: 単元の識別子
+	//   - userID: 利用者の識別子
+	//
+	// 戻り値:
+	//   - error: 失敗の内容
+	//
+	// エラー:
+	//   - ErrTaskNotFound: タスクが無いか、利用者のものでない
+	//   - ErrUnitNotFound: 単元がタスクに紐づいていない
 	VerifyTaskUnit(ctx context.Context, taskID, unitID, userID uint) error
 }
