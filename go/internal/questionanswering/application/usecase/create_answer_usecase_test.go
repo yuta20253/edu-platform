@@ -93,11 +93,18 @@ type fakeCounter struct {
 	incremented []uint
 	inTx        bool
 	db          *gorm.DB
+	// cancel があれば、加算の開始時に呼び出し元の ctx を取り消し、受け取った ctx の状態を残します。
+	cancel context.CancelFunc
+	ctxErr error
 }
 
 func (f *fakeCounter) Increment(ctx context.Context, userID uint) error {
 	f.inTx = inTx(ctx, f.db)
 	f.incremented = append(f.incremented, userID)
+	if f.cancel != nil {
+		f.cancel()
+		f.ctxErr = ctx.Err()
+	}
 
 	return f.err
 }
@@ -135,10 +142,14 @@ func newCreateFixture(t *testing.T) createFixture {
 func (f createFixture) execute(t *testing.T) (dto.AnswerResult, error) {
 	t.Helper()
 
+	return f.executeWith(t.Context())
+}
+
+func (f createFixture) executeWith(ctx context.Context) (dto.AnswerResult, error) {
 	return usecase.NewCreateAnswerUseCase(
 		f.tasks, f.questions, f.histories, f.counter, service.NewAnswerJudgePolicy(),
 		f.db, clock, slog.New(slog.NewTextHandler(f.logs, nil)),
-	).Execute(t.Context(), f.cmd)
+	).Execute(ctx, f.cmd)
 }
 
 func (f createFixture) mustExecute(t *testing.T) dto.AnswerResult {
@@ -193,6 +204,7 @@ func TestCreateAnswerUseCase_Execute(t *testing.T) {
 	t.Run("courseIDと解答日時", testCreateCourseAndTime)
 	t.Run("任意項目が未指定", testCreateOptional)
 	t.Run("当日の解答件数を加算する", testCreateIncrements)
+	t.Run("保存後に取り消されても加算する", testCreateIncrementsAfterCancel)
 	t.Run("加算の失敗を吸収してログに記録する", testCreateIncrementFails)
 	t.Run("入力の失敗を順にまとめて返す", testCreateInputErrors)
 	t.Run("識別子が無ければ選択肢を確認しない", testCreateSkipsChoiceCheck)
@@ -269,6 +281,20 @@ func testCreateIncrements(t *testing.T) {
 
 	if !slices.Equal(f.counter.incremented, []uint{userID}) || f.counter.inTx {
 		t.Errorf("加算 = %v, トランザクション内 = %v", f.counter.incremented, f.counter.inTx)
+	}
+}
+
+func testCreateIncrementsAfterCancel(t *testing.T) {
+	f := newCreateFixture(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	f.counter.cancel = cancel
+
+	if _, err := f.executeWith(ctx); err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if !slices.Equal(f.counter.incremented, []uint{userID}) || f.counter.ctxErr != nil {
+		t.Errorf("加算 = %v, 加算の ctx.Err() = %v", f.counter.incremented, f.counter.ctxErr)
 	}
 }
 
