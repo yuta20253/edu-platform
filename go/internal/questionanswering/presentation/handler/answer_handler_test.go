@@ -83,7 +83,6 @@ func (noopCounter) Increment(context.Context, uint) error { return nil }
 
 const (
 	answersPath = "/api/v1/student/tasks/5/units/3/answers"
-	updatePath  = answersPath + "/update"
 	answerBody  = `{"question_id":11,"question_choice_id":101,"answer_text":"解答",` +
 		`"time_spent_sec":30,"explanation_viewed":true}`
 	answeredBody = `{"selected_answer":3,"correct_answer":1,"is_correct":false}`
@@ -119,7 +118,7 @@ func (f answerFixture) send(
 	router := newStudentRouter(logger, studentID)
 	const base = "/api/v1/student/tasks/:id/units/:unit_id/answers"
 	router.POST(base, h.CreateAnswer)
-	router.PATCH(base+"/update", h.UpdateAnswer)
+	router.PATCH(base, h.UpdateAnswer)
 
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
@@ -242,7 +241,7 @@ func testAnswerMalformedBody(t *testing.T) {
 	for _, body := range bodies {
 		f := newAnswerFixture()
 		for _, request := range []struct{ method, path string }{
-			{http.MethodPost, answersPath}, {http.MethodPatch, updatePath},
+			{http.MethodPost, answersPath}, {http.MethodPatch, answersPath},
 		} {
 			w := f.send(t, request.method, request.path, body)
 			requireResponse(t, w, http.StatusUnprocessableEntity,
@@ -271,7 +270,7 @@ func testAnswerUnauthenticated(t *testing.T) {
 func TestAnswerHandler_UpdateAnswer(t *testing.T) {
 	t.Run("200と3項目", func(t *testing.T) {
 		f := newAnswerFixture()
-		w := f.send(t, http.MethodPatch, updatePath, answerBody)
+		w := f.send(t, http.MethodPatch, answersPath, answerBody)
 
 		requireResponse(t, w, http.StatusOK, answeredBody)
 		var chosen []uint
@@ -288,7 +287,7 @@ func TestAnswerHandler_UpdateAnswer(t *testing.T) {
 		f := newAnswerFixture()
 		f.histories.existing = nil
 
-		requireResponse(t, f.send(t, http.MethodPatch, updatePath, answerBody),
+		requireResponse(t, f.send(t, http.MethodPatch, answersPath, answerBody),
 			http.StatusUnprocessableEntity, `{"errors":["解答履歴が見つかりません"]}`)
 	})
 }

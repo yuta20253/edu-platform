@@ -189,7 +189,7 @@ func (f flow) register(questionID, choiceID uint, token string) *httptest.Respon
 }
 
 func (f flow) update(questionID, choiceID uint, token string) *httptest.ResponseRecorder {
-	return f.send(http.MethodPatch, f.unitPath("/answers/update"),
+	return f.send(http.MethodPatch, f.unitPath("/answers"),
 		answerJSON(questionID, choiceID), token)
 }
 
@@ -356,7 +356,7 @@ func assertRejectsRoles(t *testing.T) {
 		{http.MethodGet, f.unitPath("/questions")},
 		{http.MethodGet, f.unitPath("/confirmation")},
 		{http.MethodPost, f.unitPath("/answers")},
-		{http.MethodPatch, f.unitPath("/answers/update")},
+		{http.MethodPatch, f.unitPath("/answers")},
 		{http.MethodPatch, "/submission"},
 	}
 	body := answerJSON(f.questionID, f.choiceID)

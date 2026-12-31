@@ -134,7 +134,7 @@ func TestContext_Handlers(t *testing.T) {
 			"GET " + unit + "/confirmation",
 			"GET " + unit + "/questions",
 			"PATCH /api/v1/student/tasks/:id/submission",
-			"PATCH " + unit + "/answers/update",
+			"PATCH " + unit + "/answers",
 			"POST " + unit + "/answers",
 		}
 		if !slices.Equal(got, want) {
