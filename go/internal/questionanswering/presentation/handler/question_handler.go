@@ -21,9 +21,10 @@ func NewQuestionHandler(u *usecase.ListQuestionsUseCase) *QuestionHandler {
 	return &QuestionHandler{usecase: u}
 }
 
-// ListQuestions は、ログイン中の生徒のタスクの単元の問題を返します（GET /api/v1/student/tasks/:task_id/units/:unit_id/questions）。
+// ListQuestions は、ログイン中の生徒のタスクの単元の問題を返します。
 //
 // 概要:
+// GET /api/v1/student/tasks/:task_id/units/:unit_id/questions
 // ルートのパラメータ名は、id がタスク、unit_id が単元です。
 //
 // 引数:

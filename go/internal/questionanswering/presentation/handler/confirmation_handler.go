@@ -26,9 +26,10 @@ func NewConfirmationHandler(u *usecase.ShowConfirmationUseCase) *ConfirmationHan
 	return &ConfirmationHandler{usecase: u}
 }
 
-// ShowConfirmation は、ログイン中の生徒のタスクの単元の解答の状況を返します（GET /api/v1/student/tasks/:task_id/units/:unit_id/confirmation）。
+// ShowConfirmation は、ログイン中の生徒のタスクの単元の解答の状況を返します。
 //
 // 概要:
+// GET /api/v1/student/tasks/:task_id/units/:unit_id/confirmation
 // ルートのパラメータ名は、id がタスク、unit_id が単元です。
 //
 // 引数:

@@ -92,10 +92,10 @@ func (s *Service) HandleInvitationEmailJob(ctx context.Context, payload []byte) 
 // deliverInvitation は、両方式が共有する送信手順です。
 //
 // 概要:
-//   1. ユーザーを取得し、存在しない・無効化済みなら InvitationSkipped（招待待ちかは確認しない）
-//   2. TokenIssuer でトークンを発行し、失敗なら InvitationFailed
-//   3. Mailer で送信し、失敗なら InvitationFailed、成功なら InvitationSent
-// 
+//  1. ユーザーを取得し、存在しない・無効化済みなら InvitationSkipped（招待待ちかは確認しない）
+//  2. TokenIssuer でトークンを発行し、失敗なら InvitationFailed
+//  3. Mailer で送信し、失敗なら InvitationFailed、成功なら InvitationSent
+//
 // InvitationFailed のときは原因のエラーを、ユーザーの取得に失敗したときは (0, 内部エラー) を返します。
 //
 // 引数:
