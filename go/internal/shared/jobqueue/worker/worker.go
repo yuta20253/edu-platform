@@ -43,8 +43,15 @@ func NewWorker(db *gorm.DB, logger *slog.Logger, handlers jobqueue.HandlerMap) *
 	}
 }
 
-// Run は起動時と interval ごとに、処理中のまま止まったジョブの回収と、
-// 実行可能なジョブの取得・処理を行います。ctx がキャンセルされると戻ります。
+// Run は、起動時と interval ごとに、ジョブの回収と処理を行います。
+//
+// 概要:
+// 処理中のまま止まったジョブの回収と、実行可能なジョブの取得・処理を行います。
+// ctx がキャンセルされると戻ります。
+//
+// 引数:
+//   - ctx: キャンセルで停止するコンテキスト
+//   - interval: 実行の間隔
 func (w *Worker) Run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -76,8 +83,19 @@ func (w *Worker) runOnce(ctx context.Context) {
 	}
 }
 
-// fetch は実行可能なジョブを排他的に取得し、同一トランザクションで processing へ遷移させます。
+// fetch は、実行可能なジョブを排他的に取得し、processing へ遷移させます。
+//
+// 概要:
+// 取得と遷移は同一トランザクションで行います。
 // 取得時に attempts を加算するため、返す Job の Attempts は加算後の値です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - limit: 取得する件数の上限
+//
+// 戻り値:
+//   - []Job: 取得したジョブ
+//   - error: 失敗の内容
 func (w *Worker) fetch(ctx context.Context, limit int) ([]Job, error) {
 	var jobs []Job
 
@@ -101,8 +119,18 @@ func (w *Worker) fetch(ctx context.Context, limit int) ([]Job, error) {
 	return jobs, nil
 }
 
-// lockAndStartJobs は実行可能なジョブを SKIP LOCKED で排他的に取得し、同じトランザクションで
-// processing へ遷移させます（attempts を加算します）。
+// lockAndStartJobs は、実行可能なジョブを排他的に取得し、processing へ遷移させます。
+//
+// 概要:
+// SKIP LOCKED で取得し、同じトランザクションで遷移させます（attempts を加算します）。
+//
+// 引数:
+//   - tx: トランザクション
+//   - limit: 取得する件数の上限
+//
+// 戻り値:
+//   - []Job: 取得したジョブ。無ければ nil
+//   - error: 失敗の内容
 func lockAndStartJobs(tx *gorm.DB, limit int) ([]Job, error) {
 	var jobs []Job
 
@@ -144,15 +172,30 @@ const fetchDeadlockAttempts = 3
 // mysqlDeadlock はMySQLのデッドロックのエラー番号です。
 const mysqlDeadlock = 1213
 
-// isDeadlock は err がMySQLのデッドロック（エラー番号1213）かどうかを返します。
+// isDeadlock は、err がMySQLのデッドロック（エラー番号1213）かどうかを返します。
+//
+// 引数:
+//   - err: 調べるエラー
+//
+// 戻り値:
+//   - bool: デッドロックなら真
 func isDeadlock(err error) bool {
 	var myErr *mysql.MySQLError
 
 	return errors.As(err, &myErr) && myErr.Number == mysqlDeadlock
 }
 
-// retryOnDeadlock は fn を実行し、デッドロックで失敗した場合に限り fetchDeadlockAttempts 回まで
-// やり直します。デッドロック以外のエラーはすぐに返し、やり直しても失敗した場合は最後のエラーを返します。
+// retryOnDeadlock は、fn を実行し、デッドロックで失敗した場合に限りやり直します。
+//
+// 概要:
+// fetchDeadlockAttempts 回まで実行します。デッドロック以外のエラーはすぐに返し、
+// やり直しても失敗した場合は最後のエラーを返します。
+//
+// 引数:
+//   - fn: 実行する処理
+//
+// 戻り値:
+//   - error: 失敗の内容
 func retryOnDeadlock(fn func() error) error {
 	var err error
 
@@ -166,8 +209,17 @@ func retryOnDeadlock(fn func() error) error {
 	return err
 }
 
-// reclaim は updated_at が reclaimAfter を超えて更新されていない processing のジョブを回収します。
+// reclaim は、processing のまま更新されていないジョブを回収します。
+//
+// 概要:
+// updated_at が reclaimAfter を超えて更新されていないジョブが対象です。
 // 試行回数が上限に達していれば failed、そうでなければ pending に戻します。
+//
+// 引数:
+//   - ctx: ワーカーのコンテキスト
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (w *Worker) reclaim(ctx context.Context) error {
 	threshold := time.Now().Add(-w.reclaimAfter)
 
@@ -189,8 +241,14 @@ func (w *Worker) reclaim(ctx context.Context) error {
 	return nil
 }
 
-// process はハンドラを呼び出し、結果に応じてジョブの状態を更新します。
+// process は、ハンドラを呼び出し、結果に応じてジョブの状態を更新します。
+//
+// 概要:
 // 失敗はここで1回だけログに出力します。
+//
+// 引数:
+//   - ctx: ワーカーのコンテキスト
+//   - job: 処理するジョブ
 func (w *Worker) process(ctx context.Context, job Job) {
 	err := w.runHandler(ctx, job)
 
@@ -210,7 +268,17 @@ func (w *Worker) process(ctx context.Context, job Job) {
 	}
 }
 
-// failureLevel は失敗のログレベルです。これ以上再試行しない失敗（上限到達・Permanent）は Error です。
+// failureLevel は、失敗のログレベルを返します。
+//
+// 概要:
+// これ以上再試行しない失敗（上限到達・Permanent）は Error です。
+//
+// 引数:
+//   - job: 失敗したジョブ
+//   - err: 失敗の内容
+//
+// 戻り値:
+//   - slog.Level: ログレベル
 func failureLevel(job Job, err error) slog.Level {
 	if job.Attempts >= job.MaxAttempts || errors.Is(err, jobqueue.ErrPermanent) {
 		return slog.LevelError
@@ -219,8 +287,17 @@ func failureLevel(job Job, err error) slog.Level {
 	return slog.LevelWarn
 }
 
-// runHandler はハートビートで囲んでハンドラを実行します。
+// runHandler は、ハートビートで囲んでハンドラを実行します。
+//
+// 概要:
 // ハンドラのpanicは recover し、このジョブの失敗として扱います。
+//
+// 引数:
+//   - ctx: ワーカーのコンテキスト
+//   - job: 実行するジョブ
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (w *Worker) runHandler(ctx context.Context, job Job) (err error) {
 	hbCtx, stop := context.WithCancel(ctx)
 	hbDone := make(chan struct{})

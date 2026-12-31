@@ -21,8 +21,20 @@ func NewPublisher(db *gorm.DB) jobqueue.JobPublisher {
 	return &publisher{db: db}
 }
 
-// Publish はジョブを jobs テーブルへ登録します。
-// ctx にトランザクションがあればそれに参加し、業務データの書き込みと同一トランザクションで登録します。
+// Publish は、ジョブを jobs テーブルへ登録します。
+//
+// 概要:
+// ctx にトランザクションがあればそれに参加し、
+// 業務データの書き込みと同一トランザクションで登録します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - jobType: ジョブの種別
+//   - payload: JSON にして保存するデータ
+//   - runAfter: この時刻以降に実行する
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (p *publisher) Publish(
 	ctx context.Context,
 	jobType string,

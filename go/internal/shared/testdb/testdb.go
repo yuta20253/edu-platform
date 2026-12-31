@@ -71,9 +71,17 @@ const (
 )
 
 // RequireDSN は、環境変数 TEST_DATABASE_DSN を返します。
+//
+// 概要:
 // DSNを解釈できない場合や、DB名が "_test" で終わらない場合は t.Fatalf します
 // （ホスト名やパスワードなど、DB名以外の "test" では通しません）。
 // このパッケージの Open を使わずに自前で接続するテストも、接続の前にこの関数で確かめます。
+//
+// 引数:
+//   - t: 実行中のテスト
+//
+// 戻り値:
+//   - string: テスト用DBのDSN
 func RequireDSN(t testing.TB) string {
 	t.Helper()
 
@@ -87,8 +95,17 @@ func RequireDSN(t testing.TB) string {
 	return dsn
 }
 
-// Open は、環境変数 TEST_DATABASE_DSN のテスト専用DBへ新しい接続を開きます。
-// DSNの検査は RequireDSN と同じです。接続はテストの終了時に閉じます。
+// Open は、テスト専用DBへ新しい接続を開きます。
+//
+// 概要:
+// 接続先は環境変数 TEST_DATABASE_DSN です。DSNの検査は RequireDSN と同じです。
+// 接続はテストの終了時に閉じます。
+//
+// 引数:
+//   - t: 実行中のテスト
+//
+// 戻り値:
+//   - *gorm.DB: DB接続
 func Open(t testing.TB) *gorm.DB {
 	t.Helper()
 
@@ -116,8 +133,15 @@ func Open(t testing.TB) *gorm.DB {
 }
 
 // CreateTables は、指定されたテーブルを CREATE TABLE IF NOT EXISTS で作ります。
+//
+// 概要:
 // 外部キーの参照先のテーブルも含め、参照先から順に作ります。
 // MySQLのDDLは暗黙のコミットを起こすため、トランザクションの外で呼びます。
+//
+// 引数:
+//   - t: 実行中のテスト
+//   - db: DB接続
+//   - tables: 作るテーブル
 func CreateTables(t testing.TB, db *gorm.DB, tables ...Table) {
 	t.Helper()
 
@@ -127,7 +151,16 @@ func CreateTables(t testing.TB, db *gorm.DB, tables ...Table) {
 	}
 }
 
-// createTable は、table の参照先を先に作ってから table を作り、作ったテーブルを created に加えて返します。
+// createTable は、table の参照先を先に作ってから table を作ります。
+//
+// 引数:
+//   - t: 実行中のテスト
+//   - db: DB接続
+//   - table: 作るテーブル
+//   - created: 作成済みのテーブル
+//
+// 戻り値:
+//   - []Table: 作ったテーブルを加えた一覧
 func createTable(t testing.TB, db *gorm.DB, table Table, created []Table) []Table {
 	t.Helper()
 
@@ -155,9 +188,17 @@ var columnDefinition = regexp.MustCompile(
 )
 
 // requireColumns は、DB に実在する table が ddl の列をすべて持つことを確かめます。
-// CREATE TABLE IF NOT EXISTS は、同名のテーブルが既にあると何もしません。以前のテスト用ヘルパーが
-// 作った簡易な定義のテーブルが残っていると、新しい定義が適用されないまま後続のテストが列の不足で落ちるため、
-// ここで原因を伝えて止めます。
+//
+// 概要:
+// CREATE TABLE IF NOT EXISTS は、同名のテーブルが既にあると何もしません。
+// 以前のテスト用ヘルパーが作った簡易な定義のテーブルが残っていると、
+// 新しい定義が適用されないまま後続のテストが列の不足で落ちるため、ここで原因を伝えて止めます。
+//
+// 引数:
+//   - t: 実行中のテスト
+//   - db: DB接続
+//   - table: 確かめるテーブル
+//   - ddl: テーブルの CREATE TABLE 文
 func requireColumns(t testing.TB, db *gorm.DB, table Table, ddl string) {
 	t.Helper()
 
@@ -267,6 +308,14 @@ const (
 )
 
 // definition は、table の CREATE TABLE 文と、外部キーの参照先のテーブルを返します。
+//
+// 引数:
+//   - t: 実行中のテスト
+//   - table: テーブル
+//
+// 戻り値:
+//   - string: CREATE TABLE 文
+//   - []Table: 参照先のテーブル
 func definition(t testing.TB, table Table) (string, []Table) {
 	t.Helper()
 
@@ -310,7 +359,17 @@ func definition(t testing.TB, table Table) (string, []Table) {
 	}
 }
 
-// Begin は、トランザクションを開始して返します。テストの終了時にロールバックします。
+// Begin は、トランザクションを開始して返します。
+//
+// 概要:
+// テストの終了時にロールバックします。
+//
+// 引数:
+//   - t: 実行中のテスト
+//   - db: DB接続
+//
+// 戻り値:
+//   - *gorm.DB: トランザクション
 func Begin(t testing.TB, db *gorm.DB) *gorm.DB {
 	t.Helper()
 
@@ -328,12 +387,23 @@ func Begin(t testing.TB, db *gorm.DB) *gorm.DB {
 }
 
 // Insert は、table に1行を挿入し、採番された id を返します。
-// values に created_at・updated_at が無ければ現在時刻（UTC）を補います。失敗したら t.Fatalf します。
 //
-// tx には Begin 等で開始したトランザクションを渡します。採番値を SELECT LAST_INSERT_ID() で取るため、
-// 接続プール（トランザクションでない *gorm.DB）を渡すと、別の接続の値を読むおそれがあります。
+// 概要:
+// values に created_at・updated_at が無ければ現在時刻（UTC）を補います。失敗したら t.Fatalf します。
+// tx には Begin 等で開始したトランザクションを渡します。
+// 採番値を SELECT LAST_INSERT_ID() で取るため、接続プール（トランザクションでない *gorm.DB）を渡すと、
+// 別の接続の値を読むおそれがあります。
 // 渡されたのがトランザクションでない場合は、挿入せずに t.Fatalf します。
 // 列名・テーブル名は検証せずに SQL へ連結するため、テストのリテラルだけを渡します。
+//
+// 引数:
+//   - t: 実行中のテスト
+//   - tx: トランザクション
+//   - table: 挿入先のテーブル
+//   - values: 列名と値
+//
+// 戻り値:
+//   - uint: 採番された id
 func Insert(t testing.TB, tx *gorm.DB, table Table, values map[string]any) uint {
 	t.Helper()
 
@@ -376,7 +446,16 @@ func Insert(t testing.TB, tx *gorm.DB, table Table, values map[string]any) uint 
 	return id
 }
 
-// Unique は、呼ぶたびに異なる8文字の16進文字列を返します。一意制約のある列の値の接尾辞に使います。
+// Unique は、呼ぶたびに異なる8文字の16進文字列を返します。
+//
+// 概要:
+// 一意制約のある列の値の接尾辞に使います。
+//
+// 引数:
+//   - t: 実行中のテスト
+//
+// 戻り値:
+//   - string: 16進文字列
 func Unique(t testing.TB) string {
 	t.Helper()
 

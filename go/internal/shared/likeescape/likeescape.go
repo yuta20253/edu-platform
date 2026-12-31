@@ -13,8 +13,16 @@ const Clause = "ESCAPE '!'"
 const escapeChar = "!"
 
 // Escape は、s に含まれる !・%・_ の直前に ! を付けた文字列を返します。
+//
+// 概要:
 // 前後の % は付けません。部分一致のパターンは呼び出し側で "%" + Escape(s) + "%" とし、
 // LIKE の直後に Clause を付けます。
+//
+// 引数:
+//   - s: 検索語
+//
+// 戻り値:
+//   - string: エスケープした検索語
 func Escape(s string) string {
 	// エスケープ文字を最初に処理し、後から付けたものを二重にエスケープしない
 	s = strings.ReplaceAll(s, escapeChar, escapeChar+escapeChar)

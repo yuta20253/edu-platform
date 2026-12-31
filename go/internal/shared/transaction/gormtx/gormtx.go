@@ -21,8 +21,17 @@ func NewTransactionManager(db *gorm.DB) transaction.TransactionManager {
 	return &transactionManager{db: db}
 }
 
-// WithinTransaction は TransactionManager の実装です。
-// トランザクションの開始・参加の判定は RunInTx に委ねます。
+// WithinTransaction は、fn の実行を1つのトランザクションにまとめます。
+//
+// 概要:
+// TransactionManager の実装です。トランザクションの開始・参加の判定は RunInTx に委ねます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - fn: トランザクション内で実行する処理
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (m *transactionManager) WithinTransaction(
 	ctx context.Context,
 	fn func(ctx context.Context) error,
@@ -32,8 +41,19 @@ func (m *transactionManager) WithinTransaction(
 	})
 }
 
-// RunInTx は、ctxにトランザクションがあればそれに参加し、なければ新しく開始して fn を実行します。
+// RunInTx は、トランザクションの中で fn を実行します。
+//
+// 概要:
+// ctxにトランザクションがあればそれに参加し、なければ新しく開始します。
 // 参加する場合は Commit・Rollback を行いません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続
+//   - fn: 実行する処理
+//
+// 戻り値:
+//   - error: 失敗の内容
 func RunInTx(
 	ctx context.Context,
 	db *gorm.DB,
@@ -54,8 +74,18 @@ func txFromContext(ctx context.Context) (*gorm.DB, bool) {
 	return tx, ok
 }
 
-// DBFromContext は、トランザクション中であればそのtxを、そうでなければ通常の db を返します。
+// DBFromContext は、処理に使うDB接続を返します。
+//
+// 概要:
+// トランザクション中であればそのtxを、そうでなければ通常の db を返します。
 // Repository実装はこの関数を通してDBコネクションを取得します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: 通常のDB接続
+//
+// 戻り値:
+//   - *gorm.DB: DB接続
 func DBFromContext(ctx context.Context, db *gorm.DB) *gorm.DB {
 	if tx, ok := txFromContext(ctx); ok {
 		return tx

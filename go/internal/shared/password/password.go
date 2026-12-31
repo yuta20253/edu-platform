@@ -12,7 +12,17 @@ import (
 // cost はbcryptのコストです。既存のパスワードハッシュと同じ値にします。
 const cost = 12
 
-// Hash は平文のパスワードをbcryptでハッシュ化します。同じ入力でも毎回異なるハッシュになります。
+// Hash は、平文のパスワードをbcryptでハッシュ化します。
+//
+// 概要:
+// 同じ入力でも毎回異なるハッシュになります。
+//
+// 引数:
+//   - plain: 平文のパスワード
+//
+// 戻り値:
+//   - string: ハッシュ
+//   - error: 失敗の内容
 func Hash(plain string) (string, error) {
 	hashed, err := bcrypt.GenerateFromPassword([]byte(plain), cost)
 	if err != nil {
