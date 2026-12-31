@@ -21,8 +21,17 @@ func NewHighSchoolHandler(masterDataService *application.Service) *HighSchoolHan
 	return &HighSchoolHandler{masterDataService: masterDataService}
 }
 
-// Index は、都道府県・キーワードで絞り込んだ高校を、JSON配列で返します（GET /api/v1/high_schools）。
-// prefecture_id が未指定・空文字・空白のみでも400にせず、nil のまま検索します（結果は0件になる）。
+// Index は、都道府県とキーワードで絞り込んだ高校の一覧を返します（GET /api/v1/high_schools）。
+//
+// 概要:
+// 結果は JSON 配列です。prefecture_id が未指定・空文字・空白のみでも400にせず、
+// nil のまま検索します（結果は0件になる）。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 422: クエリを読み取れない
 func (h *HighSchoolHandler) Index(c *gin.Context) {
 	var req request.SearchHighSchoolsRequest
 	if err := c.ShouldBindQuery(&req); err != nil {
@@ -51,8 +60,13 @@ func (h *HighSchoolHandler) Index(c *gin.Context) {
 	c.JSON(http.StatusOK, toHighSchoolResponses(items))
 }
 
-// ListGrades は、指定された高校の学年を年次の昇順で、JSON配列で返します
-// （GET /api/v1/high_schools/:id/grades）。高校の実在を確認せず、422にも404にもしません。
+// ListGrades は、指定された高校の学年の一覧を返します（GET /api/v1/high_schools/:id/grades）。
+//
+// 概要:
+// 結果は年次の昇順の JSON 配列です。高校の実在を確認せず、422にも404にもしません。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
 func (h *HighSchoolHandler) ListGrades(c *gin.Context) {
 	items, err := h.masterDataService.ListGradesByHighSchool(
 		c.Request.Context(),
@@ -67,7 +81,13 @@ func (h *HighSchoolHandler) ListGrades(c *gin.Context) {
 	c.JSON(http.StatusOK, toGradeResponses(items))
 }
 
-// toHighSchoolResponses は、高校の一覧をレスポンスへ変換します。空・nilの入力は空スライスにします。
+// toHighSchoolResponses は、高校の一覧をレスポンスへ変換します。
+//
+// 引数:
+//   - items: 高校の一覧
+//
+// 戻り値:
+//   - []response.HighSchoolResponse: レスポンスの一覧。空・nilの入力は空スライス
 func toHighSchoolResponses(items []application.HighSchoolItem) []response.HighSchoolResponse {
 	res := make([]response.HighSchoolResponse, 0, len(items))
 	for _, item := range items {
@@ -81,7 +101,13 @@ func toHighSchoolResponses(items []application.HighSchoolItem) []response.HighSc
 	return res
 }
 
-// toGradeResponses は、学年の一覧をレスポンスへ変換します。空・nilの入力は空スライスにします。
+// toGradeResponses は、学年の一覧をレスポンスへ変換します。
+//
+// 引数:
+//   - items: 学年の一覧
+//
+// 戻り値:
+//   - []response.GradeResponse: レスポンスの一覧。空・nilの入力は空スライス
 func toGradeResponses(items []application.GradeItem) []response.GradeResponse {
 	res := make([]response.GradeResponse, 0, len(items))
 	for _, item := range items {

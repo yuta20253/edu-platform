@@ -7,7 +7,17 @@ import (
 )
 
 // FindAddresses は、識別子の集合に一致する住所の属性を返します。
+//
+// 概要:
 // 論理削除済みの住所も返します。該当しない識別子はエラーにせず、結果に含めません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - ids: 住所の識別子の集合
+//
+// 戻り値:
+//   - []AddressRef: 住所の属性。ids が空の場合は空スライス
+//   - error: 失敗の内容
 func (s *Service) FindAddresses(ctx context.Context, ids []uint) ([]AddressRef, error) {
 	// 空の集合での IN を発行しない
 	if len(ids) == 0 {
@@ -34,9 +44,21 @@ func (s *Service) FindAddresses(ctx context.Context, ids []uint) ([]AddressRef, 
 	return refs, nil
 }
 
-// SearchAddressCandidates は、都道府県・市区町村・町域で絞り込んだ論理削除されていない住所を、
+// SearchAddressCandidates は、都道府県・市区町村・町域で絞り込んだ、論理削除されていない住所を返します。
+//
+// 概要:
 // 都道府県の名称とともに返します。エンドポイントの住所検索と同じ検索を使います。
-// 都道府県の指定の検証は呼び出し元が行います。0件の場合は空スライスを返します。
+// 都道府県の指定の検証は呼び出し元が行います。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - prefectureID: 都道府県の識別子
+//   - city: 市区町村の検索語
+//   - town: 町域の検索語
+//
+// 戻り値:
+//   - []AddressCandidate: 住所の候補。0件の場合は空スライス
+//   - error: 失敗の内容
 func (s *Service) SearchAddressCandidates(
 	ctx context.Context,
 	prefectureID uint,
