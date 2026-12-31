@@ -28,9 +28,6 @@ func NewCourseHandler(svc *application.Service) *CourseHandler {
 //
 // 引数:
 //   - c: リクエストのコンテキスト
-//
-// エラー:
-//   - 500: 一覧の取得に失敗した
 func (h *CourseHandler) ListCourses(c *gin.Context) {
 	courses, err := h.service.ListCourses(c.Request.Context(), c.Query("subject"))
 	if err != nil {

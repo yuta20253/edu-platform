@@ -46,7 +46,7 @@ type NopSender struct{}
 // Send は、何もせず nil を返します。
 //
 // 戻り値:
-//   - error: 失敗の内容
+//   - error: 常に nil
 func (NopSender) Send(context.Context, string, string, string) error { return nil }
 
 // 送信のワーカー数とキューの大きさの既定値です。
@@ -133,7 +133,7 @@ type message struct {
 //   - mail: 通知の内容
 //
 // 戻り値:
-//   - error: 失敗の内容
+//   - error: 常に nil
 func (n *AuthNotifier) NotifyPasswordResetRequested(
 	_ context.Context,
 	mail usecase.PasswordResetMail,
@@ -158,7 +158,7 @@ func (n *AuthNotifier) NotifyPasswordResetRequested(
 //   - mail: 通知の内容
 //
 // 戻り値:
-//   - error: 失敗の内容
+//   - error: 常に nil
 func (n *AuthNotifier) NotifyAccountActivated(
 	_ context.Context,
 	mail usecase.AccountActivationMail,

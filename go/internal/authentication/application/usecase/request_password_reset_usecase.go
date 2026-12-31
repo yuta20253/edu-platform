@@ -83,7 +83,7 @@ func NewRequestPasswordResetUseCase(
 //
 // 戻り値:
 //   - dto.RequestPasswordResetResult: 受け付けの結果
-//   - error: 失敗の内容
+//   - error: 常に nil
 func (u *RequestPasswordResetUseCase) Execute(
 	ctx context.Context,
 	cmd dto.RequestPasswordResetCommand,

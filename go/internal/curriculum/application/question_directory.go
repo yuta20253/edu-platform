@@ -153,8 +153,8 @@ func deref[T any](p *T) T {
 //   - error: 失敗の内容
 //
 // エラー:
-//   - ErrAnswerChoiceNotFound: 選択肢が問題のものでない
-//   - ErrAnswerQuestionNotFound: 問題が単元に属さない
+//   - ErrAnswerChoiceNotFound: 選択肢が問題のものでないか、論理削除されている
+//   - ErrAnswerQuestionNotFound: 問題が単元に属さないか、論理削除されている
 func (s *Service) FindQuestionForAnswer(
 	ctx context.Context, unitID, questionID, questionChoiceID uint,
 ) (AnswerTargetInfo, error) {
@@ -192,7 +192,7 @@ func (s *Service) FindQuestionForAnswer(
 //   - error: 失敗の内容
 //
 // エラー:
-//   - ErrAnswerChoiceNotFound: 選択肢が問題のものでない
+//   - ErrAnswerChoiceNotFound: 選択肢が問題のものでないか、論理削除されている
 //   - ErrAnswerQuestionNotFound: 問題が無い
 func (s *Service) FindQuestionForAnswerUpdate(
 	ctx context.Context, questionID, questionChoiceID uint,

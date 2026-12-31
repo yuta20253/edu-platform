@@ -152,7 +152,6 @@ func (u *ChangePasswordUseCase) preparePassword(
 //   - ErrResetTokenNotIssued: トークンが未発行
 //   - ErrResetTokenExpired: トークンが期限切れ
 //   - *passwordResetValidationError: 属性か文字数の違反
-//   - ErrInvalidRole: 招待の解消の対象外のロール
 func (u *ChangePasswordUseCase) consume(
 	ctx context.Context,
 	tokenDigest string,
@@ -264,9 +263,6 @@ func (u *ChangePasswordUseCase) validateAccount(
 //
 // 戻り値:
 //   - error: 失敗の内容
-//
-// エラー:
-//   - ErrInvalidRole: 招待の解消の対象外のロール
 func (u *ChangePasswordUseCase) completeInvitation(
 	ctx context.Context,
 	account *entity.Account,

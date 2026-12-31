@@ -116,7 +116,7 @@ type AccountRepository interface {
 	//   - error: 失敗の内容
 	//
 	// エラー:
-	//   - ErrProvisionalAccountAlreadyActivated: 有効化済みか退会済みで更新されなかった
+	//   - ErrProvisionalAccountAlreadyActivated: 有効化済み・招待リンクでパスワード設定済み・退会済みのいずれかで更新されなかった
 	//   - ErrEmailAlreadyTaken: メールアドレスの重複
 	ActivateProvisionalAccount(ctx context.Context, accountID uint, params ActivateAccountParams) error
 	// UpdateJTI は、jti を更新します。

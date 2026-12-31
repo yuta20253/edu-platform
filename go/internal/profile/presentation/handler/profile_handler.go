@@ -56,7 +56,7 @@ func NewProfileHandler(
 //   - c: リクエストのコンテキスト
 //
 // エラー:
-//   - 401: current user が無い
+//   - 401: current user が無いか、アカウントが存在しないか、guardian ロール
 //   - 422: JSONとして読めないか、入力の検証に失敗した
 func (h *ProfileHandler) UpdateProfile(c *gin.Context) {
 	ctx := c.Request.Context()

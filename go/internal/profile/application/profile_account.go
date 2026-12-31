@@ -59,7 +59,7 @@ func (a ProfileAccount) ValidateName() error {
 //   - []error: 失敗の一覧
 //
 // エラー:
-//   - ErrNameKanaBlank: 空白（ノーブレークスペースなどを含む）だけ
+//   - ErrNameKanaBlank: 空か空白（ノーブレークスペースなどを含む）だけ
 //   - ErrInvalidNameKana: 空文字または使えない文字を含む
 func (a ProfileAccount) ValidateNameKana() []error {
 	var errs []error

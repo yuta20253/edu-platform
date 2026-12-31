@@ -100,8 +100,8 @@ func (c *Context) FindUnitQuestions(ctx context.Context, unitID uint) ([]Questio
 //   - error: 失敗の内容
 //
 // エラー:
-//   - ErrAnswerChoiceNotFound: 選択肢が問題のものでない
-//   - ErrAnswerQuestionNotFound: 問題が単元に属さない
+//   - ErrAnswerChoiceNotFound: 選択肢が問題のものでないか、論理削除されている
+//   - ErrAnswerQuestionNotFound: 問題が単元に属さないか、論理削除されている
 func (c *Context) FindQuestionForAnswer(
 	ctx context.Context, unitID, questionID, questionChoiceID uint,
 ) (AnswerTargetInfo, error) {
@@ -120,7 +120,7 @@ func (c *Context) FindQuestionForAnswer(
 //   - error: 失敗の内容
 //
 // エラー:
-//   - ErrAnswerChoiceNotFound: 選択肢が問題のものでない
+//   - ErrAnswerChoiceNotFound: 選択肢が問題のものでないか、論理削除されている
 //   - ErrAnswerQuestionNotFound: 問題が無い
 func (c *Context) FindQuestionForAnswerUpdate(
 	ctx context.Context, questionID, questionChoiceID uint,

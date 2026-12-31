@@ -31,7 +31,7 @@ type NopSender struct{}
 // Send は、何もせず nil を返します。
 //
 // 戻り値:
-//   - error: 失敗の内容
+//   - error: 常に nil
 func (NopSender) Send(context.Context, string, string, string) error { return nil }
 
 // InvitationMailer は招待メールを組み立て、Sender へ送信を委ねます。

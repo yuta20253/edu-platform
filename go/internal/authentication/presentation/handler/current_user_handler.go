@@ -31,7 +31,7 @@ func NewCurrentUserHandler(getCurrentUser *usecase.GetCurrentUserUseCase) *Curre
 //   - c: リクエストのコンテキスト
 //
 // エラー:
-//   - 401: current user が無いか、アカウントが存在しない
+//   - 401: current user が無いか、アカウントが存在しない（退会済みを含む）か、guardian ロール
 func (h *CurrentUserHandler) GetCurrentUser(c *gin.Context) {
 	user, ok := currentuser.FromContext(c.Request.Context())
 	if !ok {

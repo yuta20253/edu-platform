@@ -57,6 +57,9 @@ type CurrentUserReader interface {
 	// 戻り値:
 	//   - CurrentUserView: ユーザー情報一式
 	//   - error: 失敗の内容
+	//
+	// エラー:
+	//   - UnauthorizedError（401）: アカウントが存在しないか、guardian ロール
 	FindCurrentUser(ctx context.Context, userID uint) (CurrentUserView, error)
 }
 
