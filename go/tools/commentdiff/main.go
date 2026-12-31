@@ -1,6 +1,7 @@
 // Command commentdiff は、2つのディレクトリの Go ファイルを比べ、コメント以外の差分を検出します。
 //
-// コメントを除いたトークン列と、ディレクティブのコメント（nolint と go:）の内容と位置を比べます。
+// コメントを除いたトークン列と、ディレクティブのコメント（nolint・go:・+build）を比べます。
+// ディレクティブは、内容、トークン列の中の順序、行末か単独の行かを比べます。
 //
 // 使い方: go run ./tools/commentdiff <変更前のディレクトリ> <変更後のディレクトリ>
 package main
@@ -132,7 +133,8 @@ func compare(oldSrc, newSrc []byte) error {
 // tokens は、ソースのトークン列を返します。
 //
 // 概要:
-// コメントはディレクティブだけを残すため、ディレクティブの位置の違いも比較で検出できます。
+// コメントはディレクティブだけを残します。行末のディレクティブには印を付けるため、
+// トークン列の中の順序と、行末か単独の行かの違いを比較で検出できます。
 //
 // 引数:
 //   - src: Go のソース
@@ -142,16 +144,24 @@ func compare(oldSrc, newSrc []byte) error {
 func tokens(src []byte) []string {
 	var s scanner.Scanner
 	fset := token.NewFileSet()
-	s.Init(fset.AddFile("", fset.Base(), len(src)), src, nil, scanner.ScanComments)
+	file := fset.AddFile("", fset.Base(), len(src))
+	s.Init(file, src, nil, scanner.ScanComments)
 
 	var result []string
+	lastLine := 0 // 直前の、コメント以外のトークンの行
 	for {
-		_, tok, lit := s.Scan()
+		pos, tok, lit := s.Scan()
+		if tok != token.COMMENT {
+			lastLine = file.Line(pos)
+		}
 		switch tok {
 		case token.EOF:
 			return result
 		case token.COMMENT:
 			if isDirective(lit) {
+				if file.Line(pos) == lastLine {
+					lit = "行末 " + lit
+				}
 				result = append(result, lit)
 			}
 		case token.SEMICOLON:
