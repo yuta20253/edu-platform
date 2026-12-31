@@ -63,8 +63,9 @@ func (u *SubmitTaskUseCase) Execute(
 	}
 
 	err = gormtx.RunInTx(ctx, u.db, func(ctx context.Context, _ *gorm.DB) error {
-		if err := u.taskStatuses.UpdateTaskStatus(ctx, cmd.TaskID, progress); err != nil {
-			return err
+		updateErr := u.taskStatuses.UpdateTaskStatus(ctx, cmd.TaskID, progress)
+		if updateErr != nil {
+			return updateErr
 		}
 
 		return u.goalStatuses.ReevaluateGoalStatus(ctx, *task.GoalID)
