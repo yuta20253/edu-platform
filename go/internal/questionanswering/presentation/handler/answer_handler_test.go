@@ -148,10 +148,32 @@ func (f answerFixture) post(t *testing.T, path, body string) *httptest.ResponseR
 	return f.send(t, http.MethodPost, path, body)
 }
 
+// requireOptionalFields は、answerBody の任意の3項目が解答履歴に渡ったことを確かめます。
+func requireOptionalFields(t *testing.T, histories []*entity.QuestionHistory) {
+	t.Helper()
+
+	if len(histories) != 1 {
+		t.Fatalf("histories = %+v, want 1件", histories)
+	}
+	h := histories[0]
+	if text := h.AnswerText(); text == nil || *text != "解答" {
+		t.Errorf("answer_text = %v, want 解答", text)
+	}
+	if sec := h.TimeSpentSec().Value(); sec == nil || *sec != 30 {
+		t.Errorf("time_spent_sec = %v, want 30", sec)
+	}
+	if !h.ExplanationViewed() {
+		t.Error("explanation_viewed = false, want true")
+	}
+}
+
 func TestAnswerHandler_CreateAnswer(t *testing.T) {
 	t.Run("201と3項目", func(t *testing.T) {
-		w := newAnswerFixture().post(t, answersPath, answerBody)
+		f := newAnswerFixture()
+		w := f.post(t, answersPath, answerBody)
+
 		requireResponse(t, w, http.StatusCreated, answeredBody)
+		requireOptionalFields(t, f.histories.saved)
 	})
 
 	t.Run("パスの識別子を読む", testAnswerPathParams)
@@ -259,6 +281,7 @@ func TestAnswerHandler_UpdateAnswer(t *testing.T) {
 		if !slices.Equal(chosen, []uint{9}) || len(f.histories.saved) != 0 {
 			t.Errorf("更新 = %v, 保存 = %v", chosen, f.histories.saved)
 		}
+		requireOptionalFields(t, f.histories.updated)
 	})
 
 	t.Run("履歴が無ければ422", func(t *testing.T) {
