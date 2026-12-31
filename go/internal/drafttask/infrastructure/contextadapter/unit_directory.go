@@ -18,8 +18,18 @@ func NewUnitDirectory(curriculumContext *curriculum.Context) *UnitDirectory {
 	return &UnitDirectory{curriculumContext: curriculumContext}
 }
 
-// ExistsAll は、unitIDs の単元がすべて存在するかを返します。論理削除済みの単元も存在するとみなします。
-// 重複がある場合は偽です。
+// ExistsAll は、unitIDs の単元がすべて存在するかを返します。
+//
+// 概要:
+// 論理削除済みの単元も存在するとみなします。重複がある場合は偽です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitIDs: 単元の識別子の並び
+//
+// 戻り値:
+//   - bool: すべて存在するなら真
+//   - error: 失敗の内容
 func (d *UnitDirectory) ExistsAll(
 	ctx context.Context, unitIDs application.UnitIDSet,
 ) (bool, error) {
@@ -31,7 +41,18 @@ func (d *UnitDirectory) ExistsAll(
 	return exists, nil
 }
 
-// FindUnitsByIDs は、unitIDs の単元の情報を返します。unitIDs が空の場合は問い合わせません。
+// FindUnitsByIDs は、unitIDs の単元の情報を返します。
+//
+// 概要:
+// unitIDs が空の場合は問い合わせません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitIDs: 単元の識別子の並び
+//
+// 戻り値:
+//   - []application.UnitRef: 単元の情報
+//   - error: 失敗の内容
 func (d *UnitDirectory) FindUnitsByIDs(
 	ctx context.Context, unitIDs application.UnitIDSet,
 ) ([]application.UnitRef, error) {

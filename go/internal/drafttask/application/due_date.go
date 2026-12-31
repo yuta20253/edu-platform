@@ -60,6 +60,9 @@ func NewDueDate(raw string) (DueDate, error) {
 }
 
 // IsZero は、未設定かを返します。
+//
+// 戻り値:
+//   - bool: 未設定なら真
 func (d DueDate) IsZero() bool { return d.value == nil }
 
 // String は YYYY/MM/DD 形式の文字列を返します。未設定は空文字列です。
@@ -72,6 +75,15 @@ func (d DueDate) String() string {
 }
 
 // Scan は、date 型の列の値（NULL を含む）を読み込みます。
+//
+// 引数:
+//   - src: 列の値
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 型が正しくないエラー: src が time.Time でも nil でもない
 func (d *DueDate) Scan(src any) error {
 	switch v := src.(type) {
 	case nil:
@@ -86,7 +98,11 @@ func (d *DueDate) Scan(src any) error {
 	return nil
 }
 
-// Value は、列に書き込む日付の文字列を返します。未設定は NULL です。
+// Value は、列に書き込む日付の文字列を返します。
+//
+// 戻り値:
+//   - driver.Value: 日付の文字列。未設定は NULL
+//   - error: 失敗の内容
 func (d DueDate) Value() (driver.Value, error) {
 	if d.value == nil {
 		return nil, nil

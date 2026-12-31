@@ -20,6 +20,14 @@ func NewDraftTaskUnitStore(db *gorm.DB) *DraftTaskUnitStore {
 }
 
 // FindUnitIDsByDraftTaskID は、下書きタスクに紐づく単元の識別子を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - draftTaskID: 下書きタスクの識別子
+//
+// 戻り値:
+//   - UnitIDSet: 単元の識別子の並び
+//   - error: 失敗の内容
 func (s *DraftTaskUnitStore) FindUnitIDsByDraftTaskID(
 	ctx context.Context, draftTaskID uint,
 ) (UnitIDSet, error) {
@@ -33,7 +41,18 @@ func (s *DraftTaskUnitStore) FindUnitIDsByDraftTaskID(
 	return ids, nil
 }
 
-// Add は、下書きタスクに単元をまとめて関連付けます。unitIDs が空の場合は何もしません。
+// Add は、下書きタスクに単元をまとめて関連付けます。
+//
+// 概要:
+// unitIDs が空の場合は何もしません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - draftTaskID: 下書きタスクの識別子
+//   - unitIDs: 単元の識別子の並び
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (s *DraftTaskUnitStore) Add(
 	ctx context.Context, draftTaskID uint, unitIDs UnitIDSet,
 ) error {

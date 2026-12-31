@@ -35,7 +35,23 @@ type DraftTask struct {
 	UpdatedAt time.Time
 }
 
-// Validate は、項目を検証します。失敗はすべてまとめて返します。
+// Validate は、下書きタスクの項目を検証します。
+//
+// 概要:
+// 失敗はすべて errors.Join でまとめて返します。
+//
+// 戻り値:
+//   - error: まとめた検証の失敗。すべて通れば nil
+//
+// エラー:
+//   - ErrTitleRequired: タイトルが空か空白のみ
+//   - ErrTitleTooLong: タイトルが100文字を超える
+//   - ErrContentRequired: 内容が空か空白のみ
+//   - ErrContentTooLong: 内容が10000文字を超える
+//   - ErrInvalidPriority: 優先度が許容値の範囲外
+//   - ErrDueDateRequired: 期限日が未設定
+//   - ErrMemoTooLong: メモが10000文字を超える
+//   - ErrInvalidDraftTaskStatus: 状態が許容値の範囲外
 func (d *DraftTask) Validate() error {
 	var errs []error
 	if strings.TrimSpace(d.Title) == "" {
