@@ -47,8 +47,17 @@ func NewProfileHandler(
 	}
 }
 
-// UpdateProfile は、ログイン中のユーザー自身の氏名・氏名カナ・住所・個人情報を、全項目置換で更新し、
-// 更新後のユーザー情報一式を返します（PATCH /api/v1/profile）。
+// UpdateProfile は、ログイン中のユーザー自身のプロフィールを更新します（PATCH /api/v1/profile）。
+//
+// 概要:
+// 氏名・氏名カナ・住所・個人情報を全項目置換で更新し、更新後のユーザー情報一式を返します。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
+//   - 422: JSONとして読めないか、入力の検証に失敗した
 func (h *ProfileHandler) UpdateProfile(c *gin.Context) {
 	ctx := c.Request.Context()
 
@@ -96,8 +105,19 @@ func (h *ProfileHandler) UpdateProfile(c *gin.Context) {
 }
 
 // bindRequest は、リクエストボディを読みます。
+//
+// 概要:
 // 本文が空、またはオブジェクトでない場合は、すべて未指定の入力として扱います。
-// JSONとして読めない場合は422にします。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// 戻り値:
+//   - request.UpdateProfileRequest: 更新の入力
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 422: JSONとして読めない
 func bindRequest(c *gin.Context) (request.UpdateProfileRequest, error) {
 	var req request.UpdateProfileRequest
 

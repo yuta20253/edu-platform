@@ -20,6 +20,14 @@ func NewAddressDirectory(masterDataContext *masterdata.Context) application.Addr
 }
 
 // ExistsAddress は、指定した住所が存在するかを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: 住所の識別子
+//
+// 戻り値:
+//   - bool: 存在すれば真
+//   - error: 失敗の内容
 func (d *addressDirectory) ExistsAddress(ctx context.Context, id uint) (bool, error) {
 	refs, err := d.masterData.FindAddresses(ctx, []uint{id})
 	if err != nil {
@@ -29,8 +37,19 @@ func (d *addressDirectory) ExistsAddress(ctx context.Context, id uint) (bool, er
 	return len(refs) > 0, nil
 }
 
-// FindAddressByID は、指定した住所を返します。存在しない場合は found が false です。
+// FindAddressByID は、指定した住所を返します。
+//
+// 概要:
 // 都道府県が未設定の住所では、PrefectureID・PrefectureName が nil のままです。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: 住所の識別子
+//
+// 戻り値:
+//   - application.AddressView: 住所
+//   - bool: 存在しない場合は偽
+//   - error: 失敗の内容
 func (d *addressDirectory) FindAddressByID(
 	ctx context.Context,
 	id uint,

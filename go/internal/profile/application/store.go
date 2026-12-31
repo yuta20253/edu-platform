@@ -19,7 +19,18 @@ func NewProfileAccountStore(db *gorm.DB) *ProfileAccountStore {
 	return &ProfileAccountStore{db: db}
 }
 
-// FindByUserID は、指定したユーザーを返します。存在しない場合は gorm.ErrRecordNotFound を含むエラーです。
+// FindByUserID は、指定したユーザーを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: ユーザーの識別子
+//
+// 戻り値:
+//   - *ProfileAccount: ユーザー
+//   - error: 失敗の内容
+//
+// エラー:
+//   - gorm.ErrRecordNotFound を含むエラー: ユーザーが存在しない
 func (s *ProfileAccountStore) FindByUserID(
 	ctx context.Context,
 	userID uint,
@@ -33,7 +44,16 @@ func (s *ProfileAccountStore) FindByUserID(
 }
 
 // Update は、name・name_kana・address_id・updated_at を account の値で置き換えます。
+//
+// 概要:
 // ゼロ値（空文字・NULL）も書き込み、authentication Context が持つ他の列は更新しません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - account: 更新後の値を持つユーザー
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (s *ProfileAccountStore) Update(ctx context.Context, account *ProfileAccount) error {
 	err := s.db.WithContext(ctx).Model(&ProfileAccount{}).
 		Where("id = ?", account.UserID).
@@ -46,8 +66,18 @@ func (s *ProfileAccountStore) Update(ctx context.Context, account *ProfileAccoun
 	return nil
 }
 
-// SchoolClassGradeID は、学級の grade_id を返します。学級が存在しない場合は (nil, nil) です。
+// SchoolClassGradeID は、学級の grade_id を返します。
+//
+// 概要:
 // school_classes は他Contextのテーブルですが、学級と学年の一致の検証のために、この列だけを読みます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - schoolClassID: 学級の識別子
+//
+// 戻り値:
+//   - *uint: grade_id。学級が存在しない場合は nil
+//   - error: 失敗の内容
 func (s *ProfileAccountStore) SchoolClassGradeID(
 	ctx context.Context,
 	schoolClassID uint,
@@ -76,8 +106,18 @@ func NewPersonalInfoStore(db *gorm.DB) *PersonalInfoStore {
 	return &PersonalInfoStore{db: db}
 }
 
-// FindByUserID は、指定したユーザーの個人情報を返します。存在しない場合は (nil, nil) です。
+// FindByUserID は、指定したユーザーの個人情報を返します。
+//
+// 概要:
 // deleted_at は条件にしません。複数行ある場合は id が最小の1行を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: ユーザーの識別子
+//
+// 戻り値:
+//   - *PersonalInfo: 個人情報。存在しない場合は nil
+//   - error: 失敗の内容
 func (s *PersonalInfoStore) FindByUserID(ctx context.Context, userID uint) (*PersonalInfo, error) {
 	var infos []PersonalInfo
 	err := s.db.WithContext(ctx).Where("user_id = ?", userID).Order("id").Limit(1).Find(&infos).Error
@@ -92,7 +132,17 @@ func (s *PersonalInfoStore) FindByUserID(ctx context.Context, userID uint) (*Per
 	return &infos[0], nil
 }
 
-// Create は、個人情報を1件追加します。採番された id は info.ID に入ります。
+// Create は、個人情報を1件追加します。
+//
+// 概要:
+// 採番された id は info.ID に入ります。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - info: 追加する個人情報
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (s *PersonalInfoStore) Create(ctx context.Context, info *PersonalInfo) error {
 	if err := s.db.WithContext(ctx).Create(info).Error; err != nil {
 		return fmt.Errorf("個人情報の作成に失敗しました: %w", err)
@@ -101,8 +151,18 @@ func (s *PersonalInfoStore) Create(ctx context.Context, info *PersonalInfo) erro
 	return nil
 }
 
-// Update は、id と user_id が一致する行の phone_number・birthday・gender・updated_at を置き換えます。
-// 空値も書き込みます。user_id が一致しない行は更新せず、更新件数は見ません。
+// Update は、個人情報の phone_number・birthday・gender・updated_at を置き換えます。
+//
+// 概要:
+// id と user_id が一致する行が対象です。空値も書き込みます。
+// user_id が一致しない行は更新せず、更新件数は見ません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - info: 更新後の値を持つ個人情報
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (s *PersonalInfoStore) Update(ctx context.Context, info *PersonalInfo) error {
 	err := s.db.WithContext(ctx).Model(&PersonalInfo{}).
 		Where("id = ? AND user_id = ?", info.ID, info.UserID).
@@ -115,9 +175,21 @@ func (s *PersonalInfoStore) Update(ctx context.Context, info *PersonalInfo) erro
 	return nil
 }
 
-// UpdateProfile は、ユーザーの氏名・氏名カナ・住所と個人情報を、1つのトランザクションで更新します。
+// UpdateProfile は、ユーザーの氏名・氏名カナ・住所と個人情報を更新します。
+//
+// 概要:
+// 1つのトランザクションで更新します。
 // info.ID が0なら個人情報を新規作成し、0でなければ info.ID の行を更新します。
 // 呼び出し元のトランザクションが ctx にあれば、それに参加します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続
+//   - account: 更新後の値を持つユーザー
+//   - info: 更新後の値を持つ個人情報
+//
+// 戻り値:
+//   - error: 失敗の内容
 func UpdateProfile(
 	ctx context.Context,
 	db *gorm.DB,

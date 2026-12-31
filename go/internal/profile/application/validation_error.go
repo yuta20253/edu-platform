@@ -22,6 +22,9 @@ func (e *ProfileValidationError) Error() string {
 }
 
 // Messages は、集めたエラーのメッセージを集めた順に返します。
+//
+// 戻り値:
+//   - []string: メッセージの一覧
 func (e *ProfileValidationError) Messages() []string {
 	msgs := make([]string, 0, len(e.errs))
 	for _, err := range e.errs {

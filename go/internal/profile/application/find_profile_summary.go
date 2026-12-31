@@ -5,10 +5,26 @@ import (
 	"fmt"
 )
 
-// FindProfileSummary は、ユーザーの氏名・氏名カナ・個人情報・住所と、プロフィールの登録が
-// 完了しているかを返します。認可は行いません。呼び出し元が認証済みのユーザーの userID を渡します。
-// ユーザーが存在しない場合は、gorm.ErrRecordNotFound を含むエラーを返します。
+// FindProfileSummary は、ユーザーのプロフィールの概要を返します。
+//
+// 概要:
+// 氏名・氏名カナ・個人情報・住所と、プロフィールの登録が完了しているかを返します。
+// 認可は行いません。呼び出し元が認証済みのユーザーの userID を渡します。
 // 住所が見つからない場合は、Address を nil にして返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - accounts: ユーザーの Store
+//   - infos: 個人情報の Store
+//   - addresses: 住所の参照
+//   - userID: ユーザーの識別子
+//
+// 戻り値:
+//   - ProfileSummary: プロフィールの概要
+//   - error: 失敗の内容
+//
+// エラー:
+//   - gorm.ErrRecordNotFound を含むエラー: ユーザーが存在しない
 func FindProfileSummary(
 	ctx context.Context,
 	accounts *ProfileAccountStore,
@@ -53,7 +69,16 @@ func FindProfileSummary(
 	return summary, nil
 }
 
-// findAddress は、住所IDが指定されていれば住所を返します。見つからない場合は nil です。
+// findAddress は、住所IDが指定されていれば住所を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - addresses: 住所の参照
+//   - id: 住所の識別子
+//
+// 戻り値:
+//   - *AddressView: 住所。未指定か見つからない場合は nil
+//   - error: 失敗の内容
 func findAddress(ctx context.Context, addresses AddressDirectory, id *uint) (*AddressView, error) {
 	if id == nil {
 		return nil, nil

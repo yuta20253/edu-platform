@@ -13,7 +13,10 @@ type LooseInt struct {
 	value *big.Int
 }
 
-// Int は、値を返します。未指定の場合は nil です。
+// Int は、値を返します。
+//
+// 戻り値:
+//   - *big.Int: 値。未指定の場合は nil
 func (i LooseInt) Int() *big.Int {
 	if i.value == nil {
 		return nil

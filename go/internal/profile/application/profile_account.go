@@ -35,6 +35,12 @@ type ProfileAccount struct {
 func (ProfileAccount) TableName() string { return "users" }
 
 // ValidateName は、氏名が空白（半角・全角を含む）を除いて空でないことを検証します。
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrNameBlank: 空か空白だけ
 func (a ProfileAccount) ValidateName() error {
 	if isBlank(a.Name) {
 		return ErrNameBlank
@@ -44,9 +50,17 @@ func (a ProfileAccount) ValidateName() error {
 }
 
 // ValidateNameKana は、氏名カナがカタカナ・長音符・中黒・空白だけでできていることを検証します。
-// 空白（ノーブレークスペースなどを含む）だけなら ErrNameKanaBlank、
-// 空文字または使えない文字を含むなら ErrInvalidNameKana を、この順にすべて返します。
+//
+// 概要:
+// 失敗は ErrNameKanaBlank、ErrInvalidNameKana の順にすべて返します。
 // 半角・全角の空白だけなら ErrNameKanaBlank の1件だけです。
+//
+// 戻り値:
+//   - []error: 失敗の一覧
+//
+// エラー:
+//   - ErrNameKanaBlank: 空白（ノーブレークスペースなどを含む）だけ
+//   - ErrInvalidNameKana: 空文字または使えない文字を含む
 func (a ProfileAccount) ValidateNameKana() []error {
 	var errs []error
 
@@ -63,6 +77,12 @@ func (a ProfileAccount) ValidateNameKana() []error {
 }
 
 // ValidateNameKanaLength は、氏名カナが100文字（rune数）以内であることを検証します。
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrNameKanaTooLong: 100文字を超える
 func (a ProfileAccount) ValidateNameKanaLength() error {
 	if utf8.RuneCountInString(a.NameKana) > nameKanaMaxLength {
 		return ErrNameKanaTooLong
@@ -72,12 +92,26 @@ func (a ProfileAccount) ValidateNameKanaLength() error {
 }
 
 // isBlank は、s が空、または空白だけかを返します。
+//
+// 引数:
+//   - s: 文字列
+//
+// 戻り値:
+//   - bool: 空か空白だけなら真
 func isBlank(s string) bool {
 	return strings.TrimFunc(s, unicode.IsSpace) == ""
 }
 
 // isNameKanaRune は、氏名カナに使える文字かを返します。
+//
+// 概要:
 // カタカナ・長音符・中黒・ASCIIの空白文字・全角空白です（ノーブレークスペースなどは含みません）。
+//
+// 引数:
+//   - r: 文字
+//
+// 戻り値:
+//   - bool: 使えるなら真
 func isNameKanaRune(r rune) bool {
 	switch r {
 	case 'ー', '・', '\u3000', ' ', '\t', '\n', '\v', '\f', '\r':
