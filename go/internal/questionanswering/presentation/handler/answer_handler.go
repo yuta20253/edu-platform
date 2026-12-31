@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -121,17 +120,3 @@ func bindAnswer(c *gin.Context) (request.AnswerRequest, error) {
 
 	return req, nil
 }
-
-// errMalformedBody は、リクエストボディが読めない場合の422のエラーです。
-type errMalformedBody struct{ cause error }
-
-func (errMalformedBody) Error() string { return "リクエストの形式が正しくありません" }
-
-// StatusCode は422を返します。
-func (errMalformedBody) StatusCode() int { return http.StatusUnprocessableEntity }
-
-// LogLevel は slog.LevelInfo を返します。
-func (errMalformedBody) LogLevel() slog.Level { return slog.LevelInfo }
-
-// Unwrap は、読み込みに失敗した原因を返します。
-func (e errMalformedBody) Unwrap() error { return e.cause }
