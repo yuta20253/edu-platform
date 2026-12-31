@@ -69,8 +69,8 @@ func (u *CreateAnswerUseCase) Execute(
 		return dto.AnswerResult{}, err
 	}
 
-	// 解答は保存済みのため、加算の失敗は利用者に返さない
-	if err := u.counter.Increment(ctx, cmd.UserID); err != nil {
+	// 解答は保存済みのため、切断されても加算し、加算の失敗は利用者に返さない
+	if err := u.counter.Increment(context.WithoutCancel(ctx), cmd.UserID); err != nil {
 		u.logger.ErrorContext(ctx, "当日の解答件数の加算に失敗しました",
 			"user_id", cmd.UserID, "error", err)
 	}
