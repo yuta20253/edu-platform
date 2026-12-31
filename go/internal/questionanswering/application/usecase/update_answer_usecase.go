@@ -93,11 +93,3 @@ func (u *UpdateAnswerUseCase) reanswer(
 		cmd.ExplanationViewed, answeredAt,
 	)
 }
-
-func toAnswerResult(j valueobject.Judgement) dto.AnswerResult {
-	return dto.AnswerResult{
-		SelectedAnswer: j.SelectedAnswer(),
-		CorrectAnswer:  j.CorrectAnswer(),
-		IsCorrect:      j.IsCorrect(),
-	}
-}
