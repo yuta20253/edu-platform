@@ -60,6 +60,9 @@ func NewDueDate(raw string) (DueDate, error) {
 }
 
 // IsZero は、未設定かを返します。
+//
+// 戻り値:
+//   - bool: 未設定なら真
 func (d DueDate) IsZero() bool { return d.value == nil }
 
 // String は YYYY/MM/DD 形式の文字列を返します。未設定は空文字列です。
@@ -71,7 +74,10 @@ func (d DueDate) String() string {
 	return d.value.Format("2006/01/02")
 }
 
-// Ptr は、日付（UTC の0時）を返します。未設定は nil です。
+// Ptr は、日付（UTC の0時）を返します。
+//
+// 戻り値:
+//   - *time.Time: 日付。未設定は nil
 func (d DueDate) Ptr() *time.Time {
 	if d.value == nil {
 		return nil
@@ -82,17 +88,38 @@ func (d DueDate) Ptr() *time.Time {
 	return &v
 }
 
-// Before は、other より前の日かを返します。どちらかが未設定の場合は false です。
+// Before は、other より前の日かを返します。
+//
+// 引数:
+//   - other: 比べる日付
+//
+// 戻り値:
+//   - bool: 前なら真。どちらかが未設定の場合は偽
 func (d DueDate) Before(other DueDate) bool {
 	return d.value != nil && other.value != nil && d.value.Before(*other.value)
 }
 
-// After は、other より後の日かを返します。どちらかが未設定の場合は false です。
+// After は、other より後の日かを返します。
+//
+// 引数:
+//   - other: 比べる日付
+//
+// 戻り値:
+//   - bool: 後なら真。どちらかが未設定の場合は偽
 func (d DueDate) After(other DueDate) bool {
 	return d.value != nil && other.value != nil && d.value.After(*other.value)
 }
 
 // Scan は、date 型の列の値（NULL を含む）を読み込みます。
+//
+// 引数:
+//   - src: 列の値
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 型が正しくないエラー: src が time.Time でも nil でもない
 func (d *DueDate) Scan(src any) error {
 	switch v := src.(type) {
 	case nil:
@@ -107,7 +134,11 @@ func (d *DueDate) Scan(src any) error {
 	return nil
 }
 
-// Value は、列に書き込む日付の文字列を返します。未設定は NULL です。
+// Value は、列に書き込む日付の文字列を返します。
+//
+// 戻り値:
+//   - driver.Value: 日付の文字列。未設定は NULL
+//   - error: 失敗の内容
 func (d DueDate) Value() (driver.Value, error) {
 	if d.value == nil {
 		return nil, nil

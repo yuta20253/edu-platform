@@ -27,6 +27,9 @@ var priorityNames = [...]string{
 }
 
 // IsValid は、宣言済みの値かを返します。
+//
+// 戻り値:
+//   - bool: 宣言済みなら真
 func (p Priority) IsValid() bool {
 	return p >= PriorityVeryLow && p <= PriorityVeryHigh
 }
@@ -41,7 +44,16 @@ func (p Priority) String() string {
 }
 
 // ParsePriority は、優先度の名前か、数字だけの文字列を Priority にします。
-// それ以外は ErrPriorityRequired です。
+//
+// 引数:
+//   - raw: 優先度の文字列
+//
+// 戻り値:
+//   - Priority: 優先度
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrPriorityRequired: それ以外の文字列
 func ParsePriority(raw string) (Priority, error) {
 	// ParseUint は符号や空白を受け付けないため、数字だけの文字列が通る
 	if n, err := strconv.ParseUint(raw, 10, 8); err == nil {

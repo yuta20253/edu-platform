@@ -12,6 +12,14 @@ import (
 )
 
 // CreateTask は、タスクと単元の紐づけを作成します（POST /api/v1/student/tasks）。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 400: task が無いか、本文の形式が正しくない
+//   - 401: current user が無い
+//   - 422: 入力の検証に失敗した
 func (h *TaskHandler) CreateTask(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {
@@ -39,7 +47,18 @@ func (h *TaskHandler) CreateTask(c *gin.Context) {
 }
 
 // UpdateTask は、タスクを更新します（PATCH /api/v1/student/tasks/:id）。
+//
+// 概要:
 // 存在しないタスクは、本文が不正でも404にします。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 400: task が無いか、本文の形式が正しくない
+//   - 401: current user が無い
+//   - 404: タスクが無いか、他のユーザーのものである
+//   - 422: 入力の検証に失敗した
 func (h *TaskHandler) UpdateTask(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {
@@ -75,7 +94,21 @@ func (h *TaskHandler) UpdateTask(c *gin.Context) {
 	c.JSON(http.StatusOK, response.MessageResponse{Message: "タスクが更新されました。"})
 }
 
-// create は、入力をすべて検証してから、タスクと紐づけを1つのトランザクションで作成します。
+// create は、入力をすべて検証してから、タスクと紐づけを作成します。
+//
+// 概要:
+// 作成は1つのトランザクションで行います。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - body: 作成の入力
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - *ValidationError: 入力の検証に失敗した
 func (h *TaskHandler) create(
 	ctx context.Context, userID uint, body *request.CreateTaskBody,
 ) error {
@@ -112,8 +145,22 @@ func (h *TaskHandler) create(
 	})
 }
 
-// update は、入力をすべて検証してから、タスクと紐づけを1つのトランザクションで更新します。
-// unit_ids が渡されていない場合、紐づけは変更しません。
+// update は、入力をすべて検証してから、タスクと紐づけを更新します。
+//
+// 概要:
+// 更新は1つのトランザクションで行います。unit_ids が渡されていない場合、紐づけは変更しません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - task: 更新するタスク
+//   - body: 更新の入力
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - *ValidationError: 入力の検証に失敗した
 func (h *TaskHandler) update(
 	ctx context.Context, userID uint, task *application.Task, body *request.UpdateTaskBody,
 ) error {

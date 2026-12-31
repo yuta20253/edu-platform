@@ -27,12 +27,24 @@ func (s TaskStatus) String() string {
 }
 
 // IsValid は、宣言済みの値かを返します。
+//
+// 戻り値:
+//   - bool: 宣言済みなら真
 func (s TaskStatus) IsValid() bool {
 	return s >= TaskStatusNotStarted && s <= TaskStatusCompleted
 }
 
 // ParseTaskStatus は、状態の名前を TaskStatus にします。
-// 未知の名前は ErrInvalidTaskStatus です。
+//
+// 引数:
+//   - raw: 状態の名前
+//
+// 戻り値:
+//   - TaskStatus: 状態
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrInvalidTaskStatus: 未知の名前
 func ParseTaskStatus(raw string) (TaskStatus, error) {
 	for s := TaskStatusNotStarted; s <= TaskStatusCompleted; s++ {
 		if s.String() == raw {

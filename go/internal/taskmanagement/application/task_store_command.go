@@ -9,6 +9,13 @@ import (
 )
 
 // Create は、タスクを未着手、見積時間0で作成します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - task: 作成するタスク
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (s *TaskStore) Create(ctx context.Context, task *Task) error {
 	estimatedTime := 0
 	task.Status = TaskStatusNotStarted
@@ -21,7 +28,17 @@ func (s *TaskStore) Create(ctx context.Context, task *Task) error {
 	return nil
 }
 
-// Update は、task の識別子のタスクの title・content・priority・due_date・memo を更新します。
+// Update は、task の識別子のタスクを更新します。
+//
+// 概要:
+// title・content・priority・due_date・memo を更新します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - task: 更新後の値を持つタスク
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (s *TaskStore) Update(ctx context.Context, task *Task) error {
 	// Select で列を指定して、memo が nil のときも NULL を書き込む
 	err := gormtx.DBFromContext(ctx, s.db).Model(&Task{}).Where("id = ?", task.ID).
@@ -33,7 +50,19 @@ func (s *TaskStore) Update(ctx context.Context, task *Task) error {
 	return nil
 }
 
-// UpdateStatus は、タスクの status・completed_at を更新します。updated_at も更新します。
+// UpdateStatus は、タスクの status・completed_at を更新します。
+//
+// 概要:
+// updated_at も更新します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: タスクの識別子
+//   - status: 更新後の状態
+//   - completedAt: 完了日時
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (s *TaskStore) UpdateStatus(
 	ctx context.Context, id uint, status TaskStatus, completedAt *time.Time,
 ) error {

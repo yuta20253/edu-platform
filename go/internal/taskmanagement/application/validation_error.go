@@ -36,6 +36,9 @@ func (e *ValidationError) StatusCode() int { return http.StatusUnprocessableEnti
 func (e *ValidationError) LogLevel() slog.Level { return slog.LevelInfo }
 
 // Messages は、レスポンスの errors 配列に入れるメッセージを返します。
+//
+// 戻り値:
+//   - []string: メッセージの一覧
 func (e *ValidationError) Messages() []string {
 	messages := make([]string, 0, len(e.errs))
 	for _, err := range e.errs {
@@ -58,4 +61,7 @@ func (e *BadRequestError) StatusCode() int { return http.StatusBadRequest }
 func (e *BadRequestError) LogLevel() slog.Level { return slog.LevelInfo }
 
 // Messages は、レスポンスの errors 配列に入れるメッセージを返します。
+//
+// 戻り値:
+//   - []string: メッセージの一覧
 func (e *BadRequestError) Messages() []string { return []string{e.message} }

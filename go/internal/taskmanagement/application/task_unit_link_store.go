@@ -20,6 +20,14 @@ func NewTaskUnitLinkStore(db *gorm.DB) *TaskUnitLinkStore {
 }
 
 // FindUnitIDsByTaskID は、タスクに紐づく単元の識別子を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - taskID: タスクの識別子
+//
+// 戻り値:
+//   - UnitIDSet: 単元の識別子の集合
+//   - error: 失敗の内容
 func (s *TaskUnitLinkStore) FindUnitIDsByTaskID(
 	ctx context.Context, taskID uint,
 ) (UnitIDSet, error) {
@@ -33,7 +41,18 @@ func (s *TaskUnitLinkStore) FindUnitIDsByTaskID(
 	return NewUnitIDSet(ids), nil
 }
 
-// Add は、タスクに単元を紐づけます。unitIDs が空の場合は何もしません。
+// Add は、タスクに単元を紐づけます。
+//
+// 概要:
+// unitIDs が空の場合は何もしません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - taskID: タスクの識別子
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (s *TaskUnitLinkStore) Add(ctx context.Context, taskID uint, unitIDs UnitIDSet) error {
 	if len(unitIDs) == 0 {
 		return nil
@@ -50,7 +69,18 @@ func (s *TaskUnitLinkStore) Add(ctx context.Context, taskID uint, unitIDs UnitID
 	return nil
 }
 
-// Remove は、タスクから単元の紐づきを削除します。unitIDs が空の場合は何もしません。
+// Remove は、タスクから単元の紐づきを削除します。
+//
+// 概要:
+// unitIDs が空の場合は何もしません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - taskID: タスクの識別子
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (s *TaskUnitLinkStore) Remove(ctx context.Context, taskID uint, unitIDs UnitIDSet) error {
 	if len(unitIDs) == 0 {
 		return nil
