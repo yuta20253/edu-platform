@@ -27,7 +27,15 @@ func (e *appError) LogLevel() slog.Level { return slog.LevelInfo }
 func (e *appError) Unwrap() error { return e.cause }
 
 // toAppError は、タスクか単元が無いエラーを404のApplication Errorにします。
+//
+// 概要:
 // それ以外はそのまま返します。
+//
+// 引数:
+//   - err: 変換するエラー
+//
+// 戻り値:
+//   - error: 失敗の内容
 func toAppError(err error) error {
 	for _, target := range []error{domain.ErrTaskNotFound, domain.ErrUnitNotFound} {
 		if errors.Is(err, target) {
@@ -39,7 +47,15 @@ func toAppError(err error) error {
 }
 
 // toAnswerTargetError は、解答の対象が正しくないエラーを422のApplication Errorにします。
+//
+// 概要:
 // それ以外はそのまま返します。
+//
+// 引数:
+//   - err: 変換するエラー
+//
+// 戻り値:
+//   - error: 失敗の内容
 func toAnswerTargetError(err error) error {
 	switch {
 	case errors.Is(err, domain.ErrTaskNotFound):
@@ -73,6 +89,9 @@ func (e *inputError) LogLevel() slog.Level { return slog.LevelInfo }
 func (e *inputError) Unwrap() []error { return e.errs }
 
 // Messages は、失敗のメッセージを検証の順に返します。
+//
+// 戻り値:
+//   - []string: 失敗のメッセージの一覧
 func (e *inputError) Messages() []string {
 	messages := make([]string, 0, len(e.errs))
 	for _, err := range e.errs {

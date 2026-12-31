@@ -17,7 +17,24 @@ type validatedAnswer struct {
 	choice application.AnswerUpdateTargetRef
 }
 
-// validateAnswer は、解答の登録・更新の入力を検証します。失敗はすべてまとめて返します。
+// validateAnswer は、解答の登録・更新の入力を検証します。
+//
+// 概要:
+// 失敗はすべてまとめて返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - questions: 問題の参照先
+//   - questionID: 問題の識別子
+//   - questionChoiceID: 選択肢の識別子
+//   - timeSpentSec: 解答にかかった秒数。未指定は nil
+//
+// 戻り値:
+//   - validatedAnswer: 検証した値
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 422: 入力の不足、解答時間の範囲外、選択肢が対象外
 func validateAnswer(
 	ctx context.Context, questions application.QuestionDirectory,
 	questionID, questionChoiceID uint, timeSpentSec *int,
@@ -50,6 +67,12 @@ func validateAnswer(
 }
 
 // toAnswerResult は、判定の結果を登録・更新の出力にします。
+//
+// 引数:
+//   - j: 判定の結果
+//
+// 戻り値:
+//   - dto.AnswerResult: 登録・更新の出力
 func toAnswerResult(j valueobject.Judgement) dto.AnswerResult {
 	return dto.AnswerResult{
 		SelectedAnswer: j.SelectedAnswer(),

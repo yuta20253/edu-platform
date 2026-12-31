@@ -44,8 +44,22 @@ func NewSubmitTaskUseCase(
 	}
 }
 
-// Execute は、解答の状況からタスクの状態を判定し、タスクの更新と目標の再評価を
-// 1つのトランザクションで行います。
+// Execute は、解答の状況からタスクの状態を判定し、タスクと目標を更新します。
+//
+// 概要:
+// タスクの更新と目標の再評価を1つのトランザクションで行います。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cmd: 利用者と対象、解答の内容
+//
+// 戻り値:
+//   - dto.SubmissionResult: 判定したタスクの状態
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 404 / ErrTaskNotFound: タスクが無い
+//   - 404 / ErrGoalNotFound: 目標が無い
 func (u *SubmitTaskUseCase) Execute(
 	ctx context.Context, cmd dto.SubmitTaskCommand,
 ) (dto.SubmissionResult, error) {
@@ -81,6 +95,15 @@ func (u *SubmitTaskUseCase) Execute(
 }
 
 // decide は、対象の問題数と解答済みの件数から、タスクのあるべき状態を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cmd: 利用者と対象、解答の内容
+//   - alreadyCompleted: タスクが完了済みか
+//
+// 戻り値:
+//   - valueobject.TaskProgress: タスクのあるべき状態
+//   - error: 失敗の内容
 func (u *SubmitTaskUseCase) decide(
 	ctx context.Context, cmd dto.SubmitTaskCommand, alreadyCompleted bool,
 ) (valueobject.TaskProgress, error) {
@@ -101,6 +124,12 @@ func (u *SubmitTaskUseCase) decide(
 }
 
 // goalNotFound は、目標が無いことを表す404のApplication Errorを返します。
+//
+// 引数:
+//   - cause: 原因のエラー
+//
+// 戻り値:
+//   - error: 失敗の内容
 func goalNotFound(cause error) error {
 	return &appError{
 		message: domain.ErrGoalNotFound.Error(), status: http.StatusNotFound, cause: cause,

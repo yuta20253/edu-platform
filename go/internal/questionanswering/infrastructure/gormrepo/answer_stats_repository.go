@@ -27,6 +27,14 @@ func NewAnswerStatsRepository(db *gorm.DB) repository.AnswerStatsRepository {
 }
 
 // CountAnswers は、利用者の全期間の解答数・正答数を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - repository.AnswerCountStats: 解答数・正答数
+//   - error: 失敗の内容
 func (r *answerStatsRepository) CountAnswers(
 	ctx context.Context, userID uint,
 ) (repository.AnswerCountStats, error) {
@@ -37,6 +45,14 @@ func (r *answerStatsRepository) CountAnswers(
 }
 
 // CountAnswersForUsers は、複数の利用者の解答数・正答数の合計を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userIDs: 利用者の識別子の一覧
+//
+// 戻り値:
+//   - repository.AnswerCountStats: 解答数・正答数の合計
+//   - error: 失敗の内容
 func (r *answerStatsRepository) CountAnswersForUsers(
 	ctx context.Context, userIDs []uint,
 ) (repository.AnswerCountStats, error) {
@@ -50,6 +66,14 @@ func (r *answerStatsRepository) CountAnswersForUsers(
 }
 
 // AggregateAnswersByUnit は、利用者の解答数・正答数をコースと単元の組ごとに返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - []repository.UnitAnswerStats: コースと単元の組ごとの解答数・正答数
+//   - error: 失敗の内容
 func (r *answerStatsRepository) AggregateAnswersByUnit(
 	ctx context.Context, userID uint,
 ) ([]repository.UnitAnswerStats, error) {
@@ -62,6 +86,19 @@ func (r *answerStatsRepository) AggregateAnswersByUnit(
 }
 
 // AggregateAnswersByCourse は、利用者の指定期間の解答数・正答数をコースごとに返します。
+//
+// 概要:
+// from から to は日本時間の暦日で、両端の日を含みます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - from: 期間の開始日
+//   - to: 期間の終了日
+//
+// 戻り値:
+//   - []repository.CourseAnswerStats: コースごとの解答数・正答数
+//   - error: 失敗の内容
 func (r *answerStatsRepository) AggregateAnswersByCourse(
 	ctx context.Context, userID uint, from, to time.Time,
 ) ([]repository.CourseAnswerStats, error) {
@@ -75,6 +112,14 @@ func (r *answerStatsRepository) AggregateAnswersByCourse(
 }
 
 // AggregateAnswersByUserForCourse は、コースの解答数・正答数を利用者ごとに返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - courseID: コースの識別子
+//
+// 戻り値:
+//   - []repository.UserAnswerStats: 利用者ごとの解答数・正答数
+//   - error: 失敗の内容
 func (r *answerStatsRepository) AggregateAnswersByUserForCourse(
 	ctx context.Context, courseID uint,
 ) ([]repository.UserAnswerStats, error) {
@@ -82,6 +127,14 @@ func (r *answerStatsRepository) AggregateAnswersByUserForCourse(
 }
 
 // AggregateAnswersByUserForUnit は、単元の解答数・正答数を利用者ごとに返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitID: 単元の識別子
+//
+// 戻り値:
+//   - []repository.UserAnswerStats: 利用者ごとの解答数・正答数
+//   - error: 失敗の内容
 func (r *answerStatsRepository) AggregateAnswersByUserForUnit(
 	ctx context.Context, unitID uint,
 ) ([]repository.UserAnswerStats, error) {
@@ -93,6 +146,13 @@ func (r *answerStatsRepository) histories(ctx context.Context) *gorm.DB {
 }
 
 // scanStats は、query の結果を dest に読み込みます。
+//
+// 引数:
+//   - query: 集計の問い合わせ
+//   - dest: 読み込み先
+//
+// 戻り値:
+//   - error: 失敗の内容
 func scanStats(query *gorm.DB, dest any) error {
 	if err := query.Scan(dest).Error; err != nil {
 		return fmt.Errorf("解答の集計に失敗しました: %w", err)
@@ -102,7 +162,17 @@ func scanStats(query *gorm.DB, dest any) error {
 }
 
 // japanDayRange は、from の日の始まりから to の日の終わりの直後までを返します。
+//
+// 概要:
 // from と to は、年月日が日本時間の暦日を表します。
+//
+// 引数:
+//   - from: 期間の開始日
+//   - to: 期間の終了日
+//
+// 戻り値:
+//   - time.Time: 期間の始まり（UTC）
+//   - time.Time: 期間の終わりの直後（UTC）
 func japanDayRange(from, to time.Time) (start, end time.Time) {
 	y, m, d := from.Date()
 	start = time.Date(y, m, d, 0, 0, 0, 0, japanStandardTime).UTC()

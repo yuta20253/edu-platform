@@ -78,7 +78,11 @@ func NewContext(
 }
 
 // RegisterRoutes は、question-answering のエンドポイントを rg（/api/v1のグループ）へ登録します。
-// auth は認証Middleware、requireStudent は student ロールの確認Middlewareです。
+//
+// 引数:
+//   - rg: 登録先のグループ
+//   - auth: 認証Middleware
+//   - requireStudent: student ロールの確認Middleware
 func (c *Context) RegisterRoutes(
 	rg *gin.RouterGroup,
 	auth gin.HandlerFunc,
@@ -88,13 +92,34 @@ func (c *Context) RegisterRoutes(
 }
 
 // FindTodayAnswerCount は、利用者の当日の解答件数を返します。
+//
+// 概要:
 // 利用者の確認は呼び出し側が行います。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - int: 当日の解答件数
+//   - error: 失敗の内容
 func (c *Context) FindTodayAnswerCount(ctx context.Context, userID uint) (int, error) {
 	return c.todayCounter.Find(ctx, userID)
 }
 
 // FindStartedUnitIDs は、利用者がタスクで解答した単元の識別子を昇順で返します。
+//
+// 概要:
 // 所有者の確認は呼び出し側が行います。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - taskID: タスクの識別子
+//
+// 戻り値:
+//   - []uint: 単元の識別子の一覧
+//   - error: 失敗の内容
 func (c *Context) FindStartedUnitIDs(
 	ctx context.Context, userID, taskID uint,
 ) ([]uint, error) {

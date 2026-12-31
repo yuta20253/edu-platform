@@ -21,6 +21,14 @@ func NewUnitQuestionCountDirectory(
 }
 
 // CountQuestions は、unitIDs の単元に属する問題の件数を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitIDs: 単元の識別子の一覧
+//
+// 戻り値:
+//   - int: 問題の件数
+//   - error: 失敗の内容
 func (d *UnitQuestionCountDirectory) CountQuestions(
 	ctx context.Context, unitIDs valueobject.UnitIDSet,
 ) (int, error) {

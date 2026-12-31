@@ -19,7 +19,20 @@ func NewTaskStatusUpdater(tasks *taskmanagement.Context) *TaskStatusUpdater {
 }
 
 // UpdateTaskStatus は、タスクの状態を progress にします。
+//
+// 概要:
 // 呼び出し側のトランザクションがある場合は、それに参加します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - taskID: タスクの識別子
+//   - progress: タスクの状態
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrTaskNotFound: タスクが無い
 func (u *TaskStatusUpdater) UpdateTaskStatus(
 	ctx context.Context, taskID uint, progress valueobject.TaskProgress,
 ) error {

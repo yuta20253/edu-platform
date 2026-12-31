@@ -22,7 +22,10 @@ func NewQuestionIDSet(ids []uint) QuestionIDSet {
 	return set
 }
 
-// Slice は、識別子を昇順で返します。空の場合は空のスライスです。
+// Slice は、識別子を昇順で返します。
+//
+// 戻り値:
+//   - []uint: 識別子の一覧。空の場合は空のスライス
 func (s QuestionIDSet) Slice() []uint { return sortedIDs(s) }
 
 // NewUnitIDSet は、ids を重複なく持つ UnitIDSet を返します。
@@ -35,7 +38,10 @@ func NewUnitIDSet(ids []uint) UnitIDSet {
 	return set
 }
 
-// Slice は、識別子を昇順で返します。空の場合は空のスライスです。
+// Slice は、識別子を昇順で返します。
+//
+// 戻り値:
+//   - []uint: 識別子の一覧。空の場合は空のスライス
 func (s UnitIDSet) Slice() []uint { return sortedIDs(s) }
 
 func sortedIDs(set map[uint]struct{}) []uint {

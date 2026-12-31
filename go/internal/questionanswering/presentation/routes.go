@@ -16,8 +16,15 @@ type Handlers struct {
 }
 
 // RegisterRoutes は、question-answering のエンドポイントを rg（/api/v1のグループ）へ登録します。
-// auth は認証Middleware、requireStudent は student ロールの確認Middlewareで、
-// どちらも全ルートに適用します。
+//
+// 概要:
+// どちらのMiddlewareも全ルートに適用します。
+//
+// 引数:
+//   - rg: 登録先のグループ
+//   - auth: 認証Middleware
+//   - requireStudent: student ロールの確認Middleware
+//   - h: 各エンドポイントのハンドラ
 func RegisterRoutes(
 	rg *gin.RouterGroup,
 	auth gin.HandlerFunc,

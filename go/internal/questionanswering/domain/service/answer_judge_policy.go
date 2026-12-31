@@ -16,7 +16,17 @@ type AnswerJudgePolicy struct{}
 func NewAnswerJudgePolicy() *AnswerJudgePolicy { return &AnswerJudgePolicy{} }
 
 // JudgeAnswer は、選択した選択肢の番号と問題の正解を比べます。
-// 正解が整数でなければ domain.ErrInvalidCorrectAnswer です。
+//
+// 引数:
+//   - selectedChoiceNumber: 選択した選択肢の番号
+//   - correctAnswer: 問題の正解
+//
+// 戻り値:
+//   - valueobject.Judgement: 判定の結果
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrInvalidCorrectAnswer: 正解が整数でない
 func (p *AnswerJudgePolicy) JudgeAnswer(
 	selectedChoiceNumber int, correctAnswer string,
 ) (valueobject.Judgement, error) {

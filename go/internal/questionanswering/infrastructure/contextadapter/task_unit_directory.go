@@ -23,6 +23,19 @@ func NewTaskUnitDirectory(tasks *taskmanagement.Context) *TaskUnitDirectory {
 }
 
 // VerifyTaskUnit は、タスクが利用者のもので、単元が紐づいていることを確かめます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - taskID: タスクの識別子
+//   - unitID: 単元の識別子
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrTaskNotFound: タスクが無い
+//   - ErrUnitNotFound: 単元が紐づいていない
 func (d *TaskUnitDirectory) VerifyTaskUnit(
 	ctx context.Context, taskID, unitID, userID uint,
 ) error {
@@ -30,6 +43,18 @@ func (d *TaskUnitDirectory) VerifyTaskUnit(
 }
 
 // FindTask は、利用者のタスクの情報を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - taskID: タスクの識別子
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - application.TaskRef: タスクの情報
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrTaskNotFound: タスクが無い
 func (d *TaskUnitDirectory) FindTask(
 	ctx context.Context, taskID, userID uint,
 ) (application.TaskRef, error) {
@@ -42,6 +67,14 @@ func (d *TaskUnitDirectory) FindTask(
 }
 
 // FindTaskUnitIDs は、タスクに紐づく単元の識別子の集合を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - taskID: タスクの識別子
+//
+// 戻り値:
+//   - valueobject.UnitIDSet: 単元の識別子の集合
+//   - error: 失敗の内容
 func (d *TaskUnitDirectory) FindTaskUnitIDs(
 	ctx context.Context, taskID uint,
 ) (valueobject.UnitIDSet, error) {
@@ -54,6 +87,12 @@ func (d *TaskUnitDirectory) FindTaskUnitIDs(
 }
 
 // taskError は、task-management のエラーを本Contextのエラーにします。
+//
+// 引数:
+//   - err: 変換するエラー
+//
+// 戻り値:
+//   - error: 失敗の内容
 func taskError(err error) error {
 	switch {
 	case err == nil:
