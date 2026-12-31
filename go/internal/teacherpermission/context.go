@@ -85,7 +85,8 @@ func (c *Context) RegisterRoutes(
 //   - userID: 教員の識別子
 //
 // 戻り値:
-//   - *uint: 担当学年の識別子。all_grades、または権限レコードが無い場合は nil
+//   - *uint: 担当学年の識別子。all_grades、権限レコードが無い、ユーザーが見つからない、
+//     または担当学年が未設定の場合は nil
 //   - error: 失敗の内容
 func (c *Context) FindGradeRestriction(ctx context.Context, userID uint) (*uint, error) {
 	scope, err := c.permissions.FindGradeScopeByTeacherID(ctx, userID)

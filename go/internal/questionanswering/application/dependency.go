@@ -197,5 +197,8 @@ type GoalStatusReevaluator interface {
 	//
 	// 戻り値:
 	//   - error: 失敗の内容
+	//
+	// エラー:
+	//   - ErrGoalNotFound: 目標が無い
 	ReevaluateGoalStatus(ctx context.Context, goalID uint) error
 }

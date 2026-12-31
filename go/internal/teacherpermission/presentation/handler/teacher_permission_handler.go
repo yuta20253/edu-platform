@@ -102,7 +102,8 @@ func (h *TeacherPermissionHandler) Show(c *gin.Context) {
 //   - 400: 本文がJSONとして読めない、またはキーが無い
 //   - 401: current user が無い
 //   - 403: 操作者に他教員を管理する権限が無い
-//   - 404: 対象の教員が見つからない（id が1以上の整数でない場合を含む）
+//   - 404: 対象の教員が見つからない（id が1以上の整数でない場合を含む）、
+//     または対象に権限レコードが無い
 //   - 409: 版が現在の値と一致しない
 //   - 422: lock_version の指定や項目の誤り、自己更新、最後の有効な教員の更新
 func (h *TeacherPermissionHandler) Update(c *gin.Context) {
