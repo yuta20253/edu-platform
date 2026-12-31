@@ -82,24 +82,24 @@ func (u *CreateAnswerUseCase) Execute(
 func (u *CreateAnswerUseCase) newHistory(
 	ctx context.Context, cmd dto.CreateAnswerCommand, timeSpent valueobject.TimeSpentSec,
 ) (*entity.QuestionHistory, valueobject.Judgement, error) {
-	var none valueobject.Judgement
+	var emptyJudgement valueobject.Judgement
 	err := u.taskUnits.VerifyTaskUnit(ctx, cmd.TaskID, cmd.UnitID, cmd.UserID)
 	if err != nil {
-		return nil, none, toAnswerTargetError(err)
+		return nil, emptyJudgement, toAnswerTargetError(err)
 	}
 	target, err := u.questions.FindQuestionForAnswer(
 		ctx, cmd.UnitID, cmd.QuestionID, cmd.QuestionChoiceID)
 	if err != nil {
-		return nil, none, toAnswerTargetError(err)
+		return nil, emptyJudgement, toAnswerTargetError(err)
 	}
 	judgement, err := u.judge.Judge(target.SelectedChoiceNumber, target.CorrectAnswer)
 	if err != nil {
-		return nil, none, fmt.Errorf("正誤の判定に失敗しました(question_id=%d): %w",
+		return nil, emptyJudgement, fmt.Errorf("正誤の判定に失敗しました(question_id=%d): %w",
 			cmd.QuestionID, err)
 	}
 	answeredAt, err := valueobject.NewAnsweredAt(u.clock())
 	if err != nil {
-		return nil, none, err
+		return nil, emptyJudgement, err
 	}
 	history, err := entity.NewQuestionHistory(
 		cmd.UserID, cmd.TaskID, target.CourseID, cmd.UnitID, cmd.QuestionID,

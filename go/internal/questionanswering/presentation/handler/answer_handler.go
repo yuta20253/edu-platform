@@ -24,7 +24,8 @@ type AnswerHandler struct {
 
 // NewAnswerHandler は AnswerHandler を返します。
 func NewAnswerHandler(
-	create *usecase.CreateAnswerUseCase, update *usecase.UpdateAnswerUseCase,
+	create *usecase.CreateAnswerUseCase,
+	update *usecase.UpdateAnswerUseCase,
 ) *AnswerHandler {
 	return &AnswerHandler{createUsecase: create, updateUsecase: update}
 }
