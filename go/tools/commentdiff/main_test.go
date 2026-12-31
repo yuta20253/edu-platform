@@ -38,6 +38,16 @@ func TestCompare(t *testing.T) {
 		},
 	}
 
+	// 間にトークンを挟まない移動は、行末か単独の行かで見分ける
+	t.Run("行末のディレクティブを単独の行へ移動", func(t *testing.T) {
+		before := "package a\n\nvar x = []int{\n\t1, //nolint:mnd\n\t2,\n}\n"
+		after := "package a\n\nvar x = []int{\n\t1,\n\t//nolint:mnd\n\t2,\n}\n"
+
+		if err := compare([]byte(before), []byte(after)); err == nil {
+			t.Error("compare() error = nil, wantErr true")
+		}
+	})
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := compare([]byte(base), []byte(tt.changed))
