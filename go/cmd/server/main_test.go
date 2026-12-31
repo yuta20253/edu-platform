@@ -1687,9 +1687,14 @@ func assertUnitRoutes(t *testing.T) {
 		}
 	}
 	slices.Sort(got)
+	const unit = studentTasksPath + "/:id/units/:unit_id"
 	want := []string{
 		"GET " + studentCoursesPath,
-		"GET " + studentTasksPath + "/:id/units/:unit_id",
+		"GET " + unit,
+		"GET " + unit + "/confirmation",
+		"GET " + unit + "/questions",
+		"PATCH " + unit + "/answers/update",
+		"POST " + unit + "/answers",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("routes = %v, want %v", got, want)
