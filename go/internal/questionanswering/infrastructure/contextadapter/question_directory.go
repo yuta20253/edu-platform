@@ -66,6 +66,18 @@ func (d *QuestionDirectory) FindQuestionForAnswerUpdate(
 	}, nil
 }
 
+// FindChoiceNumbers は、選択肢の識別子ごとの番号を返します。
+func (d *QuestionDirectory) FindChoiceNumbers(
+	ctx context.Context, questionChoiceIDs []uint,
+) (map[uint]*int, error) {
+	numbers, err := d.curriculum.FindChoiceNumbers(ctx, questionChoiceIDs)
+	if err != nil {
+		return nil, questionError(err)
+	}
+
+	return numbers, nil
+}
+
 func toQuestionRef(q curriculum.QuestionInfo) application.QuestionRef {
 	hints := make([]application.QuestionHintRef, 0, len(q.Hints))
 	for _, h := range q.Hints {

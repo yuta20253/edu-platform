@@ -53,6 +53,17 @@ func TestContextPublicOperations(t *testing.T) {
 	t.Run("エラーをルートから判定できる", testPublicErrors)
 }
 
+func TestContext_FindChoiceNumbers(t *testing.T) {
+	f := newFixture(t)
+
+	t.Run("番号を返す", func(t *testing.T) {
+		got, err := f.ctx.FindChoiceNumbers(t.Context(), []uint{f.choice})
+		if err != nil || len(got) != 1 || got[f.choice] == nil || *got[f.choice] != 1 {
+			t.Errorf("FindChoiceNumbers() = %v, %v", got, err)
+		}
+	})
+}
+
 func testUnitOperations(t *testing.T) {
 	f := newFixture(t)
 

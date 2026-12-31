@@ -71,6 +71,14 @@ func (c *Context) FindQuestionForAnswerUpdate(
 	return c.svc.FindQuestionForAnswerUpdate(ctx, questionID, questionChoiceID)
 }
 
+// FindChoiceNumbers は、選択肢の識別子ごとの番号を返します。論理削除した選択肢も含みます。
+// 番号の無い選択肢の値は nil です。
+func (c *Context) FindChoiceNumbers(
+	ctx context.Context, questionChoiceIDs []uint,
+) (map[uint]*int, error) {
+	return c.svc.FindChoiceNumbers(ctx, questionChoiceIDs)
+}
+
 // CountAllQuestions は、論理削除されていない問題の総数を返します。
 func (c *Context) CountAllQuestions(ctx context.Context) (int, error) {
 	return c.svc.CountAllQuestions(ctx)

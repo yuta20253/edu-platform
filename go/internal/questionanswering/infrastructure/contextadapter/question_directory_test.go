@@ -1,7 +1,9 @@
 package contextadapter_test
 
 import (
+	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -81,6 +83,27 @@ func TestQuestionDirectory(t *testing.T) {
 		got, err := directory.FindUnitQuestions(t.Context(), e.unitID)
 		if err != nil || len(got) != 0 {
 			t.Errorf("FindUnitQuestions() = %+v, %v, want 空", got, err)
+		}
+	})
+}
+
+func TestQuestionDirectory_FindChoiceNumbers(t *testing.T) {
+	e := newEnv(t)
+	directory := contextadapter.NewQuestionDirectory(curriculum.NewContext(e.tx, nil))
+	_, choiceID := e.question(t, e.unitID)
+
+	t.Run("委譲する", func(t *testing.T) {
+		got, err := directory.FindChoiceNumbers(t.Context(), []uint{choiceID})
+		if err != nil || len(got) != 1 || got[choiceID] == nil || *got[choiceID] != 3 {
+			t.Errorf("FindChoiceNumbers() = %v, %v", got, err)
+		}
+	})
+
+	t.Run("失敗を返す", func(t *testing.T) {
+		_, err := directory.FindChoiceNumbers(canceled(), []uint{choiceID})
+		if !errors.Is(err, context.Canceled) ||
+			!strings.HasPrefix(err.Error(), "問題の参照に失敗しました") {
+			t.Errorf("FindChoiceNumbers() error = %v, want ラップした context.Canceled", err)
 		}
 	})
 }

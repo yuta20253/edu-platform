@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/yuta20253/edu-platform/go/internal/curriculum/application"
+	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
 )
 
 // questionFixture は、first の単元に、有効な問題と削除済みの問題を持つデータです。
@@ -90,6 +91,34 @@ func TestFindUnitQuestions(t *testing.T) {
 	})
 }
 
+func TestFindChoiceNumbers(t *testing.T) {
+	f := newQuestionFixture(t)
+
+	t.Run("削除済みも含めて番号を返す", func(t *testing.T) {
+		got, err := f.svc.FindChoiceNumbers(t.Context(), []uint{f.choice, f.deletedChoice})
+		if err != nil || len(got) != 2 || got[f.choice] == nil || *got[f.choice] != 1 ||
+			got[f.deletedChoice] == nil || *got[f.deletedChoice] != 2 {
+			t.Errorf("FindChoiceNumbers() = %v, %v", got, err)
+		}
+	})
+
+	t.Run("空なら空のマップ", func(t *testing.T) {
+		got, err := f.svc.FindChoiceNumbers(t.Context(), []uint{})
+		if err != nil || got == nil || len(got) != 0 {
+			t.Errorf("FindChoiceNumbers() = %#v, %v, want 空のマップ", got, err)
+		}
+	})
+
+	t.Run("番号が無ければnil", func(t *testing.T) {
+		id := insert(t, f.tx, testdb.QuestionChoices, map[string]any{"question_id": f.question})
+
+		got, err := f.svc.FindChoiceNumbers(t.Context(), []uint{id})
+		if number, ok := got[id]; err != nil || !ok || number != nil {
+			t.Errorf("FindChoiceNumbers() = %v, %v, want 値がnil", got, err)
+		}
+	})
+}
+
 // answerCase は、解答の確認が失敗する組み合わせです。
 type answerCase struct {
 	name                   string
@@ -168,8 +197,9 @@ func TestQuestionDirectoryError(t *testing.T) {
 	_, listErr := svc.FindUnitQuestions(t.Context(), 1)
 	_, answerErr := svc.FindQuestionForAnswer(t.Context(), 1, 1, 1)
 	_, updateErr := svc.FindQuestionForAnswerUpdate(t.Context(), 1, 1)
+	_, numberErr := svc.FindChoiceNumbers(t.Context(), []uint{1})
 
-	for _, err := range []error{listErr, answerErr, updateErr} {
+	for _, err := range []error{listErr, answerErr, updateErr, numberErr} {
 		if !errors.Is(err, want) || errors.Is(err, application.ErrAnswerChoiceNotFound) {
 			t.Errorf("error = %v, want %v", err, want)
 		}

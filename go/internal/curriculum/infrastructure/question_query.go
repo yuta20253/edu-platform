@@ -59,6 +59,27 @@ func FindQuestionChoice(
 	return row, found, nil
 }
 
+// FindQuestionChoicesByIDs は、選択肢の識別子ごとの番号を返します。論理削除済みも返します。
+// 番号の無い選択肢の値は nil です。ids が空なら問い合わせず、空のマップを返します。
+func FindQuestionChoicesByIDs(
+	ctx context.Context, db *gorm.DB, ids []uint,
+) (map[uint]*int, error) {
+	numbers := make(map[uint]*int, len(ids))
+	if len(ids) == 0 {
+		return numbers, nil
+	}
+
+	var rows []QuestionChoiceRow
+	if err := gormtx.DBFromContext(ctx, db).Where("id IN ?", ids).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("選択肢の番号の取得に失敗しました: %w", err)
+	}
+	for _, r := range rows {
+		numbers[r.ID] = r.ChoiceNumber
+	}
+
+	return numbers, nil
+}
+
 // FindQuestionInUnit は、単元に属する論理削除されていない問題の、コースの識別子と正解を返します。
 func FindQuestionInUnit(
 	ctx context.Context, db *gorm.DB, unitID, questionID uint,

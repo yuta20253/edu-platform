@@ -79,6 +79,9 @@ type QuestionDirectory interface {
 	FindQuestionForAnswerUpdate(
 		ctx context.Context, questionID, questionChoiceID uint,
 	) (AnswerUpdateTargetRef, error)
+	// FindChoiceNumbers は、選択肢の識別子ごとの番号を返します。論理削除した選択肢も含みます。
+	// 番号の無い選択肢の値は nil です。
+	FindChoiceNumbers(ctx context.Context, questionChoiceIDs []uint) (map[uint]*int, error)
 }
 
 // UnitQuestionCountDirectory は、学習内容の問題数への参照です。
