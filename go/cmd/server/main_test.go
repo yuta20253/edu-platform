@@ -733,6 +733,11 @@ func TestServer_Routes(t *testing.T) {
 		"GET /api/v1/student/tasks/:id/units/:unit_id",
 		"GET /api/v1/student/draft_tasks/:id",
 		"POST /api/v1/student/draft_tasks",
+		"GET /api/v1/student/tasks/:id/units/:unit_id/questions",
+		"GET /api/v1/student/tasks/:id/units/:unit_id/confirmation",
+		"POST /api/v1/student/tasks/:id/units/:unit_id/answers",
+		"PATCH /api/v1/student/tasks/:id/units/:unit_id/answers/update",
+		"PATCH /api/v1/student/tasks/:id/submission",
 	})
 }
 
