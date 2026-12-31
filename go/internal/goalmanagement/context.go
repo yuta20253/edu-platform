@@ -54,8 +54,12 @@ func NewContext(db *gorm.DB, tasks TaskDirectory, curriculumContext *curriculum.
 	}
 }
 
-// RegisterRoutes は、goal-management のエンドポイントを rg（/api/v1のグループ）へ登録します。
-// auth は認証Middleware、requireStudent は student ロールの確認Middlewareです。
+// RegisterRoutes は、goal-management のエンドポイントを登録します。
+//
+// 引数:
+//   - rg: /api/v1のグループ
+//   - auth: 認証Middleware
+//   - requireStudent: student ロールの確認Middleware
 func (c *Context) RegisterRoutes(
 	rg *gin.RouterGroup,
 	auth gin.HandlerFunc,
@@ -64,14 +68,40 @@ func (c *Context) RegisterRoutes(
 	presentation.RegisterRoutes(rg, auth, requireStudent, c.goalHandler)
 }
 
-// ReevaluateGoalStatus は、目標の状態を再評価し、変わる場合は更新して、再評価後の状態を返します。
-// 所有者では絞り込まないため、認可は呼び出し側が行います。
+// ReevaluateGoalStatus は、目標の状態を再評価し、再評価後の状態を返します。
+//
+// 概要:
+// 状態が変わる場合は更新します。所有者では絞り込まないため、認可は呼び出し側が行います。
 // 呼び出し側のトランザクションがある場合は、それに参加します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - goalID: 目標の識別子
+//
+// 戻り値:
+//   - GoalStatus: 再評価後の状態
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrGoalNotFound: 目標が無い
 func (c *Context) ReevaluateGoalStatus(ctx context.Context, goalID uint) (GoalStatus, error) {
 	return c.reevaluator.ReevaluateGoalStatus(ctx, goalID)
 }
 
-// FindGoalsInPeriod は、期限日が from から to までの目標を返します。両端の日を含みます。
+// FindGoalsInPeriod は、期限日が from から to までの目標を返します。
+//
+// 概要:
+// 両端の日を含みます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - from: 期間の最初の日
+//   - to: 期間の最後の日
+//
+// 戻り値:
+//   - []GoalSchedule: 目標の一覧
+//   - error: 失敗の内容
 func (c *Context) FindGoalsInPeriod(
 	ctx context.Context, userID uint, from, to time.Time,
 ) ([]GoalSchedule, error) {
@@ -92,7 +122,19 @@ func (c *Context) FindGoalsInPeriod(
 }
 
 // FindUserGoal は、userID が持つ目標の参照を返します。
+//
+// 概要:
 // 目標が無い、削除済み、他のユーザーのものである場合は、found が偽でエラーにしません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - goalID: 目標の識別子
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - GoalRef: 目標の参照
+//   - bool: 見つかれば真
+//   - error: 失敗の内容
 func (c *Context) FindUserGoal(
 	ctx context.Context, goalID, userID uint,
 ) (ref GoalRef, found bool, err error) {

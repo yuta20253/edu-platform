@@ -18,7 +18,18 @@ func NewUnitDirectory(curriculumContext *curriculum.Context) application.UnitDir
 	return unitDirectory{curriculumContext: curriculumContext}
 }
 
-// FindUnitsByIDs は、unitIDs の単元の情報を返します。unitIDs が空の場合は問い合わせません。
+// FindUnitsByIDs は、unitIDs の単元の情報を返します。
+//
+// 概要:
+// unitIDs が空の場合は問い合わせません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - []application.UnitRef: 単元の情報
+//   - error: 失敗の内容
 func (d unitDirectory) FindUnitsByIDs(
 	ctx context.Context, unitIDs []uint,
 ) ([]application.UnitRef, error) {

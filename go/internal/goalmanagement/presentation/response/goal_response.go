@@ -135,7 +135,13 @@ func newTaskRefResponse(
 	}
 }
 
-// formatDate は、t の日付を返します。nil の場合は nil です。
+// formatDate は、t の日付を返します。
+//
+// 引数:
+//   - t: 日時
+//
+// 戻り値:
+//   - *string: 日付の文字列。t が nil の場合は nil
 func formatDate(t *time.Time) *string {
 	if t == nil {
 		return nil

@@ -23,6 +23,9 @@ func (e *requestError) StatusCode() int { return e.status }
 func (e *requestError) LogLevel() slog.Level { return slog.LevelInfo }
 
 // Messages は、レスポンスの errors 配列に入れるメッセージを返します。
+//
+// 戻り値:
+//   - []string: メッセージの一覧
 func (e *requestError) Messages() []string { return e.messages }
 
 func newRequestError(status int, messages ...string) *requestError {
@@ -40,7 +43,19 @@ var (
 )
 
 // toAppError は、goal-management のエラーを、ステータスを持つエラーにします。
+//
+// 概要:
 // それ以外のエラーはそのまま返し、500にします。
+//
+// 引数:
+//   - err: 変換するエラー
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 404: err が ErrGoalNotFound
+//   - 422: err が ErrGoalHasActiveTasks
 func toAppError(err error) error {
 	switch {
 	case errors.Is(err, application.ErrGoalNotFound):

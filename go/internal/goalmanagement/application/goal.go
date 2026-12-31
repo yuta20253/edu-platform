@@ -42,7 +42,18 @@ type GoalSchedule struct {
 	Status  string
 }
 
-// Validate は、項目を検証します。失敗はすべてまとめて返します。
+// Validate は、目標の項目を検証します。
+//
+// 概要:
+// 失敗はすべて errors.Join でまとめて返します。
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrTitleRequired: タイトルが空か空白のみ
+//   - ErrDueDateRequired: 期限日が未設定
+//   - ErrInvalidGoalStatus: 状態が許容値の範囲外
 func (g *Goal) Validate() error {
 	var errs []error
 	if strings.TrimSpace(g.Title) == "" {
@@ -59,7 +70,15 @@ func (g *Goal) Validate() error {
 }
 
 // CanDelete は、削除してよいかを判定します。
-// 未着手でないタスクがある場合は ErrGoalHasActiveTasks です。
+//
+// 引数:
+//   - taskStatuses: 紐づくタスクの状態
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrGoalHasActiveTasks: 未着手でないタスクがある
 func (g Goal) CanDelete(taskStatuses TaskStatusSet) error {
 	started := func(s string) bool { return s != taskStatusNotStarted }
 	if slices.ContainsFunc(taskStatuses, started) {
@@ -70,11 +89,20 @@ func (g Goal) CanDelete(taskStatuses TaskStatusSet) error {
 }
 
 // DecideStatus は、紐づくタスクの状態から、あるべき状態を返します。
+//
+// 引数:
+//   - taskStatuses: 紐づくタスクの状態
+//
+// 戻り値:
+//   - GoalStatus: あるべき状態
 func (g Goal) DecideStatus(taskStatuses TaskStatusSet) GoalStatus {
 	return NewGoalStatusPolicy().Decide(taskStatuses)
 }
 
 // ApplyStatus は、状態を反映します。
+//
+// 引数:
+//   - s: 反映する状態
 func (g *Goal) ApplyStatus(s GoalStatus) {
 	g.Status = s
 }

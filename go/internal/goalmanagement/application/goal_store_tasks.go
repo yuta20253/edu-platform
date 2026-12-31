@@ -7,6 +7,14 @@ import (
 )
 
 // attachTasks は、目標に紐づくタスクをまとめて取得し、目標ごとに分けて返します。
+//
+// 引数:
+//   - db: DB接続
+//   - goals: 目標の一覧
+//
+// 戻り値:
+//   - []GoalWithTasks: 目標とタスクの一覧
+//   - error: 失敗の内容
 func attachTasks(db *gorm.DB, goals []Goal) ([]GoalWithTasks, error) {
 	result := make([]GoalWithTasks, 0, len(goals))
 	if len(goals) == 0 {
@@ -38,7 +46,17 @@ func attachTasks(db *gorm.DB, goals []Goal) ([]GoalWithTasks, error) {
 	return result, nil
 }
 
-// attachUnitIDs は、タスクに紐づく単元の識別子を task_units から1回で取得して詰めます。
+// attachUnitIDs は、タスクに紐づく単元の識別子を詰めます。
+//
+// 概要:
+// task_units から1回で取得します。
+//
+// 引数:
+//   - db: DB接続
+//   - tasks: 単元の識別子を詰めるタスク
+//
+// 戻り値:
+//   - error: 失敗の内容
 func attachUnitIDs(db *gorm.DB, tasks []TaskRef) error {
 	if len(tasks) == 0 {
 		return nil
