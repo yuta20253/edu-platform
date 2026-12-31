@@ -11,25 +11,25 @@ import (
 
 // ListQuestionsUseCase は、タスクの単元の問題の一覧を、解答済みかとあわせて返します。
 type ListQuestionsUseCase struct {
-	tasks     application.TaskUnitDirectory
+	taskUnits application.TaskUnitDirectory
 	questions application.QuestionDirectory
 	histories repository.QuestionHistoryRepository
 }
 
 // NewListQuestionsUseCase は ListQuestionsUseCase を返します。
 func NewListQuestionsUseCase(
-	tasks application.TaskUnitDirectory,
+	taskUnits application.TaskUnitDirectory,
 	questions application.QuestionDirectory,
 	histories repository.QuestionHistoryRepository,
 ) *ListQuestionsUseCase {
-	return &ListQuestionsUseCase{tasks: tasks, questions: questions, histories: histories}
+	return &ListQuestionsUseCase{taskUnits: taskUnits, questions: questions, histories: histories}
 }
 
 // Execute は、問題の一覧を返します。問題が無い場合は空のスライスです。
 func (u *ListQuestionsUseCase) Execute(
 	ctx context.Context, q dto.ListQuestionsQuery,
 ) ([]dto.QuestionListItem, error) {
-	if err := u.tasks.VerifyTaskUnit(ctx, q.TaskID, q.UnitID, q.UserID); err != nil {
+	if err := u.taskUnits.VerifyTaskUnit(ctx, q.TaskID, q.UnitID, q.UserID); err != nil {
 		return nil, toAppError(err)
 	}
 
@@ -42,13 +42,13 @@ func (u *ListQuestionsUseCase) Execute(
 		return nil, fmt.Errorf("解答済みの問題の取得に失敗しました: %w", err)
 	}
 
-	items := make([]dto.QuestionListItem, 0, len(questions))
+	questionItems := make([]dto.QuestionListItem, 0, len(questions))
 	for _, question := range questions {
 		_, done := answered[question.ID]
-		items = append(items, toQuestionListItem(question, done))
+		questionItems = append(questionItems, toQuestionListItem(question, done))
 	}
 
-	return items, nil
+	return questionItems, nil
 }
 
 func toQuestionListItem(q application.QuestionRef, answered bool) dto.QuestionListItem {

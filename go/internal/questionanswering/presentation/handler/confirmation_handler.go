@@ -50,7 +50,7 @@ func (h *ConfirmationHandler) ShowConfirmation(c *gin.Context) {
 	if isContainer {
 		inputErr = errAnsweredQuestionIDsMissing{}
 	}
-	items, err := h.usecase.Execute(ctx, dto.ShowConfirmationQuery{
+	confirmationItems, err := h.usecase.Execute(ctx, dto.ShowConfirmationQuery{
 		UserID:              user.AccountID,
 		TaskID:              parseID(c.Param("id")),
 		UnitID:              parseID(c.Param("unit_id")),
@@ -63,7 +63,7 @@ func (h *ConfirmationHandler) ShowConfirmation(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, response.NewConfirmationResponse(items))
+	c.JSON(http.StatusOK, response.NewConfirmationResponse(confirmationItems))
 }
 
 // parseQuestionIDs は、カンマ区切りの識別子を読みます。0になる要素は捨てます。
@@ -80,7 +80,7 @@ func parseQuestionIDs(raw string) valueobject.QuestionIDSet {
 
 // answeredQuestionIDsValue は、クエリから answered_question_ids の文字列と、
 // 配列やハッシュの形が残ったかを返します。
-// 解釈はRails（Rack）に合わせ、出現順に意味があるため url.Values を使いません。
+// 出現順で解釈が変わるため、順序を保てない url.Values は使いません。
 //   - 同じキーは後の値が残ります。「=」の無いキーは値なしです。
 //   - 値（空文字を含む）の後に配列やハッシュの形が来る場合は、型の衝突のエラーです。
 //   - 「=」の無い「[]」は、値のある指定の後でなければ読み飛ばします。

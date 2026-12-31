@@ -18,25 +18,25 @@ const (
 
 // ShowConfirmationUseCase は、タスクの単元の問題を、解答履歴と突き合わせて返します。
 type ShowConfirmationUseCase struct {
-	tasks     application.TaskUnitDirectory
+	taskUnits application.TaskUnitDirectory
 	questions application.QuestionDirectory
 	histories repository.QuestionHistoryRepository
 }
 
 // NewShowConfirmationUseCase は ShowConfirmationUseCase を返します。
 func NewShowConfirmationUseCase(
-	tasks application.TaskUnitDirectory,
+	taskUnits application.TaskUnitDirectory,
 	questions application.QuestionDirectory,
 	histories repository.QuestionHistoryRepository,
 ) *ShowConfirmationUseCase {
-	return &ShowConfirmationUseCase{tasks: tasks, questions: questions, histories: histories}
+	return &ShowConfirmationUseCase{taskUnits: taskUnits, questions: questions, histories: histories}
 }
 
 // Execute は、単元のすべての問題の解答の状況を返します。
 func (u *ShowConfirmationUseCase) Execute(
 	ctx context.Context, q dto.ShowConfirmationQuery,
 ) ([]dto.ConfirmationItem, error) {
-	if err := u.tasks.VerifyTaskUnit(ctx, q.TaskID, q.UnitID, q.UserID); err != nil {
+	if err := u.taskUnits.VerifyTaskUnit(ctx, q.TaskID, q.UnitID, q.UserID); err != nil {
 		return nil, toAppError(err)
 	}
 	if q.InputError != nil {
@@ -56,12 +56,13 @@ func (u *ShowConfirmationUseCase) Execute(
 		return nil, err
 	}
 
-	items := make([]dto.ConfirmationItem, 0, len(questions))
+	confirmationItems := make([]dto.ConfirmationItem, 0, len(questions))
 	for _, question := range questions {
-		items = append(items, toConfirmationItem(question, histories[question.ID], numbers))
+		confirmationItems = append(
+			confirmationItems, toConfirmationItem(question, histories[question.ID], numbers))
 	}
 
-	return items, nil
+	return confirmationItems, nil
 }
 
 // findHistories は、指定された問題の解答履歴を、問題の識別子で引けるマップで返します。

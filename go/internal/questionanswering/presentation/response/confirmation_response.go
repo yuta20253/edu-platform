@@ -14,9 +14,9 @@ type ConfirmationResponse struct {
 }
 
 // NewConfirmationResponse は、解答確認のレスポンスを返します。0件の場合は空の配列です。
-func NewConfirmationResponse(items []dto.ConfirmationItem) []ConfirmationResponse {
-	responses := make([]ConfirmationResponse, 0, len(items))
-	for _, item := range items {
+func NewConfirmationResponse(confirmationItems []dto.ConfirmationItem) []ConfirmationResponse {
+	responses := make([]ConfirmationResponse, 0, len(confirmationItems))
+	for _, item := range confirmationItems {
 		responses = append(responses, ConfirmationResponse(item))
 	}
 

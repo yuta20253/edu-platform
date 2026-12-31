@@ -33,7 +33,7 @@ func (h *QuestionHandler) ListQuestions(c *gin.Context) {
 		return
 	}
 
-	items, err := h.usecase.Execute(ctx, dto.ListQuestionsQuery{
+	questionItems, err := h.usecase.Execute(ctx, dto.ListQuestionsQuery{
 		UserID: user.AccountID,
 		TaskID: parseID(c.Param("id")),
 		UnitID: parseID(c.Param("unit_id")),
@@ -44,5 +44,5 @@ func (h *QuestionHandler) ListQuestions(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, response.NewQuestionListResponse(items))
+	c.JSON(http.StatusOK, response.NewQuestionListResponse(questionItems))
 }

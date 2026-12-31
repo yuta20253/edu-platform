@@ -31,9 +31,9 @@ type QuestionChoiceResponse struct {
 }
 
 // NewQuestionListResponse は、問題の一覧のレスポンスを返します。0件の場合は空の配列です。
-func NewQuestionListResponse(items []dto.QuestionListItem) []QuestionResponse {
-	responses := make([]QuestionResponse, 0, len(items))
-	for _, item := range items {
+func NewQuestionListResponse(questionItems []dto.QuestionListItem) []QuestionResponse {
+	responses := make([]QuestionResponse, 0, len(questionItems))
+	for _, item := range questionItems {
 		hints := make([]QuestionHintResponse, 0, len(item.Hints))
 		for _, h := range item.Hints {
 			hints = append(hints, QuestionHintResponse(h))
