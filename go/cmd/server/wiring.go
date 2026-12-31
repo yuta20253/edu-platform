@@ -83,7 +83,7 @@ func assemble(
 		db, goalManagementCtx, newTaskUnitDirectory(curriculumCtx), startedUnits,
 	)
 	startedUnits.questionAnsweringContext = questionanswering.NewContext(
-		db, redisClient, time.Now, taskManagementCtx, curriculumCtx, goalManagementCtx,
+		db, logger, redisClient, time.Now, taskManagementCtx, curriculumCtx, goalManagementCtx,
 	)
 	taskDirectory.taskContext = taskManagementCtx
 	taskUnits.taskContext = taskManagementCtx
