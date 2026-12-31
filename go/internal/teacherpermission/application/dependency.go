@@ -9,17 +9,45 @@ import "context"
 // UserDirectory は user Context が公開する参照操作のうち、本Contextが利用するものです。
 // 教員の有効状態・ロール・所属校は user Context が正として管理します。
 type UserDirectory interface {
-	// GetUserAttributes は指定したユーザーの基本属性を取得します。
+	// GetUserAttributes は、指定したユーザーの基本属性を取得します。
+	//
+	// 概要:
 	// 無効化済みのユーザーも返り、無効化状態は属性として含まれます。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - userIDs: ユーザーの識別子の一覧
+	//
+	// 戻り値:
+	//   - []UserAttributes: ユーザーの基本属性の一覧
+	//   - error: 失敗の内容
 	GetUserAttributes(ctx context.Context, userIDs []uint) ([]UserAttributes, error)
 
 	// CountActiveTeachers は、除外対象を除いた同校の有効な教員の人数を返します。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - highSchoolID: 高校の識別子
+	//   - excludeUserID: 数えないユーザーの識別子
+	//
+	// 戻り値:
+	//   - int: 有効な教員の人数
+	//   - error: 失敗の内容
 	CountActiveTeachers(ctx context.Context, highSchoolID, excludeUserID uint) (int, error)
 }
 
 // GradeDirectory は master-data が管理する学年を参照します。一覧の current_user.grade に使います。
 type GradeDirectory interface {
-	// FindGradeByID は指定した学年を返します。存在しない場合は found が false です。
+	// FindGradeByID は、指定した学年を返します。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - id: 学年の識別子
+	//
+	// 戻り値:
+	//   - GradeSummary: 学年
+	//   - bool: 存在しない場合は偽
+	//   - error: 失敗の内容
 	FindGradeByID(ctx context.Context, id uint) (grade GradeSummary, found bool, err error)
 }
 

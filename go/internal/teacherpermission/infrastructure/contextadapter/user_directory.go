@@ -28,6 +28,14 @@ func NewUserDirectory(finder userFinder) application.UserDirectory {
 }
 
 // GetUserAttributes は、user Context の属性を本Contextの型へ変換して返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userIDs: ユーザーの識別子の一覧
+//
+// 戻り値:
+//   - []application.UserAttributes: ユーザーの基本属性の一覧
+//   - error: 失敗の内容
 func (d *userDirectory) GetUserAttributes(
 	ctx context.Context,
 	userIDs []uint,
@@ -54,6 +62,15 @@ func (d *userDirectory) GetUserAttributes(
 }
 
 // CountActiveTeachers は、同校の有効な教員のうち excludeUserID を除いた人数を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - highSchoolID: 高校の識別子
+//   - excludeUserID: 数えないユーザーの識別子
+//
+// 戻り値:
+//   - int: 有効な教員の人数
+//   - error: 失敗の内容
 func (d *userDirectory) CountActiveTeachers(
 	ctx context.Context,
 	highSchoolID, excludeUserID uint,

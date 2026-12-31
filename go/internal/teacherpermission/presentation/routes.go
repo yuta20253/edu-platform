@@ -8,8 +8,15 @@ import (
 )
 
 // RegisterRoutes は、/teacher/permissions の3エンドポイントを rg（/api/v1のグループ）へ登録します。
-// auth は認証Middleware、requireTeacher は teacher ロールの確認Middlewareで、
-// どちらも全ルートに適用します。
+//
+// 概要:
+// どちらのMiddlewareも全ルートに適用します。
+//
+// 引数:
+//   - rg: 登録先のグループ
+//   - auth: 認証Middleware
+//   - requireTeacher: teacher ロールの確認Middleware
+//   - h: 教員の権限のハンドラ
 func RegisterRoutes(
 	rg *gin.RouterGroup,
 	auth gin.HandlerFunc,

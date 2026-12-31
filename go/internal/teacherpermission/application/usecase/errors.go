@@ -57,8 +57,16 @@ var conversions = []conversion{
 }
 
 // toAppError は、err をApplication Errorにします。
+//
+// 概要:
 // 既にApplication Errorならそのまま、Domain Error は対応するApplication Errorへ、
 // それ以外は内部エラー（500）にします。
+//
+// 引数:
+//   - err: 変換するエラー
+//
+// 戻り値:
+//   - error: 失敗の内容
 func toAppError(err error) error {
 	if err == nil {
 		return nil

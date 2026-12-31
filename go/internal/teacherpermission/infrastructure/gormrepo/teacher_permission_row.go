@@ -33,6 +33,13 @@ const teacherRowColumns = "users.id AS user_id, users.name, users.name_kana, " +
 	"teacher_permissions.lock_version"
 
 // toRecord は、結合した1行を TeacherPermissionRecord へ変換します。
+//
+// 引数:
+//   - row: 教員と権限を結合した行
+//
+// 戻り値:
+//   - repository.TeacherPermissionRecord: 教員と権限の記録。権限レコードが無ければ Permission は nil
+//   - error: 失敗の内容
 func toRecord(row teacherRow) (repository.TeacherPermissionRecord, error) {
 	record := repository.TeacherPermissionRecord{
 		TeacherID:       row.UserID,
@@ -55,6 +62,13 @@ func toRecord(row teacherRow) (repository.TeacherPermissionRecord, error) {
 }
 
 // toEntity は、権限レコードのある行を entity.TeacherPermission へ変換します。
+//
+// 引数:
+//   - row: 教員と権限を結合した行
+//
+// 戻り値:
+//   - *entity.TeacherPermission: 教員の権限
+//   - error: 失敗の内容
 func toEntity(row teacherRow) (*entity.TeacherPermission, error) {
 	column := 0
 	if row.GradeScope != nil {

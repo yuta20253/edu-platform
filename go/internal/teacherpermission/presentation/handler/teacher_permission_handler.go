@@ -30,7 +30,15 @@ func NewTeacherPermissionHandler(
 }
 
 // List は、同校の教員の権限一覧を返します（GET /api/v1/teacher/permissions）。
+//
+// 概要:
 // page・per_page が不正な場合は、エラーにせず既定値で処理します。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
 func (h *TeacherPermissionHandler) List(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {
@@ -54,6 +62,13 @@ func (h *TeacherPermissionHandler) List(c *gin.Context) {
 }
 
 // Show は、同校の教員1人の権限詳細を返します（GET /api/v1/teacher/permissions/:id）。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
+//   - 404: 対象の教員が見つからない（id が1以上の整数でない場合を含む）
 func (h *TeacherPermissionHandler) Show(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {
@@ -79,6 +94,17 @@ func (h *TeacherPermissionHandler) Show(c *gin.Context) {
 }
 
 // Update は、同校の教員1人の権限を更新します（PATCH /api/v1/teacher/permissions/:id）。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 400: 本文がJSONとして読めない、またはキーが無い
+//   - 401: current user が無い
+//   - 403: 操作者に他教員を管理する権限が無い
+//   - 404: 対象の教員が見つからない（id が1以上の整数でない場合を含む）
+//   - 409: 版が現在の値と一致しない
+//   - 422: lock_version の指定や項目の誤り、自己更新、最後の有効な教員の更新
 func (h *TeacherPermissionHandler) Update(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {

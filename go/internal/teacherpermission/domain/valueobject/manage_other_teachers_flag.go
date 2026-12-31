@@ -12,6 +12,9 @@ func NewManageOtherTeachersFlag(raw bool) ManageOtherTeachersFlag {
 }
 
 // CanManage は、他の教員を管理できるかを返します。
+//
+// 戻り値:
+//   - bool: 管理できれば真
 func (f ManageOtherTeachersFlag) CanManage() bool {
 	return f.value
 }

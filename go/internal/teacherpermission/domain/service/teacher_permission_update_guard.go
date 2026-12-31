@@ -26,8 +26,18 @@ type Operator struct {
 type TeacherPermissionUpdateGuard struct{}
 
 // AuthorizeOperator は、操作者が更新してよい権限者かを判定します。
-// 教師で、権限レコードが無い、または他教員管理権限が無い場合は ErrPermissionDenied です。
+//
+// 概要:
 // 管理者は判定しません。
+//
+// 引数:
+//   - operator: 操作者
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrPermissionDenied: 教師で、権限レコードが無い、または他教員管理権限が無い
 func (g TeacherPermissionUpdateGuard) AuthorizeOperator(operator Operator) error {
 	if operator.Kind == OperatorKindAdmin {
 		return nil
@@ -41,9 +51,23 @@ func (g TeacherPermissionUpdateGuard) AuthorizeOperator(operator Operator) error
 }
 
 // ProtectTarget は、更新対象が保護対象でないかを判定します。
-// 操作者が本人なら ErrSelfUpdateNotAllowed、hasOtherActiveTeacher が偽なら
-// ErrLastActiveTeacherProtected です。管理者は判定しません。
+//
+// 概要:
+// 管理者は判定しません。
 // 教師の権限レコードが無い場合は、AuthorizeOperator を通っていないため ErrPermissionDenied とします。
+//
+// 引数:
+//   - operator: 操作者
+//   - target: 更新対象の権限
+//   - hasOtherActiveTeacher: 対象のほかに有効な教員がいるか
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrPermissionDenied: 教師の操作者に権限レコードが無い
+//   - ErrSelfUpdateNotAllowed: 操作者が本人
+//   - ErrLastActiveTeacherProtected: hasOtherActiveTeacher が偽
 func (g TeacherPermissionUpdateGuard) ProtectTarget(
 	operator Operator,
 	target *entity.TeacherPermission,

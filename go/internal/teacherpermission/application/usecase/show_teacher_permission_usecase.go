@@ -24,8 +24,20 @@ func NewShowTeacherPermissionUseCase(
 }
 
 // Execute は、同校の query.TeacherID の権限詳細を返します。
-// 見つからない（他校・無効化済みを含む）場合は ErrTargetTeacherNotFound です。
+//
+// 概要:
 // 権限レコードが無い教員は、Permission が nil のまま返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - query: 操作者と対象の教員
+//
+// 戻り値:
+//   - dto.ShowTeacherPermissionResult: 教員の権限詳細
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 404 / ErrTargetTeacherNotFound: 対象が見つからない（他校・無効化済みを含む）
 func (u *ShowTeacherPermissionUseCase) Execute(
 	ctx context.Context,
 	query dto.ShowTeacherPermissionQuery,
