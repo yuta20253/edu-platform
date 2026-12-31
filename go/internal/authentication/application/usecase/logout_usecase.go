@@ -13,6 +13,11 @@ const logoutMessage = "ログアウトしました。"
 
 // JTIGenerator はセッション識別子（jti）を生成します。
 type JTIGenerator interface {
+	// Generate は、新しい jti を生成します。
+	//
+	// 戻り値:
+	//   - string: jti
+	//   - error: 失敗の内容
 	Generate() (string, error)
 }
 
@@ -32,7 +37,18 @@ func NewLogoutUseCase(
 	return &LogoutUseCase{accounts: accounts, jtis: jtis, tx: tx}
 }
 
-// Execute は新しい jti を生成し、1つのトランザクションでアカウントの jti を更新します。
+// Execute は、アカウントの jti を更新してログアウトします。
+//
+// 概要:
+// 新しい jti を生成し、1つのトランザクションで更新します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cmd: 対象のアカウント
+//
+// 戻り値:
+//   - dto.LogoutResult: ログアウトの結果
+//   - error: 失敗の内容
 func (u *LogoutUseCase) Execute(
 	ctx context.Context,
 	cmd dto.LogoutCommand,

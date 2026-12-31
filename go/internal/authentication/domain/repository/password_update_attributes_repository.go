@@ -18,5 +18,14 @@ type PasswordUpdateAttributes struct {
 
 // PasswordUpdateAttributesRepository は、パスワード更新時の検証に使う属性を読みます。
 type PasswordUpdateAttributesRepository interface {
+	// FindPasswordUpdateAttributes は、パスワードの更新の検証に使う、アカウントの属性を返します。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - accountID: アカウントの識別子
+	//
+	// 戻り値:
+	//   - PasswordUpdateAttributes: アカウントの属性
+	//   - error: 失敗の内容
 	FindPasswordUpdateAttributes(ctx context.Context, accountID uint) (PasswordUpdateAttributes, error)
 }

@@ -35,6 +35,9 @@ func (g GradeScope) String() string {
 }
 
 // IsAllGrades は、全学年を閲覧できる範囲かを返します。
+//
+// 戻り値:
+//   - bool: 全学年なら真
 func (g GradeScope) IsAllGrades() bool {
 	return g.value == gradeScopeAllGrades
 }

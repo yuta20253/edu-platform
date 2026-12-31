@@ -8,7 +8,17 @@ import (
 )
 
 // FindQuestionLocations は、問題と所属する単元・コースの対応を返します。
+//
+// 概要:
 // 存在しない識別子と、問題・単元・コースのいずれかが論理削除されたものは含みません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - questionIDs: 問題の識別子の集合
+//
+// 戻り値:
+//   - []QuestionLocationInfo: 問題の所属の一覧
+//   - error: 失敗の内容
 func (s *Service) FindQuestionLocations(
 	ctx context.Context, questionIDs []uint,
 ) ([]QuestionLocationInfo, error) {
@@ -26,7 +36,17 @@ func (s *Service) FindQuestionLocations(
 }
 
 // FindCourseAndUnitIDsBySubject は、教科に属するコースと単元の識別子を返します。
-// 論理削除されたものは含みません。該当が無ければ空のスライスです。
+//
+// 概要:
+// 論理削除されたものは含みません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - subjectID: 教科の識別子
+//
+// 戻り値:
+//   - SubjectCurriculumIDs: コースと単元の識別子。該当が無ければ空のスライス
+//   - error: 失敗の内容
 func (s *Service) FindCourseAndUnitIDsBySubject(
 	ctx context.Context, subjectID uint,
 ) (SubjectCurriculumIDs, error) {
@@ -39,6 +59,13 @@ func (s *Service) FindCourseAndUnitIDsBySubject(
 }
 
 // FindContentInventory は、有効な単元の総数と、問題を持つ単元の識別子を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//
+// 戻り値:
+//   - ContentInventory: 単元の総数と、問題を持つ単元の識別子
+//   - error: 失敗の内容
 func (s *Service) FindContentInventory(ctx context.Context) (ContentInventory, error) {
 	total, err := infrastructure.CountActiveUnits(ctx, s.db)
 	if err != nil {

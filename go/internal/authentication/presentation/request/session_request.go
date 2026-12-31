@@ -63,8 +63,13 @@ func (r *LoginRequest) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// rawToString は、JSONの値を文字列にします。文字列はその内容、null・省略は空文字、
-// それ以外は JSON 上の表記です。
+// rawToString は、JSONの値を文字列にします。
+//
+// 引数:
+//   - raw: JSONの値
+//
+// 戻り値:
+//   - string: 文字列はその内容、null・省略は空文字、それ以外は JSON 上の表記
 func rawToString(raw json.RawMessage) string {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || string(trimmed) == "null" {
@@ -86,10 +91,14 @@ type loginValidationError struct {
 }
 
 // Messages は、入力エラーの文言を返します。
+//
+// 戻り値:
+//   - []string: 文言の一覧
 func (e *loginValidationError) Messages() []string { return e.messages }
 
-// Validate は、bindErr（ShouldBindJSON の結果。成功なら nil）と、メールアドレスの形式を検証します。
-// 入力に不備があれば、422のエラーを返します。
+// Validate は、bindErr と、メールアドレスの形式を検証します。
+//
+// 概要:
 // メールアドレスが未入力のときは「入力してください」と「不正です」の両方、
 // 形式が不正なときは「不正です」だけを返します。
 // email・password は、空白（全角空白・タブ・改行を含む）だけの値も未入力として扱います。
@@ -97,6 +106,15 @@ func (e *loginValidationError) Messages() []string { return e.messages }
 // 本文が空（io.EOF）と、最上位がオブジェクトでない場合（配列・文字列など。*json.UnmarshalTypeError）は、
 // 空のリクエストとして、すべて未入力として検証を続けます。
 // JSONとして読めない場合は、バインドのエラーの内容を1件の入力エラーにします。
+//
+// 引数:
+//   - bindErr: ShouldBindJSON の結果。成功なら nil
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 422: 入力に不備がある
 func (r LoginRequest) Validate(bindErr error) error {
 	var (
 		fieldErrs validator.ValidationErrors

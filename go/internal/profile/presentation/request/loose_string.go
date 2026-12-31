@@ -11,7 +11,10 @@ type LooseString struct {
 	value *string
 }
 
-// Ptr は、値を返します。未指定の場合は nil です。
+// Ptr は、値を返します。
+//
+// 戻り値:
+//   - *string: 値。未指定の場合は nil
 func (s LooseString) Ptr() *string { return s.value }
 
 // UnmarshalJSON は、JSONの値を文字列へ変換します。変換できない値でもエラーにしません。

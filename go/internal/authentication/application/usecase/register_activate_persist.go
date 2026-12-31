@@ -15,7 +15,18 @@ import (
 )
 
 // findSelectedHighSchool は、選択された高校を返します。
-// 未指定は ErrRegistrationRequirementNotMet、不存在は ErrHighSchoolNotFound です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - highSchoolID: 高校の識別子
+//
+// 戻り値:
+//   - application.HighSchoolSummary: 高校
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrRegistrationRequirementNotMet: 高校が未指定
+//   - ErrHighSchoolNotFound: 高校が無い
 func (u *RegisterUseCase) findSelectedHighSchool(
 	ctx context.Context,
 	highSchoolID *uint,
@@ -36,8 +47,25 @@ func (u *RegisterUseCase) findSelectedHighSchool(
 	return highSchool, nil
 }
 
-// persistActivation は、仮アカウントの検索から永続化までを1つのトランザクションで行い、
-// 有効化したアカウントと有効化日時を返します。
+// persistActivation は、仮アカウントの検索から永続化までを1つのトランザクションで行います。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - in: 検証済みの登録の入力
+//   - number: 生徒コード
+//   - highSchool: 選択された高校
+//
+// 戻り値:
+//   - *entity.Account: 有効化したアカウント
+//   - time.Time: 有効化日時
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrProvisionalAccountNotFound: 仮アカウントが無い
+//   - ErrStudentNumberSchoolMismatch: 生徒コードと高校が合わない
+//   - ErrProvisionalAccountAlreadyActivated: 有効化済み
+//   - ErrAccountRoleMissing: 仮アカウントにロールが無い
+//   - ErrEmailAlreadyTaken: メールアドレスが使われている
 func (u *RegisterUseCase) persistActivation(
 	ctx context.Context,
 	in registerInput,
@@ -91,7 +119,20 @@ func (u *RegisterUseCase) persistActivation(
 	return account, activatedAt, nil
 }
 
-// result は、トランザクション確定後に、ユーザー情報一式を合成して RegisterResult にします。
+// result は、ユーザー情報一式を合成して RegisterResult にします。
+//
+// 概要:
+// トランザクション確定後に呼びます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - account: 対象のアカウント
+//   - roleName: ロール名
+//   - activated: 仮アカウントの有効化なら真
+//
+// 戻り値:
+//   - dto.RegisterResult: 登録の結果
+//   - error: 失敗の内容
 func (u *RegisterUseCase) result(
 	ctx context.Context,
 	account *entity.Account,

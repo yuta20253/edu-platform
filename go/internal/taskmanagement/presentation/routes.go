@@ -7,9 +7,16 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/taskmanagement/presentation/handler"
 )
 
-// RegisterRoutes は、task-management のエンドポイントを rg（/api/v1のグループ）へ登録します。
-// auth は認証Middleware、requireStudent は student ロールの確認Middlewareで、
-// どちらも全ルートに適用します。
+// RegisterRoutes は、task-management のエンドポイントを登録します。
+//
+// 概要:
+// auth と requireStudent は、どちらも全ルートに適用します。
+//
+// 引数:
+//   - rg: /api/v1のグループ
+//   - auth: 認証Middleware
+//   - requireStudent: student ロールの確認Middleware
+//   - taskHandler: タスクのHandler
 func RegisterRoutes(
 	rg *gin.RouterGroup,
 	auth gin.HandlerFunc,

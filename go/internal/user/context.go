@@ -59,7 +59,17 @@ const (
 // InvitationEmailJobType は招待メール送信ジョブの種別です。main.go がハンドラの登録に使います。
 const InvitationEmailJobType = infrastructure.InvitationEmailJobType
 
-// RoleName は、役割に対応する user_roles.name の整数を返します（application.RoleName の再公開）。
+// RoleName は、役割に対応する user_roles.name の整数を返します。
+//
+// 概要:
+// application.RoleName の再公開です。
+//
+// 引数:
+//   - role: 役割
+//
+// 戻り値:
+//   - int32: user_roles.name の整数
+//   - error: 失敗の内容
 func RoleName(role Role) (int32, error) { return application.RoleName(role) }
 
 // Context は他Contextへ公開する操作の入口です。HTTPのHandlerを持ちません。
@@ -90,18 +100,46 @@ func newMailer(frontendURL string) application.Mailer {
 	return mail.NewInvitationMailer(frontendURL, mail.NopSender{})
 }
 
-// InvitationEmailHandler は招待メール送信ジョブ（種別 user_invitation_email）のハンドラを返します。
+// InvitationEmailHandler は、招待メール送信ジョブ（種別 user_invitation_email）のハンドラを返します。
+//
+// 概要:
 // main.go が jobqueue.HandlerMap へ登録します。
+//
+// 戻り値:
+//   - jobqueue.Handler: ジョブのハンドラ
 func (c *Context) InvitationEmailHandler() jobqueue.Handler {
 	return c.svc.HandleInvitationEmailJob
 }
 
-// GetUserAttributes は指定したユーザーの基本属性を取得します。
+// GetUserAttributes は、指定したユーザーの基本属性を取得します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userIDs: ユーザーの識別子の一覧
+//
+// 戻り値:
+//   - []UserAttributes: ユーザーの基本属性の一覧
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrUserIDsRequired: userIDs が空
 func (c *Context) GetUserAttributes(ctx context.Context, userIDs []uint) ([]UserAttributes, error) {
 	return c.svc.GetUserAttributes(ctx, userIDs)
 }
 
-// FindUserByEmail はメールアドレスに一致するユーザーを1件取得します。
+// FindUserByEmail は、メールアドレスに一致するユーザーを1件取得します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - email: メールアドレス
+//
+// 戻り値:
+//   - UserAttributes: 一致したユーザーの基本属性
+//   - bool: 該当しなければ偽
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrLookupEmailRequired: email が空（空白のみを含む）
 func (c *Context) FindUserByEmail(
 	ctx context.Context,
 	email string,
@@ -109,12 +147,36 @@ func (c *Context) FindUserByEmail(
 	return c.svc.FindUserByEmail(ctx, email)
 }
 
-// SearchUsers は条件に一致するユーザーの一覧を ID 昇順で取得します。
+// SearchUsers は、条件に一致するユーザーの一覧を ID 昇順で取得します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cond: 検索条件
+//
+// 戻り値:
+//   - []UserAttributes: ユーザーの基本属性の一覧
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrDeactivatedScopeRequired: Deactivated が指定されていない
+//   - ErrSearchConditionRequired: 絞り込み条件がいずれも無い
 func (c *Context) SearchUsers(ctx context.Context, cond SearchCondition) ([]UserAttributes, error) {
 	return c.svc.SearchUsers(ctx, cond)
 }
 
-// CountUsers は条件に一致するユーザーの人数を数えます。
+// CountUsers は、条件に一致するユーザーの人数を数えます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cond: 検索条件
+//   - unit: 集計の単位
+//
+// 戻り値:
+//   - []CountResult: 人数の一覧
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrDeactivatedScopeRequired: Deactivated が指定されていない
 func (c *Context) CountUsers(
 	ctx context.Context,
 	cond SearchCondition,
@@ -123,7 +185,18 @@ func (c *Context) CountUsers(
 	return c.svc.CountUsers(ctx, cond, unit)
 }
 
-// CreateStudentAccount は生徒アカウント本体を作成し、招待メールの送信を依頼します。
+// CreateStudentAccount は、生徒アカウント本体を作成し、招待メールの送信を依頼します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - in: 生徒アカウントの入力値
+//
+// 戻り値:
+//   - UserAttributes: 作成したユーザーの基本属性
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ValidationError（422）: 入力の不備、または使用済みのメールアドレス
 func (c *Context) CreateStudentAccount(
 	ctx context.Context,
 	in CreateStudentAccountInput,
@@ -131,7 +204,20 @@ func (c *Context) CreateStudentAccount(
 	return c.svc.CreateStudentAccount(ctx, in)
 }
 
-// CreateTeacherAccount は教員アカウント本体を、指定された初期状態で作成します。
+// CreateTeacherAccount は、教員アカウント本体を、指定された初期状態で作成します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - in: 教員アカウントの入力値と初期状態
+//
+// 戻り値:
+//   - UserAttributes: 作成したユーザーの基本属性
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrPendingInvitationRequired: PendingInvitation が nil
+//   - ErrSendInvitationEmailRequired: SendInvitationEmail が nil
+//   - ValidationError（422）: 入力の不備、または使用済みのメールアドレス
 func (c *Context) CreateTeacherAccount(
 	ctx context.Context,
 	in CreateTeacherAccountInput,
@@ -139,7 +225,18 @@ func (c *Context) CreateTeacherAccount(
 	return c.svc.CreateTeacherAccount(ctx, in)
 }
 
-// CreateAdminAccount は管理者アカウント本体を、招待待ちで作成し招待メールの送信を依頼します。
+// CreateAdminAccount は、管理者アカウント本体を、招待待ちで作成し招待メールの送信を依頼します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - in: メールアドレスと氏名
+//
+// 戻り値:
+//   - UserAttributes: 作成したユーザーの基本属性
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ValidationError（422）: 入力の不備、または使用済みのメールアドレス
 func (c *Context) CreateAdminAccount(
 	ctx context.Context,
 	in CreateAdminAccountInput,
@@ -147,12 +244,33 @@ func (c *Context) CreateAdminAccount(
 	return c.svc.CreateAdminAccount(ctx, in)
 }
 
-// IssueStudentNumber は生徒に一意の生徒番号を割り当てます。
+// IssueStudentNumber は、生徒に一意の生徒番号を割り当てます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - highSchoolID: 高校の識別子
+//
+// 戻り値:
+//   - string: 生徒番号
+//   - error: 失敗の内容
 func (c *Context) IssueStudentNumber(ctx context.Context, highSchoolID uint) (string, error) {
 	return c.svc.IssueStudentNumber(ctx, highSchoolID)
 }
 
-// RequestInvitationEmail は指定したユーザーへ招待メールを送ります。
+// RequestInvitationEmail は、指定したユーザーへ招待メールを送ります。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 送り先のユーザーの識別子
+//   - mode: 送信の方式
+//
+// 戻り値:
+//   - InvitationResult: 送信の結果
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrUserIDRequired: userID が0
+//   - ErrDeliveryModeRequired: mode が未指定
 func (c *Context) RequestInvitationEmail(
 	ctx context.Context,
 	userID uint,

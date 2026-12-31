@@ -12,7 +12,20 @@ import (
 // Redis の障害時にリクエストが長く止まらないように短くします。
 const timeout = 300 * time.Millisecond
 
-// Open は、接続先の URL を解釈してクライアントを返します。接続は最初の操作で行います。
+// Open は、接続先の URL を解釈してクライアントを返します。
+//
+// 概要:
+// 接続は最初の操作で行います。
+//
+// 引数:
+//   - url: 接続先の URL
+//
+// 戻り値:
+//   - *redis.Client: Redisのクライアント
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 接続先を解釈できないエラー: url の形が正しくない
 func Open(url string) (*redis.Client, error) {
 	options, err := redis.ParseURL(url)
 	if err != nil {

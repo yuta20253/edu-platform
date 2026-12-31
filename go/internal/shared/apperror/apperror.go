@@ -22,11 +22,19 @@ type FieldError struct {
 
 // FieldErrorer は AppError に加えて項目ごとのエラー詳細を持つ場合に実装します。
 type FieldErrorer interface {
+	// Fields は、項目ごとのエラー詳細を返します。
+	//
+	// 戻り値:
+	//   - []FieldError: 項目ごとのエラー詳細
 	Fields() []FieldError
 }
 
 // Messages は AppError に加えて複数のメッセージを持つ場合に実装します。
 type Messages interface {
+	// Messages は、レスポンスに返すメッセージの一覧を返します。
+	//
+	// 戻り値:
+	//   - []string: メッセージの一覧
 	Messages() []string
 }
 
@@ -84,5 +92,8 @@ func (e *ValidationError) StatusCode() int { return http.StatusUnprocessableEnti
 // LogLevel は slog.LevelInfo を返します。
 func (e *ValidationError) LogLevel() slog.Level { return slog.LevelInfo }
 
-// Fields は項目ごとのエラー詳細を返します。
+// Fields は、項目ごとのエラー詳細を返します。
+//
+// 戻り値:
+//   - []FieldError: 項目ごとのエラー詳細
 func (e *ValidationError) Fields() []FieldError { return e.fields }

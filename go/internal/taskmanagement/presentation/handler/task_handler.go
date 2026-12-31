@@ -47,7 +47,15 @@ func NewTaskHandler(
 }
 
 // ListTasks は、ログイン中の生徒のタスクの一覧を返します（GET /api/v1/student/tasks）。
+//
+// 概要:
 // status・page・per_page が不正な場合は、エラーにせず既定の扱いにします。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
 func (h *TaskHandler) ListTasks(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {
@@ -92,7 +100,16 @@ func (h *TaskHandler) ListTasks(c *gin.Context) {
 }
 
 // ShowTask は、タスクを返します（GET /api/v1/student/tasks/:id）。
+//
+// 概要:
 // 単元ごとに、学習を開始したかを含めます。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
+//   - 404: タスクが無いか、他のユーザーのものである
 func (h *TaskHandler) ShowTask(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {
@@ -126,6 +143,14 @@ func (h *TaskHandler) ShowTask(c *gin.Context) {
 }
 
 // findUnits は、tasks のすべての単元の情報を、1回の呼び出しで取得します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - tasks: タスクの一覧
+//
+// 戻り値:
+//   - []application.UnitRef: 単元の情報
+//   - error: 失敗の内容
 func (h *TaskHandler) findUnits(
 	ctx context.Context, tasks []application.TaskWithUnits,
 ) ([]application.UnitRef, error) {
@@ -137,7 +162,17 @@ func (h *TaskHandler) findUnits(
 	return h.units.FindUnitsByIDs(ctx, ids)
 }
 
-// currentUser は、current user を取り出します。無い場合は401にして、ok を偽にします。
+// currentUser は、current user を取り出します。
+//
+// 概要:
+// 無い場合は401のエラーを c に登録し、ok を偽にします。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// 戻り値:
+//   - currentuser.User: current user
+//   - bool: 取り出せたら真
 func currentUser(c *gin.Context) (currentuser.User, bool) {
 	user, ok := currentuser.FromContext(c.Request.Context())
 	if !ok {

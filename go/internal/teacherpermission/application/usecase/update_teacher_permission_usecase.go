@@ -39,9 +39,27 @@ type updateInput struct {
 	lockVersion *int
 }
 
-// Execute は、権限を更新します。判定は、対象の特定（404）、操作者の権限（403）、
-// 本文のキーの欠落（400）・lock_version の指定（422）、自己更新・最後の有効教員（422）、
-// 項目の誤り・不正なgrade_scope（422）の順に行い、更新の実行時に版が一致しなければ409にします。
+// Execute は、権限を更新します。
+//
+// 概要:
+// 判定は、対象の特定（404）、操作者の権限（403）、本文のキーの欠落（400）・lock_version の指定（422）、
+// 自己更新・最後の有効教員（422）、項目の誤り・不正なgrade_scope（422）の順に行い、
+// 更新の実行時に版が一致しなければ409にします。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cmd: 操作者・対象の教員・更新する値
+//
+// 戻り値:
+//   - dto.UpdateTeacherPermissionResult: 更新後の権限
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 400: 本文にキーが無い
+//   - 403: 操作者に他教員を管理する権限が無い
+//   - 404: 対象の教員が見つからない、または対象に権限レコードが無い
+//   - 409: 版が現在の値と一致しない
+//   - 422: lock_version の指定や項目の誤り、自己更新、最後の有効な教員の更新
 func (u *UpdateTeacherPermissionUseCase) Execute(
 	ctx context.Context,
 	cmd dto.UpdateTeacherPermissionCommand,

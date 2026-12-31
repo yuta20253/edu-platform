@@ -21,6 +21,14 @@ func NewQuestionDirectory(curriculumContext *curriculum.Context) *QuestionDirect
 }
 
 // FindUnitQuestions は、単元の問題を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitID: 単元の識別子
+//
+// 戻り値:
+//   - []application.QuestionRef: 問題の一覧
+//   - error: 失敗の内容
 func (d *QuestionDirectory) FindUnitQuestions(
 	ctx context.Context, unitID uint,
 ) ([]application.QuestionRef, error) {
@@ -38,6 +46,20 @@ func (d *QuestionDirectory) FindUnitQuestions(
 }
 
 // FindQuestionForAnswer は、解答の登録の対象を確認して返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitID: 単元の識別子
+//   - questionID: 問題の識別子
+//   - questionChoiceID: 選択肢の識別子
+//
+// 戻り値:
+//   - application.AnswerTargetRef: 解答の対象
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrInvalidQuestion: 問題が対象外
+//   - ErrInvalidQuestionChoice: 選択肢が対象外
 func (d *QuestionDirectory) FindQuestionForAnswer(
 	ctx context.Context, unitID, questionID, questionChoiceID uint,
 ) (application.AnswerTargetRef, error) {
@@ -53,6 +75,19 @@ func (d *QuestionDirectory) FindQuestionForAnswer(
 }
 
 // FindQuestionForAnswerUpdate は、解答の更新の対象を確認して返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - questionID: 問題の識別子
+//   - questionChoiceID: 選択肢の識別子
+//
+// 戻り値:
+//   - application.AnswerUpdateTargetRef: 解答の対象
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrInvalidQuestion: 問題が対象外
+//   - ErrInvalidQuestionChoice: 選択肢が対象外
 func (d *QuestionDirectory) FindQuestionForAnswerUpdate(
 	ctx context.Context, questionID, questionChoiceID uint,
 ) (application.AnswerUpdateTargetRef, error) {
@@ -67,6 +102,14 @@ func (d *QuestionDirectory) FindQuestionForAnswerUpdate(
 }
 
 // FindChoiceNumbers は、選択肢の識別子ごとの番号を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - questionChoiceIDs: 選択肢の識別子の一覧
+//
+// 戻り値:
+//   - map[uint]*int: 識別子ごとの番号
+//   - error: 失敗の内容
 func (d *QuestionDirectory) FindChoiceNumbers(
 	ctx context.Context, questionChoiceIDs []uint,
 ) (map[uint]*int, error) {
@@ -101,6 +144,12 @@ func toQuestionRef(q curriculum.QuestionInfo) application.QuestionRef {
 }
 
 // questionError は、curriculum のエラーを本Contextのエラーにします。
+//
+// 引数:
+//   - err: 変換するエラー
+//
+// 戻り値:
+//   - error: 失敗の内容
 func questionError(err error) error {
 	switch {
 	case errors.Is(err, curriculum.ErrAnswerChoiceNotFound):

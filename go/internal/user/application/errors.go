@@ -52,7 +52,13 @@ func (v *validationErrors) add(field, message string) {
 	v.fields = append(v.fields, apperror.FieldError{Field: field, Message: message})
 }
 
-// err は不備が1件以上あれば ValidationError（422）を、なければ nil を返します。
+// err は、集めた不備をエラーにします。
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ValidationError（422）: 不備が1件以上ある
 func (v *validationErrors) err() error {
 	if len(v.fields) == 0 {
 		return nil
@@ -61,7 +67,13 @@ func (v *validationErrors) err() error {
 	return apperror.NewValidation(v.fields)
 }
 
-// IsEmailAlreadyUsed は err がメールアドレスの使用済み（email の taken）を含むかを返します。
+// IsEmailAlreadyUsed は、err がメールアドレスの使用済み（email の taken）を含むかを返します。
+//
+// 引数:
+//   - err: 調べるエラー
+//
+// 戻り値:
+//   - bool: 含んでいれば真
 func IsEmailAlreadyUsed(err error) bool {
 	var fe apperror.FieldErrorer
 	if !errors.As(err, &fe) {

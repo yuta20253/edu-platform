@@ -21,8 +21,17 @@ const (
 // err が非nilなら、検証の途中で起きた技術的な障害（DB障害など）を表します。
 type VerifyFunc func(ctx context.Context, token string) (user currentuser.User, ok bool, err error)
 
-// AuthMiddleware は、トークンの取り出しと current user の格納だけを行います。
+// AuthMiddleware は、認証のミドルウェアを返します。
+//
+// 概要:
+// トークンの取り出しと current user の格納だけを行います。
 // トークンの検証は verify に委ねます。
+//
+// 引数:
+//   - verify: トークンを検証する関数
+//
+// 戻り値:
+//   - gin.HandlerFunc: ミドルウェア
 func AuthMiddleware(verify VerifyFunc) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, found := tokenFromRequest(c.Request)
@@ -51,9 +60,18 @@ func AuthMiddleware(verify VerifyFunc) gin.HandlerFunc {
 }
 
 // tokenFromRequest は、リクエストからアクセストークンを取り出します。
+//
+// 概要:
 // Authorization ヘッダーが空でなければ、「Bearer <token>」の形のときだけその値を使い、
 // 形が違えばトークン無しとして扱います（Cookie へは切り替えません）。
 // ヘッダーが空のときは、Cookie access_token の値を使います。
+//
+// 引数:
+//   - r: HTTPリクエスト
+//
+// 戻り値:
+//   - string: トークン
+//   - bool: 取り出せたら真
 func tokenFromRequest(r *http.Request) (string, bool) {
 	if header := r.Header.Get("Authorization"); header != "" {
 		token, found := strings.CutPrefix(header, bearerPrefix)

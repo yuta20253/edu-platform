@@ -12,8 +12,25 @@ import (
 // AddressDirectory は master-data が管理する住所を参照します。
 type AddressDirectory interface {
 	// ExistsAddress は、指定した住所が実在するかを返します。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - id: 住所の識別子
+	//
+	// 戻り値:
+	//   - bool: 実在すれば真
+	//   - error: 失敗の内容
 	ExistsAddress(ctx context.Context, id uint) (bool, error)
-	// FindAddressByID は、指定した住所を返します。存在しない場合は found が false です。
+	// FindAddressByID は、指定した住所を返します。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - id: 住所の識別子
+	//
+	// 戻り値:
+	//   - AddressView: 住所
+	//   - bool: 存在しない場合は偽
+	//   - error: 失敗の内容
 	FindAddressByID(ctx context.Context, id uint) (view AddressView, found bool, err error)
 }
 
@@ -32,6 +49,17 @@ type AddressView struct {
 // import しないため、Context間の循環は生じません。
 type CurrentUserReader interface {
 	// FindCurrentUser は、指定したユーザーの最新のユーザー情報一式を返します。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - userID: ユーザーの識別子
+	//
+	// 戻り値:
+	//   - CurrentUserView: ユーザー情報一式
+	//   - error: 失敗の内容
+	//
+	// エラー:
+	//   - UnauthorizedError（401）: アカウントが存在しないか、guardian ロール
 	FindCurrentUser(ctx context.Context, userID uint) (CurrentUserView, error)
 }
 

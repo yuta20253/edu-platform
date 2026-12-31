@@ -25,9 +25,19 @@ type AddressItem struct {
 	Prefecture *PrefectureItem
 }
 
-// SearchAddresses は、都道府県・市区町村・町域に一致する論理削除されていない住所を返します。
+// SearchAddresses は、都道府県・市区町村・町域に一致する、論理削除されていない住所を返します。
+//
+// 概要:
 // 都道府県の指定はPresentation層で確認済みのため、ここでは検証しません。
-// 空文字・空白のみの City・Town の扱いは検索側が判定します。0件の場合は空スライスを返します。
+// 空文字・空白のみの City・Town の扱いは検索側が判定します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - q: 都道府県・市区町村・町域
+//
+// 戻り値:
+//   - []AddressItem: 住所の一覧。0件の場合は空スライス
+//   - error: 失敗の内容
 func (s *Service) SearchAddresses(
 	ctx context.Context,
 	q SearchAddressesQuery,
@@ -46,7 +56,15 @@ func (s *Service) SearchAddresses(
 }
 
 // toAddressItem は、検索が返した1行を AddressItem へ変換します。
+//
+// 概要:
 // StreetAddress は出力に含めません。PrefectureName が nil の行は Prefecture を nil にします。
+//
+// 引数:
+//   - r: 検索が返した行
+//
+// 戻り値:
+//   - AddressItem: 住所
 func toAddressItem(r infrastructure.AddressWithPrefectureRow) AddressItem {
 	item := AddressItem{
 		ID:         r.ID,

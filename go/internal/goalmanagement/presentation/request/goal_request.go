@@ -31,22 +31,42 @@ type UpdateGoalBody struct {
 	DueDate     LooseString
 }
 
-// Body は goal キーの中身を返します。必須パラメータが無い扱いの場合は false です。
+// Body は、goal キーの中身を返します。
+//
+// 戻り値:
+//   - CreateGoalBody: 作成の入力
+//   - bool: 必須パラメータが無い扱いの場合は偽
 func (r CreateGoalRequest) Body() (CreateGoalBody, bool) {
 	title, description, dueDate, ok := readGoal(r.Goal)
 
 	return CreateGoalBody{Title: title, Description: description, DueDate: dueDate}, ok
 }
 
-// Body は goal キーの中身を返します。必須パラメータが無い扱いの場合は false です。
+// Body は、goal キーの中身を返します。
+//
+// 戻り値:
+//   - UpdateGoalBody: 更新の入力
+//   - bool: 必須パラメータが無い扱いの場合は偽
 func (r UpdateGoalRequest) Body() (UpdateGoalBody, bool) {
 	title, description, dueDate, ok := readGoal(r.Goal)
 
 	return UpdateGoalBody{Title: title, Description: description, DueDate: dueDate}, ok
 }
 
-// readGoal は goal キーの中身を読みます。goal がオブジェクトでないか、
-// 項目のいずれもスカラー値（null を含む）で持たない場合は false です（Rails の params.expect と同じ）。
+// readGoal は、goal キーの中身を読みます。
+//
+// 概要:
+// goal がオブジェクトでないか、項目のいずれもスカラー値（null を含む）で持たない場合は false です
+// （Rails の params.expect と同じ）。
+//
+// 引数:
+//   - raw: goal キーの値
+//
+// 戻り値:
+//   - LooseString: タイトル
+//   - LooseString: 説明
+//   - LooseString: 期限日
+//   - bool: 読み取れたら真
 func readGoal(raw json.RawMessage) (title, description, dueDate LooseString, ok bool) {
 	var fields map[string]json.RawMessage
 	// オブジェクトでない値は読み取れず、fields は空になる
@@ -76,7 +96,15 @@ func readGoal(raw json.RawMessage) (title, description, dueDate LooseString, ok 
 }
 
 // ParseCount は、page・per_page の文字列を件数として解釈します。
-// 読み方は ParseID と同じで、解釈できない値と0以下は0です。int に収まらない値は最大値にします。
+//
+// 概要:
+// 読み方は ParseID と同じです。int に収まらない値は最大値にします。
+//
+// 引数:
+//   - raw: page・per_page の文字列
+//
+// 戻り値:
+//   - int: 件数。解釈できない値と0以下は0
 func ParseCount(raw string) int {
 	s := strings.TrimPrefix(strings.TrimLeft(raw, " \t\n\v\f\r"), "+")
 	digits := leadingDigits(s)

@@ -20,8 +20,22 @@ func NewDraftTaskStore(db *gorm.DB) *DraftTaskStore {
 	return &DraftTaskStore{db: db}
 }
 
-// FindByIDAndUserID は、userID が持つ下書きタスクを返します。論理削除済みの行も返します。
-// 無い場合と他のユーザーのものである場合は ErrDraftTaskNotFound です。
+// FindByIDAndUserID は、userID が持つ下書きタスクを返します。
+//
+// 概要:
+// 論理削除済みの行も返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: 下書きタスクの識別子
+//   - userID: 操作者の識別子
+//
+// 戻り値:
+//   - *DraftTask: 下書きタスク
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrDraftTaskNotFound: 下書きタスクが無いか、他のユーザーのものである
 func (s *DraftTaskStore) FindByIDAndUserID(
 	ctx context.Context, id, userID uint,
 ) (*DraftTask, error) {
@@ -38,7 +52,18 @@ func (s *DraftTaskStore) FindByIDAndUserID(
 	return &draftTask, nil
 }
 
-// Create は、下書きタスクを未着手、見積時間0、完了日時と削除日時なしで作成します。
+// Create は、下書きタスクを作成します。
+//
+// 概要:
+// 未着手、見積時間0、完了日時と削除日時なしで作成します。
+// これらの項目は draftTask の値を上書きします。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - draftTask: 作成する下書きタスク
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (s *DraftTaskStore) Create(ctx context.Context, draftTask *DraftTask) error {
 	estimatedTime := 0
 	draftTask.Status = DraftTaskStatusNotStarted

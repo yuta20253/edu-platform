@@ -29,8 +29,15 @@ type draftTaskFields struct {
 	unitIDs                       []uint
 }
 
-// Body は draft_task キーの中身を返します。draft_task がオブジェクトでないか、
-// 受け付ける項目を1つも持たない場合は false です（Rails の params.expect と同じ）。
+// Body は、draft_task キーの中身を返します。
+//
+// 概要:
+// draft_task がオブジェクトでないか、受け付ける項目を1つも持たない場合は false です
+// （Rails の params.expect と同じ）。
+//
+// 戻り値:
+//   - CreateDraftTaskBody: 作成の入力
+//   - bool: 読み取れたら真
 func (r CreateDraftTaskRequest) Body() (CreateDraftTaskBody, bool) {
 	var raw map[string]json.RawMessage
 	// オブジェクトでない値は読み取れず、項目が無い扱いになる
@@ -75,8 +82,17 @@ func (f draftTaskFields) body() CreateDraftTaskBody {
 	return body
 }
 
-// readUnitIDs は unit_ids を読みます。要素がすべてスカラー値の配列でない場合は false です。
-// null・false・空白だけの文字列は除きます。
+// readUnitIDs は、unit_ids を読みます。
+//
+// 概要:
+// 要素がすべてスカラー値の配列でない場合は false です。null・false・空白だけの文字列は除きます。
+//
+// 引数:
+//   - raw: unit_ids の値
+//
+// 戻り値:
+//   - []uint: 単元の識別子の並び
+//   - bool: 読み取れたら真
 func readUnitIDs(raw json.RawMessage) ([]uint, bool) {
 	var items []json.RawMessage
 	// 配列でない値は読み取れない
@@ -109,13 +125,28 @@ func readUnitIDs(raw json.RawMessage) ([]uint, bool) {
 }
 
 // isScalar は、value がオブジェクトと配列のどちらでもない値（null を含む）かを返します。
+//
+// 引数:
+//   - value: JSON の値
+//
+// 戻り値:
+//   - bool: どちらでもなければ真
 func isScalar(value json.RawMessage) bool {
 	value = bytes.TrimSpace(value)
 
 	return len(value) > 0 && value[0] != '{' && value[0] != '['
 }
 
-// toID は、整数を識別子にします。負の値はどの行にも一致しない0です。
+// toID は、整数を識別子にします。
+//
+// 概要:
+// 負の値はどの行にも一致しない0です。
+//
+// 引数:
+//   - n: 整数
+//
+// 戻り値:
+//   - uint: 識別子
 func toID(n int) uint {
 	return uint(max(n, 0))
 }

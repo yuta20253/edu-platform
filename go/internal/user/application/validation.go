@@ -20,7 +20,13 @@ const (
 // emailPattern はメールアドレスの形式です（@ の前後が空白と @ 以外の1文字以上）。
 var emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+$`)
 
-// normalizeEmail は前後の空白を除去し小文字化します。
+// normalizeEmail は、前後の空白を除去し小文字化します。
+//
+// 引数:
+//   - email: メールアドレス
+//
+// 戻り値:
+//   - string: 正規化したメールアドレス
 func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
@@ -31,8 +37,19 @@ func validateNameLength(v *validationErrors, field, value string) {
 	}
 }
 
-// validateEmail は正規化済みのメールアドレスを検証します。空なら required のみ、
-// 空でなければ形式・文字数・使用済み（論理削除済みを含む）を打ち切らずに検証します。
+// validateEmail は、正規化済みのメールアドレスを検証します。
+//
+// 概要:
+// 空なら required のみ、空でなければ形式・文字数・使用済み（論理削除済みを含む）を打ち切らずに検証します。
+// 不備は v に追加し、戻り値のエラーにはしません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - v: 不備を集める先
+//   - email: 正規化済みのメールアドレス
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (s *Service) validateEmail(ctx context.Context, v *validationErrors, email string) error {
 	if email == "" {
 		v.add(fieldEmail, msgRequired)

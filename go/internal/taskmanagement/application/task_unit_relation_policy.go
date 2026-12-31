@@ -11,7 +11,19 @@ func NewTaskUnitRelationPolicy() *TaskUnitRelationPolicy {
 }
 
 // Decide は、current を desired にするために追加する単元と外す単元を返します。
-// 学習を開始した単元（started）を外すことになる場合は ErrStartedUnitCannotBeRemoved です。
+//
+// 引数:
+//   - current: 今の単元
+//   - desired: 指定の単元
+//   - started: 学習を開始した単元
+//
+// 戻り値:
+//   - UnitIDSet: 追加する単元
+//   - UnitIDSet: 外す単元
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrStartedUnitCannotBeRemoved: 学習を開始した単元を外すことになる
 func (p *TaskUnitRelationPolicy) Decide(
 	current, desired, started UnitIDSet,
 ) (add, remove UnitIDSet, err error) {
@@ -26,6 +38,13 @@ func (p *TaskUnitRelationPolicy) Decide(
 }
 
 // difference は、a にあって b に無い識別子を返します。
+//
+// 引数:
+//   - a: 引かれる集合
+//   - b: 引く集合
+//
+// 戻り値:
+//   - UnitIDSet: 差の集合
 func difference(a, b UnitIDSet) UnitIDSet {
 	diff := maps.Clone(a)
 	for id := range b {

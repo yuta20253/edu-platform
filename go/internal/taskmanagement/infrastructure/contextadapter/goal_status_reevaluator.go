@@ -17,6 +17,13 @@ func NewGoalStatusReevaluator(goals *goalmanagement.Context) *GoalStatusReevalua
 }
 
 // ReevaluateGoalStatus は、目標の状態を再評価します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - goalID: 目標の識別子
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (r *GoalStatusReevaluator) ReevaluateGoalStatus(ctx context.Context, goalID uint) error {
 	_, err := r.goals.ReevaluateGoalStatus(ctx, goalID)
 

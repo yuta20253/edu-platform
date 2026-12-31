@@ -23,6 +23,15 @@ func newTaskStartedUnitDirectory() *taskStartedUnitDirectory {
 }
 
 // FindStartedUnitIDsByTaskID は、利用者がタスクで学習を開始した単元を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - taskID: タスクの識別子
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - taskmanagement.UnitIDSet: 単元の識別子の集合
+//   - error: 失敗の内容
 func (d *taskStartedUnitDirectory) FindStartedUnitIDsByTaskID(
 	ctx context.Context, taskID, userID uint,
 ) (taskmanagement.UnitIDSet, error) {

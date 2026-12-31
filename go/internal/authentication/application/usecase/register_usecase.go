@@ -17,6 +17,14 @@ import (
 
 // AccountActivationNotifier は、仮アカウントの有効化の完了を、元のメールアドレス宛に通知します。
 type AccountActivationNotifier interface {
+	// NotifyAccountActivated は、仮アカウントの有効化の完了を通知します。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - mail: 通知の内容
+	//
+	// 戻り値:
+	//   - error: 失敗の内容
 	NotifyAccountActivated(ctx context.Context, mail AccountActivationMail) error
 }
 
@@ -85,9 +93,21 @@ type registerInput struct {
 	roleID   uint
 }
 
-// Execute は新規登録を実行します。
-// 入力の不正とDomain Errorは、422のエラー（Messages を持つ AppError）で返します。
+// Execute は、新規登録を実行します。
+//
+// 概要:
 // 通知の失敗は、有効化の成功に影響させません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cmd: 登録の入力
+//
+// 戻り値:
+//   - dto.RegisterResult: 登録の結果
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 422: 入力の不正か Domain Error（Messages を持つ AppError）
 func (u *RegisterUseCase) Execute(
 	ctx context.Context,
 	cmd dto.RegisterCommand,
@@ -114,6 +134,21 @@ func (u *RegisterUseCase) register(
 }
 
 // validate は、メールアドレス・パスワードの形式とロールの存在を検証します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cmd: 登録の入力
+//
+// 戻り値:
+//   - registerInput: 検証済みの入力
+//   - error: 失敗の内容
+//
+// エラー:
+//   - *registerValidationError: メールアドレスかパスワードが不正
+//   - ErrPasswordTooShort: パスワードが短い
+//   - ErrPasswordTooLong: パスワードが長い
+//   - ErrPasswordConfirmationMismatch: 確認用パスワードが一致しない
+//   - ErrInvalidRole: ロールが存在しない
 func (u *RegisterUseCase) validate(
 	ctx context.Context,
 	cmd dto.RegisterCommand,

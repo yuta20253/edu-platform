@@ -7,10 +7,24 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/user/infrastructure"
 )
 
-// SearchUsers は条件に一致するユーザーの一覧を ID 昇順で取得します。ページネーションは行いません。
-// Deactivated が指定されていない場合は ErrDeactivatedScopeRequired、
-// 絞り込み条件（IDs・Roles・HighSchoolIDs・GradeIDs・SchoolClassID）がいずれも無い場合は
-// ErrSearchConditionRequired を返します（InvitationCompleted・ExcludeIDs は数えません）。
+// SearchUsers は、条件に一致するユーザーの一覧を ID 昇順で取得します。
+//
+// 概要:
+// ページネーションは行いません。
+// 絞り込み条件は IDs・Roles・HighSchoolIDs・GradeIDs・SchoolClassID です
+// （InvitationCompleted・ExcludeIDs は数えません）。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cond: 検索条件
+//
+// 戻り値:
+//   - []UserAttributes: ユーザーの基本属性の一覧
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrDeactivatedScopeRequired: Deactivated が指定されていない
+//   - ErrSearchConditionRequired: 絞り込み条件がいずれも無い
 func (s *Service) SearchUsers(ctx context.Context, cond SearchCondition) ([]UserAttributes, error) {
 	if !validDeactivatedScope(cond.Deactivated) {
 		return nil, ErrDeactivatedScopeRequired

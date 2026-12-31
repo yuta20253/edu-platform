@@ -23,6 +23,19 @@ func newCurriculumTaskUnitDirectory() *curriculumTaskUnitDirectory {
 }
 
 // VerifyTaskUnit は、タスクが利用者のもので、単元が紐づいていることを確かめます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - taskID: タスクの識別子
+//   - unitID: 単元の識別子
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - curriculum.ErrTaskNotFound: タスクが無い
+//   - curriculum.ErrUnitNotFound: 単元が紐づいていない
 func (d *curriculumTaskUnitDirectory) VerifyTaskUnit(
 	ctx context.Context, taskID, unitID, userID uint,
 ) error {

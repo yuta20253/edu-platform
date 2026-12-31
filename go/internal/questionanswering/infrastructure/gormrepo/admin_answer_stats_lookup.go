@@ -7,6 +7,15 @@ import (
 )
 
 // FindUnitIDsAnsweredInPeriod は、期間内に解答がある単元の識別子を重複なく返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - from: 期間の開始日
+//   - to: 期間の終了日
+//
+// 戻り値:
+//   - []uint: 単元の識別子の一覧
+//   - error: 失敗の内容
 func (r *adminAnswerStatsRepository) FindUnitIDsAnsweredInPeriod(
 	ctx context.Context, from, to time.Time,
 ) ([]uint, error) {
@@ -21,6 +30,14 @@ func (r *adminAnswerStatsRepository) FindUnitIDsAnsweredInPeriod(
 }
 
 // FindUserIDsAnsweredSince は、解答日時が since 以降の解答がある利用者を重複なく返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - since: この日時以降の解答を対象にします
+//
+// 戻り値:
+//   - []uint: 利用者の識別子の一覧
+//   - error: 失敗の内容
 func (r *adminAnswerStatsRepository) FindUserIDsAnsweredSince(
 	ctx context.Context, since time.Time,
 ) ([]uint, error) {

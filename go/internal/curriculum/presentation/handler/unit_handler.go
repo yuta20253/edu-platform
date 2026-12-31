@@ -20,9 +20,17 @@ func NewUnitHandler(showUnitDetail *application.ShowUnitDetailService) *UnitHand
 	return &UnitHandler{showUnitDetail: showUnitDetail}
 }
 
-// ShowUnitDetail は、ログイン中の生徒のタスクに紐づく単元を返します
-// （GET /api/v1/student/tasks/:task_id/units/:id）。
+// ShowUnitDetail は、ログイン中の生徒のタスクに紐づく単元を返します（GET /api/v1/student/tasks/:task_id/units/:id）。
+//
+// 概要:
 // ルートのパラメータ名は、id がタスク、unit_id が単元です。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
+//   - 404: タスクが無いか操作者のものでない、または単元がタスクに紐づいていない
 func (h *UnitHandler) ShowUnitDetail(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, ok := currentuser.FromContext(ctx)

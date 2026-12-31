@@ -61,7 +61,11 @@ func NewContext(
 }
 
 // RegisterRoutes は、/teacher/permissions の3エンドポイントを rg（/api/v1のグループ）へ登録します。
-// auth は認証Middleware、requireTeacher は teacher ロールの確認Middlewareです。
+//
+// 引数:
+//   - rg: 登録先のグループ
+//   - auth: 認証Middleware
+//   - requireTeacher: teacher ロールの確認Middleware
 func (c *Context) RegisterRoutes(
 	rg *gin.RouterGroup,
 	auth gin.HandlerFunc,
@@ -70,9 +74,20 @@ func (c *Context) RegisterRoutes(
 	presentation.RegisterRoutes(rg, auth, requireTeacher, c.handler)
 }
 
-// FindGradeRestriction は、指定した教員の grade_scope が own_grade であれば、その教員自身の
-// 担当学年の識別子を返します。all_grades、または権限レコードが無い場合は nil です。
+// FindGradeRestriction は、指定した教員の閲覧を制限する学年の識別子を返します。
+//
+// 概要:
+// grade_scope が own_grade であれば、その教員自身の担当学年の識別子を返します。
 // 所属校・有効性は確認しません。呼び出し元が自校の教員のIDを渡します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 教員の識別子
+//
+// 戻り値:
+//   - *uint: 担当学年の識別子。all_grades、権限レコードが無い、ユーザーが見つからない、
+//     または担当学年が未設定の場合は nil
+//   - error: 失敗の内容
 func (c *Context) FindGradeRestriction(ctx context.Context, userID uint) (*uint, error) {
 	scope, err := c.permissions.FindGradeScopeByTeacherID(ctx, userID)
 	if err != nil || scope == nil || scope.IsAllGrades() {
@@ -88,7 +103,17 @@ func (c *Context) FindGradeRestriction(ctx context.Context, userID uint) (*uint,
 }
 
 // HasManageOtherTeachersPermission は、指定した教員が manage_other_teachers を持つかを返します。
-// 権限レコードが無い場合は false です。所属校・有効性は確認しません。
+//
+// 概要:
+// 所属校・有効性は確認しません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - teacherID: 教員の識別子
+//
+// 戻り値:
+//   - bool: 持っていれば真。権限レコードが無い場合は偽
+//   - error: 失敗の内容
 func (c *Context) HasManageOtherTeachersPermission(
 	ctx context.Context,
 	teacherID uint,
@@ -97,7 +122,17 @@ func (c *Context) HasManageOtherTeachersPermission(
 }
 
 // FindTeacherPermission は、指定した教員の権限設定（id・grade_scope・manage_other_teachers）を返します。
-// 権限レコードが無い場合は nil, nil です。所属校・有効性は確認しません。
+//
+// 概要:
+// 所属校・有効性は確認しません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - teacherID: 教員の識別子
+//
+// 戻り値:
+//   - *TeacherPermissionView: 権限設定。権限レコードが無い場合は nil
+//   - error: 失敗の内容
 func (c *Context) FindTeacherPermission(
 	ctx context.Context,
 	teacherID uint,

@@ -25,8 +25,20 @@ type boundBody struct {
 }
 
 // bindBody は、リクエストボディを読みます。
+//
+// 概要:
 // JSONとして読めない本文だけは、Rails現行の ParseError と同じく、すぐ400のエラーにします。
 // それ以外の形の誤りは、boundBody に持たせて、UseCaseの判定の位置で返します。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// 戻り値:
+//   - boundBody: 読み取った値と、後で返すエラー
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 400: 本文がJSONとして読めない
 func bindBody(c *gin.Context) (boundBody, error) {
 	raw, err := io.ReadAll(c.Request.Body)
 	if err != nil {
@@ -55,6 +67,12 @@ func bindBody(c *gin.Context) (boundBody, error) {
 }
 
 // bindPermission は、teacher_permission キーの中身を読みます。
+//
+// 引数:
+//   - raw: teacher_permission キーの値
+//
+// 戻り値:
+//   - boundBody: 読み取った値と、後で返すエラー
 func bindPermission(raw json.RawMessage) boundBody {
 	if len(raw) == 0 || string(raw) == "null" {
 		return boundBody{requestErr: missingKeyError{}}
@@ -111,8 +129,15 @@ func bindPermission(raw json.RawMessage) boundBody {
 	return body
 }
 
-// decodeField は、項目を T として読みます。未送信・null は nil（エラーなし）、
-// 型違いは nil と、キー名つきの422の1件です。
+// decodeField は、項目を T として読みます。
+//
+// 引数:
+//   - raw: 項目の値
+//   - name: 項目のキー名
+//
+// 戻り値:
+//   - *T: 読み取った値。未送信・null・型違いは nil
+//   - *apperror.FieldError: 型違いの場合の、キー名つきの422の1件。それ以外は nil
 func decodeField[T any](raw json.RawMessage, name string) (*T, *apperror.FieldError) {
 	if len(raw) == 0 || string(bytes.TrimSpace(raw)) == "null" {
 		return nil, nil
@@ -132,7 +157,17 @@ func formatError(name string) apperror.FieldError {
 	return apperror.FieldError{Field: name, Message: name + "の形式が正しくありません"}
 }
 
-// requiredOrInvalid は、型違いならその1件を、未送信なら「必須です」を返します。
+// requiredOrInvalid は、項目が読めなかったときの FieldError を返します。
+//
+// 概要:
+// 型違いならその1件を、未送信なら「必須です」を返します。
+//
+// 引数:
+//   - name: 項目のキー名
+//   - state: 型違いの場合のエラー。未送信は nil
+//
+// 戻り値:
+//   - apperror.FieldError: 返す FieldError
 func requiredOrInvalid(name string, state *apperror.FieldError) apperror.FieldError {
 	if state != nil {
 		return *state

@@ -45,4 +45,10 @@ type timeSpentSecError string
 func (e timeSpentSecError) Error() string { return string(e) }
 
 // Is は、ErrInvalidTimeSpentSec との一致を返します。
+//
+// 引数:
+//   - target: 比べるエラー
+//
+// 戻り値:
+//   - bool: ErrInvalidTimeSpentSec なら真
 func (e timeSpentSecError) Is(target error) bool { return target == ErrInvalidTimeSpentSec }

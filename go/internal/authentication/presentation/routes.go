@@ -15,9 +15,16 @@ type Handlers struct {
 	PasswordReset *handler.PasswordResetHandler
 }
 
-// RegisterRoutes は、authentication Context の全エンドポイントを rg（/api/v1のグループ）へ登録します。
-// auth は認証Middlewareで、ログアウトと現在のユーザーの取得にだけ適用します。
+// RegisterRoutes は、authentication Context の全エンドポイントを登録します。
+//
+// 概要:
+// auth は、ログアウトと現在のユーザーの取得にだけ適用します。
 // どちらもロールを問わないため、認可ミドルウェアは適用しません。
+//
+// 引数:
+//   - rg: /api/v1のグループ
+//   - auth: 認証Middleware
+//   - h: Handlerの一式
 func RegisterRoutes(rg *gin.RouterGroup, auth gin.HandlerFunc, h Handlers) {
 	public := rg.Group("")
 	{

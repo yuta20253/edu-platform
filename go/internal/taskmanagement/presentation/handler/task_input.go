@@ -16,7 +16,15 @@ type taskInput struct {
 }
 
 // apply は、入力を task に反映して検証し、検証の失敗を返します。
+//
+// 概要:
 // 優先度と期限日を解釈できない場合は、その項目の未入力の失敗を加えません。
+//
+// 引数:
+//   - task: 反映先のタスク
+//
+// 戻り値:
+//   - []error: 検証の失敗
 func (in taskInput) apply(task *application.Task) []error {
 	task.Title, task.Content = valueOf(in.title), valueOf(in.content)
 	task.Memo = nil
@@ -46,7 +54,20 @@ func (in taskInput) apply(task *application.Task) []error {
 }
 
 // checkGoalOwner は、指定の目標が利用者のものかを確かめ、目標の識別子を返します。
+//
+// 概要:
 // 目標の指定が無い場合は、ErrGoalRequired と ErrGoalNotOwned の両方の失敗を加えます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - goalID: 目標の識別子
+//   - userID: 利用者の識別子
+//   - failures: 検証の失敗を加える先
+//
+// 戻り値:
+//   - uint: 目標の識別子
+//   - bool: 利用者のものなら真
+//   - error: 失敗の内容
 func (h *TaskHandler) checkGoalOwner(
 	ctx context.Context, goalID *uint, userID uint, failures *[]error,
 ) (id uint, owned bool, err error) {
@@ -65,7 +86,18 @@ func (h *TaskHandler) checkGoalOwner(
 }
 
 // checkUnits は、指定の単元が使えるかを確かめ、指定の集合を返します。
+//
+// 概要:
 // 識別子にできない値、重複、存在しない単元がある場合は、失敗に ErrUnitNotFound を加えます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - list: 指定の単元
+//   - failures: 検証の失敗を加える先
+//
+// 戻り値:
+//   - application.UnitIDSet: 単元の識別子の集合
+//   - error: 失敗の内容
 func (h *TaskHandler) checkUnits(
 	ctx context.Context, list request.LooseUintList, failures *[]error,
 ) (application.UnitIDSet, error) {
@@ -85,6 +117,18 @@ func (h *TaskHandler) checkUnits(
 }
 
 // decideUnits は、指定の単元へ合わせるために追加する単元と外す単元を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - taskID: タスクの識別子
+//   - userID: 利用者の識別子
+//   - list: 指定の単元
+//   - failures: 検証の失敗を加える先
+//
+// 戻り値:
+//   - application.UnitIDSet: 追加する単元
+//   - application.UnitIDSet: 外す単元
+//   - error: 失敗の内容
 func (h *TaskHandler) decideUnits(
 	ctx context.Context, taskID, userID uint, list request.LooseUintList, failures *[]error,
 ) (add, remove application.UnitIDSet, err error) {
@@ -110,7 +154,18 @@ func (h *TaskHandler) decideUnits(
 }
 
 // checkGoalDueDate は、タスクの期限日が目標の期限日より後の場合に、失敗を加えます。
+//
+// 概要:
 // 期限日に失敗がある場合と、目標か目標の期限日が無い場合は比べません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - task: 確かめるタスク
+//   - userID: 利用者の識別子
+//   - failures: 検証の失敗を加える先
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (h *TaskHandler) checkGoalDueDate(
 	ctx context.Context, task *application.Task, userID uint, failures *[]error,
 ) error {
@@ -140,6 +195,12 @@ func valueOf(s request.LooseString) string {
 }
 
 // unjoin は、errors.Join でまとめたエラーを、個々のエラーに分けます。
+//
+// 引数:
+//   - err: まとめたエラー
+//
+// 戻り値:
+//   - []error: 個々のエラー。まとめていないエラーと nil は nil
 func unjoin(err error) []error {
 	var joined interface{ Unwrap() []error }
 	if errors.As(err, &joined) {

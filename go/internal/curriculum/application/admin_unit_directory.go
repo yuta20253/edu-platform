@@ -8,7 +8,19 @@ import (
 )
 
 // FindUnitDetail は、courseID のコースに属する単元の詳細を返します。
-// 該当が無ければ found は false です。論理削除された問題・選択肢・ヒント・解説は含みません。
+//
+// 概要:
+// 論理削除された問題・選択肢・ヒント・解説は含みません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - courseID: コースの識別子
+//   - unitID: 単元の識別子
+//
+// 戻り値:
+//   - UnitDetail: 単元の詳細
+//   - bool: 該当が無ければ偽
+//   - error: 失敗の内容
 func (s *Service) FindUnitDetail(
 	ctx context.Context, courseID, unitID uint,
 ) (UnitDetail, bool, error) {

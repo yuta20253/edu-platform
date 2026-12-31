@@ -18,7 +18,14 @@ const (
 	roleNumberTeacher int32 = 2
 )
 
-// roleNumber は、ロール名から user_roles.name の整数を返します。対象外のロール名は ok が偽です。
+// roleNumber は、ロール名から user_roles.name の整数を返します。
+//
+// 引数:
+//   - name: ロール名
+//
+// 戻り値:
+//   - int32: 整数
+//   - bool: 対象外のロール名は偽
 func roleNumber(name string) (number int32, ok bool) {
 	switch name {
 	case "admin":
@@ -32,7 +39,14 @@ func roleNumber(name string) (number int32, ok bool) {
 	}
 }
 
-// roleName は、user_roles.name の整数からロール名を返します。対象外の整数は ok が偽です。
+// roleName は、user_roles.name の整数からロール名を返します。
+//
+// 引数:
+//   - number: user_roles.name の整数
+//
+// 戻り値:
+//   - string: ロール名
+//   - bool: 対象外の整数は偽
 func roleName(number int32) (name string, ok bool) {
 	switch number {
 	case roleNumberAdmin:
@@ -55,7 +69,19 @@ func NewUserRoleRepository(db *gorm.DB) repository.UserRoleRepository {
 	return &userRoleRepository{db: db}
 }
 
-// FindByName は、ロール名からIDを返します。student・teacher・admin 以外は found が偽です。
+// FindByName は、ロール名からIDを返します。
+//
+// 概要:
+// student・teacher・admin 以外は found が偽です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - name: ロール名
+//
+// 戻り値:
+//   - uint: ID
+//   - bool: 該当が無ければ偽
+//   - error: 失敗の内容
 func (r *userRoleRepository) FindByName(ctx context.Context, name string) (uint, bool, error) {
 	number, ok := roleNumber(name)
 	if !ok {
@@ -75,7 +101,16 @@ func (r *userRoleRepository) FindByName(ctx context.Context, name string) (uint,
 	return model.ID, true, nil
 }
 
-// FindByID は、IDからロール名を返します。存在しない場合と、student・teacher・admin 以外は found が偽です。
+// FindByID は、IDからロール名を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: ロールの識別子
+//
+// 戻り値:
+//   - string: ロール名
+//   - bool: 存在しない場合と、student・teacher・admin 以外は偽
+//   - error: 失敗の内容
 func (r *userRoleRepository) FindByID(ctx context.Context, id uint) (string, bool, error) {
 	var model UserRoleModel
 

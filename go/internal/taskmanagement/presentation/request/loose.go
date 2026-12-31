@@ -22,7 +22,10 @@ type LooseUintList struct {
 	invalid  bool
 }
 
-// Ptr は、値を返します。未指定の場合は nil です。
+// Ptr は、値を返します。
+//
+// 戻り値:
+//   - *string: 値。未指定の場合は nil
 func (s LooseString) Ptr() *string { return s.value }
 
 // UnmarshalJSON は、JSONの値を文字列へ変換します。
@@ -45,7 +48,10 @@ func (s *LooseString) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Ptr は、値を返します。未指定の場合は nil です。
+// Ptr は、値を返します。
+//
+// 戻り値:
+//   - *uint: 値。未指定の場合は nil
 func (u LooseUint) Ptr() *uint { return u.value }
 
 // UnmarshalJSON は、JSONの値を識別子へ変換します。
@@ -68,13 +74,25 @@ func (u *LooseUint) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// IDs は、識別子を指定の順に返します。重複は除きません。
+// IDs は、識別子を指定の順に返します。
+//
+// 概要:
+// 重複は除きません。
+//
+// 戻り値:
+//   - []uint: 識別子の一覧
 func (l LooseUintList) IDs() []uint { return l.ids }
 
 // Provided は、配列が渡されたかを返します。
+//
+// 戻り値:
+//   - bool: 渡されたなら真
 func (l LooseUintList) Provided() bool { return l.provided }
 
 // Invalid は、識別子にできない要素があるかを返します。
+//
+// 戻り値:
+//   - bool: あるなら真
 func (l LooseUintList) Invalid() bool { return l.invalid }
 
 // UnmarshalJSON は、JSONの配列を識別子の配列へ変換します。
@@ -98,7 +116,16 @@ func (l *LooseUintList) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// numberToString は、JSONの数値を10進表記の文字列にします。小数は 1.5・100.0・1.0e+15 の形です。
+// numberToString は、JSONの数値を10進表記の文字列にします。
+//
+// 概要:
+// 小数は 1.5・100.0・1.0e+15 の形です。
+//
+// 引数:
+//   - lit: JSONの数値の表記
+//
+// 戻り値:
+//   - string: 文字列
 func numberToString(lit string) string {
 	if lit == "-0" {
 		return "0"
@@ -130,6 +157,9 @@ func numberToString(lit string) string {
 }
 
 // add は、配列の1要素を加えます。
+//
+// 引数:
+//   - item: 配列の要素
 func (l *LooseUintList) add(item json.RawMessage) {
 	var s LooseString
 	// item は読み取り済みの JSON の一部のため、失敗しない

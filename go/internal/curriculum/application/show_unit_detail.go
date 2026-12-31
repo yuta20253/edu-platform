@@ -40,7 +40,24 @@ func NewShowUnitDetailService(db *gorm.DB, tasks TaskUnitDirectory) *ShowUnitDet
 }
 
 // ShowUnitDetail は、userID のタスクに紐づく単元の詳細を返します。
+//
+// 概要:
 // 単元とコースは論理削除済みでも返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - taskID: タスクの識別子
+//   - unitID: 単元の識別子
+//
+// 戻り値:
+//   - *StudentUnitDetail: 単元の詳細
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrTaskNotFound: タスクが無いか、利用者のものでない
+//   - ErrUnitNotFound: 単元がタスクに紐づいていない
+//   - ErrUnitInconsistent: タスクに紐づくと確認した単元が取得できない
 func (s *ShowUnitDetailService) ShowUnitDetail(
 	ctx context.Context, userID, taskID, unitID uint,
 ) (*StudentUnitDetail, error) {

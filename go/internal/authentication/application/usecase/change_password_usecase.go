@@ -57,7 +57,18 @@ type newPasswordInput struct {
 	lengthErr error
 }
 
-// Execute はパスワードを更新します。Domain Error と属性の違反は422のエラーで返します。
+// Execute は、パスワードを更新します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cmd: リセットトークンと新しいパスワード
+//
+// 戻り値:
+//   - dto.ChangePasswordResult: 更新の結果
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 422: トークンが無効か期限切れ、またはパスワードや属性の違反
 func (u *ChangePasswordUseCase) Execute(
 	ctx context.Context,
 	cmd dto.ChangePasswordCommand,
@@ -82,6 +93,16 @@ func (u *ChangePasswordUseCase) change(ctx context.Context, cmd dto.ChangePasswo
 }
 
 // preparePassword は、確認用パスワードの一致と文字数を検証し、違反が無ければハッシュ化します。
+//
+// 引数:
+//   - cmd: 新しいパスワードと確認用パスワード
+//
+// 戻り値:
+//   - newPasswordInput: ハッシュか、文字数の違反
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrPasswordConfirmationMismatch: 確認用パスワードが一致しない
 func (u *ChangePasswordUseCase) preparePassword(
 	cmd dto.ChangePasswordCommand,
 ) (newPasswordInput, error) {
@@ -113,7 +134,24 @@ func (u *ChangePasswordUseCase) preparePassword(
 	return newPasswordInput{hash: hash}, nil
 }
 
-// consume は、トランザクション内で、トークンと属性を検証してパスワードを更新します。
+// consume は、トークンと属性を検証してパスワードを更新します。
+//
+// 概要:
+// トランザクション内で呼びます。
+//
+// 引数:
+//   - ctx: トランザクションを持つコンテキスト
+//   - tokenDigest: リセットトークンのダイジェスト
+//   - input: ハッシュか、文字数の違反
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrResetTokenNotFound: トークンに該当が無いか、先に消費された
+//   - ErrResetTokenNotIssued: トークンが未発行
+//   - ErrResetTokenExpired: トークンが期限切れ
+//   - *passwordResetValidationError: 属性か文字数の違反
 func (u *ChangePasswordUseCase) consume(
 	ctx context.Context,
 	tokenDigest string,
@@ -148,6 +186,19 @@ func (u *ChangePasswordUseCase) consume(
 }
 
 // findConsumableAccount は、有効なトークンを持つアカウントを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - tokenDigest: リセットトークンのダイジェスト
+//
+// 戻り値:
+//   - *entity.Account: アカウント
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrResetTokenNotFound: トークンに該当が無い
+//   - ErrResetTokenNotIssued: トークンが未発行
+//   - ErrResetTokenExpired: トークンが期限切れ
 func (u *ChangePasswordUseCase) findConsumableAccount(
 	ctx context.Context,
 	tokenDigest string,
@@ -168,6 +219,17 @@ func (u *ChangePasswordUseCase) findConsumableAccount(
 }
 
 // validateAccount は、属性の違反と文字数の違反を、この順にまとめて返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - accountID: アカウントの識別子
+//   - lengthErr: 文字数の違反。無ければ nil
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - *passwordResetValidationError: 違反がある
 func (u *ChangePasswordUseCase) validateAccount(
 	ctx context.Context,
 	accountID uint,
@@ -190,7 +252,17 @@ func (u *ChangePasswordUseCase) validateAccount(
 	return nil
 }
 
-// completeInvitation は、招待待ちを解消します。対象外のロール（guardian）は変更しません。
+// completeInvitation は、招待待ちを解消します。
+//
+// 概要:
+// 対象外のロール（guardian）は変更しません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - account: 対象のアカウント
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (u *ChangePasswordUseCase) completeInvitation(
 	ctx context.Context,
 	account *entity.Account,

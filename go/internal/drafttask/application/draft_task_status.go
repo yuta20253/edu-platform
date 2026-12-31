@@ -16,6 +16,9 @@ const (
 )
 
 // IsValid は、宣言済みの値かを返します。
+//
+// 戻り値:
+//   - bool: 宣言済みなら真
 func (i DraftTaskStatus) IsValid() bool {
 	return i >= DraftTaskStatusNotStarted && i <= DraftTaskStatusCompleted
 }

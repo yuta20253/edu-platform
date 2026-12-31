@@ -40,8 +40,22 @@ func NewUpdateAnswerUseCase(
 	}
 }
 
-// Execute は、操作者の解答履歴を更新します。当日の解答件数は変えません。
+// Execute は、操作者の解答履歴を更新します。
+//
+// 概要:
+// 当日の解答件数は変えません。
 // タスクと単元の紐づきは確認せず、解答履歴の検索の条件で対象を絞ります。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cmd: 利用者と対象、解答の内容
+//
+// 戻り値:
+//   - dto.AnswerResult: 判定の結果
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 422: 入力の不備、選択肢が対象外、または解答履歴が無い
 func (u *UpdateAnswerUseCase) Execute(
 	ctx context.Context, cmd dto.UpdateAnswerCommand,
 ) (dto.AnswerResult, error) {
@@ -74,6 +88,15 @@ func (u *UpdateAnswerUseCase) Execute(
 }
 
 // reanswer は、正誤を判定して、解答履歴の内容を差し替えます。
+//
+// 引数:
+//   - history: 差し替える解答履歴
+//   - cmd: 利用者と対象、解答の内容
+//   - input: 検証した値
+//
+// 戻り値:
+//   - valueobject.Judgement: 判定の結果
+//   - error: 失敗の内容
 func (u *UpdateAnswerUseCase) reanswer(
 	history *entity.QuestionHistory, cmd dto.UpdateAnswerCommand, input validatedAnswer,
 ) (valueobject.Judgement, error) {

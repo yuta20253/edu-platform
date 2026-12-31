@@ -23,12 +23,30 @@ func NewAccountRepository(db *gorm.DB) repository.AccountRepository {
 	return &accountRepository{db: db}
 }
 
-// conn は、トランザクション中であればそのトランザクションを、そうでなければ db を返します。
+// conn は、クエリに使うDB接続を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//
+// 戻り値:
+//   - *gorm.DB: トランザクション中であればそのトランザクション、そうでなければ db
 func (r *accountRepository) conn(ctx context.Context) *gorm.DB {
 	return gormtx.DBFromContext(ctx, r.db)
 }
 
-// find は、条件に一致する1件を Account に変換して返します。見つからなければ ErrAccountNotFound です。
+// find は、条件に一致する1件を Account に変換して返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - query: 検索の条件
+//   - arg: 条件の値
+//
+// 戻り値:
+//   - *entity.Account: アカウント
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrAccountNotFound: 見つからない
 func (r *accountRepository) find(
 	ctx context.Context,
 	query string,
@@ -48,11 +66,33 @@ func (r *accountRepository) find(
 }
 
 // FindByID は、退会済みを除外してIDで検索します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: アカウントの識別子
+//
+// 戻り値:
+//   - *entity.Account: アカウント
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrAccountNotFound: 退会済みか不存在
 func (r *accountRepository) FindByID(ctx context.Context, id uint) (*entity.Account, error) {
 	return r.find(ctx, "id = ? AND deleted_at IS NULL", id)
 }
 
 // FindByEmail は、退会済みを除外してメールアドレスで検索します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - email: メールアドレス
+//
+// 戻り値:
+//   - *entity.Account: アカウント
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrAccountNotFound: 退会済みか不存在
 func (r *accountRepository) FindByEmail(
 	ctx context.Context,
 	email valueobject.Email,
@@ -61,7 +101,20 @@ func (r *accountRepository) FindByEmail(
 }
 
 // FindByResetToken は、リセットトークンのダイジェストで検索します。
+//
+// 概要:
 // Rails現行の検索に合わせ、退会済みを除外しません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - tokenDigest: トークンのダイジェスト
+//
+// 戻り値:
+//   - *entity.Account: アカウント
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrAccountNotFound: 該当が無い
 func (r *accountRepository) FindByResetToken(
 	ctx context.Context,
 	tokenDigest string,
@@ -70,6 +123,17 @@ func (r *accountRepository) FindByResetToken(
 }
 
 // FindByStudentNumber は、退会済みを除外して生徒コードで検索します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - studentNumber: 生徒コード
+//
+// 戻り値:
+//   - *entity.Account: アカウント
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrAccountNotFound: 該当が無い
 func (r *accountRepository) FindByStudentNumber(
 	ctx context.Context,
 	studentNumber string,
@@ -77,7 +141,17 @@ func (r *accountRepository) FindByStudentNumber(
 	return r.find(ctx, "student_number = ? AND deleted_at IS NULL", studentNumber)
 }
 
-// toEntity は、UserModel を Account に変換します。DBに不正な形式の値が入っていた場合はエラーにします。
+// toEntity は、UserModel を Account に変換します。
+//
+// 引数:
+//   - m: DBから読んだ行
+//
+// 戻り値:
+//   - *entity.Account: アカウント
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 不正な行のエラー: DBに不正な形式の値が入っていた
 func toEntity(m UserModel) (*entity.Account, error) {
 	email, err := valueobject.NewEmail(m.Email)
 	if err != nil {

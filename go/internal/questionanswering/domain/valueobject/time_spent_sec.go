@@ -26,7 +26,10 @@ func NewTimeSpentSec(raw *int) (TimeSpentSec, error) {
 	return TimeSpentSec{value: new(*raw)}, nil
 }
 
-// Value は、秒数を返します。未指定なら nil です。
+// Value は、秒数を返します。
+//
+// 戻り値:
+//   - *int: 秒数。未指定なら nil
 func (t TimeSpentSec) Value() *int {
 	if t.value == nil {
 		return nil
@@ -36,4 +39,7 @@ func (t TimeSpentSec) Value() *int {
 }
 
 // IsZero は、未指定かを返します。
+//
+// 戻り値:
+//   - bool: 未指定なら真
 func (t TimeSpentSec) IsZero() bool { return t.value == nil }

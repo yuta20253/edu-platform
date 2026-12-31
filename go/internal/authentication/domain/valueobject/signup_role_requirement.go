@@ -11,13 +11,27 @@ func NewSignUpRoleRequirement(roleName string) SignUpRoleRequirement {
 	return SignUpRoleRequirement{roleName: roleName}
 }
 
-// RequiresHighSchool は、高校が必須かを返します。student・teacher が必須で、admin は不要です。
+// RequiresHighSchool は、高校が必須かを返します。
+//
+// 概要:
+// student・teacher が必須で、admin は不要です。
+//
+// 戻り値:
+//   - bool: 必須なら真
 func (r SignUpRoleRequirement) RequiresHighSchool() bool {
 	return r.roleName == RoleNameStudent || r.roleName == RoleNameTeacher
 }
 
 // RequiresGrade は、学年が必須かを返します。
-// student は、生徒コードで管理される高校（highSchoolIsCSVManaged）では学年の代わりに生徒コードを使うため不要です。
+//
+// 概要:
+// student は、生徒コードで管理される高校では学年の代わりに生徒コードを使うため不要です。
+//
+// 引数:
+//   - highSchoolIsCSVManaged: 高校が生徒コードで管理されていれば真
+//
+// 戻り値:
+//   - bool: 必須なら真
 func (r SignUpRoleRequirement) RequiresGrade(highSchoolIsCSVManaged bool) bool {
 	switch r.roleName {
 	case RoleNameStudent:
@@ -30,7 +44,15 @@ func (r SignUpRoleRequirement) RequiresGrade(highSchoolIsCSVManaged bool) bool {
 }
 
 // RequiresStudentNumber は、生徒コードが必須かを返します。
-// student が、生徒コードで管理される高校（highSchoolIsCSVManaged）を選んだ場合だけ必須です。
+//
+// 概要:
+// student が、生徒コードで管理される高校を選んだ場合だけ必須です。
+//
+// 引数:
+//   - highSchoolIsCSVManaged: 高校が生徒コードで管理されていれば真
+//
+// 戻り値:
+//   - bool: 必須なら真
 func (r SignUpRoleRequirement) RequiresStudentNumber(highSchoolIsCSVManaged bool) bool {
 	return r.roleName == RoleNameStudent && highSchoolIsCSVManaged
 }

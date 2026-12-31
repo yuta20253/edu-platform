@@ -25,7 +25,15 @@ func countMap(rows []idCount) map[uint]int64 {
 }
 
 // CountUnitsGroupedByCourseID は、コースごとの論理削除されていない単元の件数を返します。
-// 単元が無いコースは含みません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - courseIDs: コースの識別子の集合
+//
+// 戻り値:
+//   - map[uint]int64: コースごとの件数。単元が無いコースは含まない
+//   - error: 失敗の内容
 func CountUnitsGroupedByCourseID(
 	ctx context.Context, db *gorm.DB, courseIDs []uint,
 ) (map[uint]int64, error) {
@@ -43,8 +51,20 @@ func CountUnitsGroupedByCourseID(
 	return countMap(rows), nil
 }
 
-// FindCourseAndUnitIDsBySubjectID は、教科に属する論理削除されていないコースと、
-// その論理削除されていない単元の識別子を返します。該当が無ければ空のスライスです。
+// FindCourseAndUnitIDsBySubjectID は、教科に属するコースと単元の識別子を返します。
+//
+// 概要:
+// どちらも論理削除されていないものだけを返します。該当が無ければ空のスライスです。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - subjectID: 教科の識別子
+//
+// 戻り値:
+//   - []uint: コースの識別子
+//   - []uint: 単元の識別子
+//   - error: 失敗の内容
 func FindCourseAndUnitIDsBySubjectID(
 	ctx context.Context, db *gorm.DB, subjectID uint,
 ) ([]uint, []uint, error) {
@@ -72,6 +92,13 @@ func FindCourseAndUnitIDsBySubjectID(
 }
 
 // activeUnits は、単元もコースも論理削除されていない単元の検索の土台を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//
+// 戻り値:
+//   - *gorm.DB: 検索の土台
 func activeUnits(ctx context.Context, db *gorm.DB) *gorm.DB {
 	return gormtx.DBFromContext(ctx, db).
 		Table("units").
@@ -80,6 +107,14 @@ func activeUnits(ctx context.Context, db *gorm.DB) *gorm.DB {
 }
 
 // CountActiveUnits は、単元もコースも論理削除されていない単元の件数を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//
+// 戻り値:
+//   - int64: 単元の件数
+//   - error: 失敗の内容
 func CountActiveUnits(ctx context.Context, db *gorm.DB) (int64, error) {
 	var n int64
 	if err := activeUnits(ctx, db).Count(&n).Error; err != nil {
@@ -90,6 +125,14 @@ func CountActiveUnits(ctx context.Context, db *gorm.DB) (int64, error) {
 }
 
 // FindUnitIDsWithQuestions は、論理削除されていない問題を持つ、有効な単元の識別子を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//
+// 戻り値:
+//   - []uint: 単元の識別子
+//   - error: 失敗の内容
 func FindUnitIDsWithQuestions(ctx context.Context, db *gorm.DB) ([]uint, error) {
 	ids := []uint{}
 	err := activeUnits(ctx, db).

@@ -29,9 +29,21 @@ func NewGetCurrentUserUseCase(
 	return &GetCurrentUserUseCase{accounts: accounts, roles: roles, assembler: assembler}
 }
 
-// Execute は query.AccountID のユーザー情報を返します。
-// アカウントが存在しない（退会済みを含む）場合・guardianロールの場合は UnauthorizedError（401）です。
-// 認証の時点で拒否されているため、通常は到達しません。
+// Execute は、query.AccountID のユーザー情報を返します。
+//
+// 概要:
+// 認証の時点で拒否されているため、エラーの 401 には通常は到達しません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - query: 対象のアカウント
+//
+// 戻り値:
+//   - dto.GetCurrentUserResult: ユーザー情報
+//   - error: 失敗の内容
+//
+// エラー:
+//   - UnauthorizedError（401）: アカウントが存在しない（退会済みを含む）か、guardian ロール
 func (u *GetCurrentUserUseCase) Execute(
 	ctx context.Context,
 	query dto.GetCurrentUserQuery,

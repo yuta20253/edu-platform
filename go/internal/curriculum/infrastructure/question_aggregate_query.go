@@ -9,7 +9,18 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 )
 
-// CountActiveQuestions は、論理削除されていない問題の総数を返します。単元・コースの削除は見ません。
+// CountActiveQuestions は、論理削除されていない問題の総数を返します。
+//
+// 概要:
+// 単元・コースの削除は見ません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//
+// 戻り値:
+//   - int64: 問題の総数
+//   - error: 失敗の内容
 func CountActiveQuestions(ctx context.Context, db *gorm.DB) (int64, error) {
 	var n int64
 	err := gormtx.DBFromContext(ctx, db).
@@ -24,6 +35,15 @@ func CountActiveQuestions(ctx context.Context, db *gorm.DB) (int64, error) {
 }
 
 // CountQuestionsByUnitIDs は、単元の集合に属する、論理削除されていない問題の件数を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - int64: 問題の件数
+//   - error: 失敗の内容
 func CountQuestionsByUnitIDs(ctx context.Context, db *gorm.DB, unitIDs []uint) (int64, error) {
 	var n int64
 	err := gormtx.DBFromContext(ctx, db).
@@ -38,7 +58,18 @@ func CountQuestionsByUnitIDs(ctx context.Context, db *gorm.DB, unitIDs []uint) (
 }
 
 // CountQuestionsGroupedByCourseID は、コースごとの問題の件数を返します。
-// 論理削除された単元・問題は数えません。問題が無いコースは含みません。
+//
+// 概要:
+// 論理削除された単元・問題は数えません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - courseIDs: コースの識別子の集合
+//
+// 戻り値:
+//   - map[uint]int64: コースごとの件数。問題が無いコースは含まない
+//   - error: 失敗の内容
 func CountQuestionsGroupedByCourseID(
 	ctx context.Context, db *gorm.DB, courseIDs []uint,
 ) (map[uint]int64, error) {
@@ -59,7 +90,15 @@ func CountQuestionsGroupedByCourseID(
 }
 
 // CountQuestionsGroupedByUnitID は、単元ごとの論理削除されていない問題の件数を返します。
-// 問題が無い単元は含みません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - map[uint]int64: 単元ごとの件数。問題が無い単元は含まない
+//   - error: 失敗の内容
 func CountQuestionsGroupedByUnitID(
 	ctx context.Context, db *gorm.DB, unitIDs []uint,
 ) (map[uint]int64, error) {

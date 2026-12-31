@@ -36,6 +36,9 @@ type passwordResetValidationError struct {
 }
 
 // Messages は、違反の文言を返します。
+//
+// 戻り値:
+//   - []string: 文言の一覧
 func (e *passwordResetValidationError) Messages() []string { return e.messages }
 
 // Unwrap は、元の違反を返します。
@@ -67,7 +70,19 @@ func passwordResetMessage(cause error) string {
 	return cause.Error()
 }
 
-// toPasswordResetError は、Domain Error を422のエラーにし、それ以外はそのまま返します。
+// toPasswordResetError は、Domain Error を422のエラーにします。
+//
+// 概要:
+// それ以外はそのまま返します。
+//
+// 引数:
+//   - err: 変換するエラー
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 422: err がパスワード再設定の Domain Error か入力の違反
 func toPasswordResetError(err error) error {
 	var validation *passwordResetValidationError
 	if errors.As(err, &validation) {

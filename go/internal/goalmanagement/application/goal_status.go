@@ -20,6 +20,9 @@ var goalStatusNames = [...]string{
 }
 
 // IsValid は、宣言済みの値かを返します。
+//
+// 戻り値:
+//   - bool: 宣言済みなら真
 func (s GoalStatus) IsValid() bool {
 	return s >= GoalStatusNotStarted && s <= GoalStatusCompleted
 }
@@ -34,7 +37,16 @@ func (s GoalStatus) String() string {
 }
 
 // ParseGoalStatus は、状態の名前を GoalStatus にします。
-// 未知の名前は ErrInvalidGoalStatus です。
+//
+// 引数:
+//   - raw: 状態の名前
+//
+// 戻り値:
+//   - GoalStatus: 状態
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrInvalidGoalStatus: 未知の名前
 func ParseGoalStatus(raw string) (GoalStatus, error) {
 	for status, name := range goalStatusNames {
 		if name == raw {

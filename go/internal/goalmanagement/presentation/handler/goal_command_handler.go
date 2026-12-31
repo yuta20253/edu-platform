@@ -14,6 +14,14 @@ import (
 )
 
 // CreateGoal は、目標を作成して識別子を返します（POST /api/v1/student/goals）。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 400: goal が無いか、本文の形式が正しくない
+//   - 401: current user が無い
+//   - 422: 入力の検証に失敗した
 func (h *GoalHandler) CreateGoal(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {
@@ -50,7 +58,18 @@ func (h *GoalHandler) CreateGoal(c *gin.Context) {
 }
 
 // UpdateGoal は、目標を更新して識別子を返します（PATCH /api/v1/student/goals/:id）。
+//
+// 概要:
 // 存在しない目標は、本文が不正でも404にします。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 400: goal が無いか、本文の形式が正しくない
+//   - 401: current user が無い
+//   - 404: 目標が無いか、他のユーザーのものである
+//   - 422: 入力の検証に失敗した
 func (h *GoalHandler) UpdateGoal(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {
@@ -99,7 +118,17 @@ func (h *GoalHandler) UpdateGoal(c *gin.Context) {
 }
 
 // DeleteGoal は、目標を論理削除します（DELETE /api/v1/student/goals/:id）。
+//
+// 概要:
 // 判定から削除までの間にタスクの状態が変わらないように、目標とタスクの行をロックします。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
+//   - 404: 目標が無いか、他のユーザーのものである
+//   - 422: 未着手でないタスクがある
 func (h *GoalHandler) DeleteGoal(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {
@@ -121,6 +150,18 @@ func (h *GoalHandler) DeleteGoal(c *gin.Context) {
 }
 
 // deleteLocked は、目標とタスクの行をロックして、削除できる場合に削除します。
+//
+// 引数:
+//   - ctx: トランザクションを持つコンテキスト
+//   - id: 目標の識別子
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrGoalNotFound: 目標が無い
+//   - ErrGoalHasActiveTasks: 未着手でないタスクがある
 func (h *GoalHandler) deleteLocked(ctx context.Context, id, userID uint) error {
 	goal, err := h.goalStore.FindByIDAndUserIDForUpdate(ctx, id, userID)
 	if err != nil {

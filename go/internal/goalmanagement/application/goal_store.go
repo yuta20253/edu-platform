@@ -24,7 +24,17 @@ func NewGoalStore(db *gorm.DB) *GoalStore {
 }
 
 // FindByUserID は、利用者の目標を期限日、識別子の昇順で、紐づくタスクとともに返します。
-// 2つ目の戻り値は総件数です。page は1から始まります。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - page: ページ番号。1から始まる
+//   - perPage: 1ページの件数
+//
+// 戻り値:
+//   - []GoalWithTasks: 目標の一覧
+//   - int64: 総件数
+//   - error: 失敗の内容
 func (s *GoalStore) FindByUserID(
 	ctx context.Context, userID uint, page, perPage int,
 ) ([]GoalWithTasks, int64, error) {
@@ -50,7 +60,14 @@ func (s *GoalStore) FindByUserID(
 	return withTasks, total, nil
 }
 
-// pageOffset は、page より前の件数を返します。int に収まらない場合は int の最大値にします。
+// pageOffset は、page より前の件数を返します。
+//
+// 引数:
+//   - page: ページ番号
+//   - perPage: 1ページの件数
+//
+// 戻り値:
+//   - int: 件数。int に収まらない場合は int の最大値
 func pageOffset(page, perPage int) int {
 	if page <= 1 || perPage <= 0 {
 		return 0
@@ -63,7 +80,18 @@ func pageOffset(page, perPage int) int {
 }
 
 // FindByIDAndUserID は、利用者の目標を、紐づくタスクとともに返します。
-// 無い場合は ErrGoalNotFound です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: 目標の識別子
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - *GoalWithTasks: 目標とタスク
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrGoalNotFound: 目標が無い
 func (s *GoalStore) FindByIDAndUserID(
 	ctx context.Context, id, userID uint,
 ) (*GoalWithTasks, error) {
@@ -82,8 +110,22 @@ func (s *GoalStore) FindByIDAndUserID(
 	return &withTasks[0], nil
 }
 
-// FindByIDAndUserIDForUpdate は、利用者の目標の行を排他ロックして返します。タスクは取得しません。
-// 呼び出し側のトランザクションの内側で呼びます。無い場合は ErrGoalNotFound です。
+// FindByIDAndUserIDForUpdate は、利用者の目標の行を排他ロックして返します。
+//
+// 概要:
+// タスクは取得しません。呼び出し側のトランザクションの内側で呼びます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: 目標の識別子
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - *Goal: 目標
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrGoalNotFound: 目標が無い
 func (s *GoalStore) FindByIDAndUserIDForUpdate(
 	ctx context.Context, id, userID uint,
 ) (*Goal, error) {
@@ -92,21 +134,55 @@ func (s *GoalStore) FindByIDAndUserIDForUpdate(
 	return takeGoal(db.Where("id = ? AND user_id = ?", id, userID))
 }
 
-// FindByID は、所有者を問わず目標を返します。無い場合は ErrGoalNotFound です。
+// FindByID は、所有者を問わず目標を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: 目標の識別子
+//
+// 戻り値:
+//   - *Goal: 目標
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrGoalNotFound: 目標が無い
 func (s *GoalStore) FindByID(ctx context.Context, id uint) (*Goal, error) {
 	return takeGoal(gormtx.DBFromContext(ctx, s.db).Where("id = ?", id))
 }
 
 // FindSummaryByIDAndUserID は、利用者の目標を、タスクを取得せずに返します。
-// 無い場合は ErrGoalNotFound です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: 目標の識別子
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - *Goal: 目標
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrGoalNotFound: 目標が無い
 func (s *GoalStore) FindSummaryByIDAndUserID(
 	ctx context.Context, id, userID uint,
 ) (*Goal, error) {
 	return takeGoal(gormtx.DBFromContext(ctx, s.db).Where("id = ? AND user_id = ?", id, userID))
 }
 
-// FindByUserIDAndDueDateRange は、期限日が from の日から to の日まで（両端を含む）の
-// 利用者の目標を返します。並び順は決めていません。
+// FindByUserIDAndDueDateRange は、期限日が指定の期間にある利用者の目標を返します。
+//
+// 概要:
+// 期間は from の日から to の日まで（両端を含む）です。並び順は決めていません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - from: 期間の最初の日
+//   - to: 期間の最後の日
+//
+// 戻り値:
+//   - []Goal: 目標の一覧
+//   - error: 失敗の内容
 func (s *GoalStore) FindByUserIDAndDueDateRange(
 	ctx context.Context, userID uint, from, to time.Time,
 ) ([]Goal, error) {
@@ -124,6 +200,16 @@ func (s *GoalStore) FindByUserIDAndDueDateRange(
 }
 
 // takeGoal は、query の条件に一致する目標を1件返します。
+//
+// 引数:
+//   - query: 検索の条件
+//
+// 戻り値:
+//   - *Goal: 目標
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrGoalNotFound: 一致する目標が無い
 func takeGoal(query *gorm.DB) (*Goal, error) {
 	var goal Goal
 	if err := query.Take(&goal).Error; err != nil {

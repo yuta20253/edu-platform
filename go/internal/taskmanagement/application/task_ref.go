@@ -59,6 +59,12 @@ func (t *taskWithLinks) withUnits() TaskWithUnits {
 }
 
 // scope は、指定した項目の条件を query に加えます。
+//
+// 引数:
+//   - query: 元の検索条件
+//
+// 戻り値:
+//   - *gorm.DB: 条件を加えた検索条件
 func (c TaskCountCondition) scope(query *gorm.DB) *gorm.DB {
 	if c.UserID != nil {
 		query = query.Where("user_id = ?", *c.UserID)

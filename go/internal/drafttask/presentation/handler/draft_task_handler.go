@@ -38,8 +38,14 @@ func NewDraftTaskHandler(
 	}
 }
 
-// ShowDraftTask は、下書きタスクを単元の情報と合わせて返します
-// （GET /api/v1/student/draft_tasks/:id）。
+// ShowDraftTask は、下書きタスクを単元の情報と合わせて返します（GET /api/v1/student/draft_tasks/:id）。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
+//   - 404: 下書きタスクが無いか、他のユーザーのものである
 func (h *DraftTaskHandler) ShowDraftTask(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {
@@ -71,6 +77,17 @@ func (h *DraftTaskHandler) ShowDraftTask(c *gin.Context) {
 }
 
 // CreateDraftTask は、下書きタスクを作成して識別子を返します（POST /api/v1/student/draft_tasks）。
+//
+// 概要:
+// 下書きタスクと単元の関連付けを、1つのトランザクションで作成します。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 400: draft_task が無いか、本文の形式が正しくない
+//   - 401: current user が無い
+//   - 422: 入力の検証に失敗した
 func (h *DraftTaskHandler) CreateDraftTask(c *gin.Context) {
 	user, ok := currentUser(c)
 	if !ok {
@@ -108,7 +125,17 @@ func (h *DraftTaskHandler) CreateDraftTask(c *gin.Context) {
 	c.JSON(http.StatusCreated, draftTask.ID)
 }
 
-// currentUser は、current user を取り出します。無い場合は401にして、ok を偽にします。
+// currentUser は、current user を取り出します。
+//
+// 概要:
+// 無い場合は401のエラーを c に登録し、ok を偽にします。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// 戻り値:
+//   - currentuser.User: current user
+//   - bool: 取り出せたら真
 func currentUser(c *gin.Context) (currentuser.User, bool) {
 	user, ok := currentuser.FromContext(c.Request.Context())
 	if !ok {

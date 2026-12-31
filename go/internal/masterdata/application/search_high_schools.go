@@ -24,8 +24,18 @@ type HighSchoolItem struct {
 }
 
 // SearchHighSchools は、都道府県で絞り込んだ高校を名前の昇順で最大20件返します。
+//
+// 概要:
 // PrefectureID が nil の場合も弾かず、そのまま検索へ渡します（検索側で0件になる）。
-// 空文字・空白のみの Keyword の扱いは検索側が判定します。0件の場合は空スライスを返します。
+// 空文字・空白のみの Keyword の扱いは検索側が判定します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - q: 都道府県とキーワード
+//
+// 戻り値:
+//   - []HighSchoolItem: 高校の一覧。0件の場合は空スライス
+//   - error: 失敗の内容
 func (s *Service) SearchHighSchools(
 	ctx context.Context,
 	q SearchHighSchoolsQuery,

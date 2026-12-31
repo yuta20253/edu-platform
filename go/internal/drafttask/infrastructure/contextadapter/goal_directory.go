@@ -17,7 +17,19 @@ func NewGoalDirectory(goals *goalmanagement.Context) *GoalDirectory {
 	return &GoalDirectory{goals: goals}
 }
 
-// IsOwnedByUser は、目標が利用者のものかを返します。削除済みの目標は偽です。
+// IsOwnedByUser は、目標が利用者のものかを返します。
+//
+// 概要:
+// 削除済みの目標は偽です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - goalID: 目標の識別子
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - bool: 利用者のものなら真
+//   - error: 失敗の内容
 func (d *GoalDirectory) IsOwnedByUser(ctx context.Context, goalID, userID uint) (bool, error) {
 	_, found, err := d.goals.FindUserGoal(ctx, goalID, userID)
 

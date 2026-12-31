@@ -64,8 +64,19 @@ func (r *UpdateTaskRequest) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-// readTask は task キーの中身を読みます。scalarKeys はスカラー値（null を含む）で、
-// unit_ids はスカラー値の配列で持つ場合に、受け付ける項目があるとみなします。無ければ nil です。
+// readTask は、task キーの中身を読みます。
+//
+// 概要:
+// scalarKeys はスカラー値（null を含む）で、unit_ids はスカラー値の配列で持つ場合に、
+// 受け付ける項目があるとみなします。
+//
+// 引数:
+//   - data: 本文
+//   - scalarKeys: スカラー値で受け付けるキー
+//
+// 戻り値:
+//   - *T: 読み取った中身。受け付ける項目が無ければ nil
+//   - error: 失敗の内容
 func readTask[T any](data []byte, scalarKeys ...string) (*T, error) {
 	var top struct {
 		Task json.RawMessage `json:"task"`

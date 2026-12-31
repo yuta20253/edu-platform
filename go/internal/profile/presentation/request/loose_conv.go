@@ -8,8 +8,15 @@ import (
 )
 
 // parseIntPrefix は、文字列の先頭にある10進の整数部分を読み取ります。
+//
+// 概要:
 // 先頭のASCII空白を読み飛ばし、符号と0dの接頭辞を許し、数字の間の1つのアンダースコアを許します。
-// 先頭が数字でなければ0です。
+//
+// 引数:
+//   - s: 文字列
+//
+// 戻り値:
+//   - *big.Int: 整数。先頭が数字でなければ0
 func parseIntPrefix(s string) *big.Int {
 	i := 0
 	for i < len(s) && strings.IndexByte(" \t\n\v\f\r", s[i]) >= 0 {
@@ -43,6 +50,13 @@ func parseIntPrefix(s string) *big.Int {
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 // digitsToInt は、10進の数字列を符号付きの整数にします。
+//
+// 引数:
+//   - digits: 数字の並び
+//   - negative: 負の値なら真
+//
+// 戻り値:
+//   - *big.Int: 整数
 func digitsToInt(digits string, negative bool) *big.Int {
 	n, ok := new(big.Int).SetString(digits, 10)
 	if !ok {
@@ -57,8 +71,16 @@ func digitsToInt(digits string, negative bool) *big.Int {
 }
 
 // floatToString は、小数を10進表記の文字列にします。
+//
+// 概要:
 // 最短の桁数で表し、10進の指数が -4 より大きく 15 以下のときは固定小数点、
 // それ以外は 1.0e+15 の形の指数表記にします。
+//
+// 引数:
+//   - f: 小数
+//
+// 戻り値:
+//   - string: 文字列
 func floatToString(f float64) string {
 	switch {
 	case math.IsInf(f, 1):
@@ -102,6 +124,13 @@ func floatToString(f float64) string {
 }
 
 // fixedNotation は、数字 digits を、小数点の位置 decpt の固定小数点表記にします。
+//
+// 引数:
+//   - digits: 数字の並び
+//   - decpt: 小数点の位置
+//
+// 戻り値:
+//   - string: 文字列
 func fixedNotation(digits string, decpt int) string {
 	switch {
 	case decpt <= 0:

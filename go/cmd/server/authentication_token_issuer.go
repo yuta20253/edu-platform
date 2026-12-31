@@ -22,6 +22,14 @@ type tokenIssuer struct {
 var _ user.TokenIssuer = (*tokenIssuer)(nil)
 
 // IssueInvitationToken は、招待メールに載せるパスワード設定トークンの生の値を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: ユーザーの識別子
+//
+// 戻り値:
+//   - string: トークンの生の値
+//   - error: 失敗の内容
 func (i *tokenIssuer) IssueInvitationToken(ctx context.Context, userID uint) (string, error) {
 	token, err := i.issuer.IssuePasswordSetupToken(ctx, userID)
 	if err != nil {

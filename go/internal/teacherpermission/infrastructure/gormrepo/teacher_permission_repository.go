@@ -25,8 +25,17 @@ func NewTeacherPermissionRepository(
 	return &teacherPermissionRepository{db: db, teacherRoleName: teacherRoleName}
 }
 
-// activeTeachers は、同校の有効な教員の users を起点に、teacher_permissions を左結合したクエリです。
+// activeTeachers は、同校の有効な教員の users を起点に、teacher_permissions を左結合したクエリを返します。
+//
+// 概要:
 // deleted_at の絞り込みはGORMの論理削除に頼らず、明示します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - highSchoolID: 高校の識別子
+//
+// 戻り値:
+//   - *gorm.DB: 組み立てたクエリ
 func (r *teacherPermissionRepository) activeTeachers(
 	ctx context.Context, highSchoolID uint,
 ) *gorm.DB {
@@ -39,6 +48,17 @@ func (r *teacherPermissionRepository) activeTeachers(
 }
 
 // ListBySchool は、同校の有効な教員を name_kana 昇順で返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - highSchoolID: 高校の識別子
+//   - page: ページ番号。1未満は1として扱います
+//   - perPage: 1ページの件数
+//
+// 戻り値:
+//   - []repository.TeacherPermissionRecord: 指定したページの教員と権限の記録
+//   - int: 総件数
+//   - error: 失敗の内容
 func (r *teacherPermissionRepository) ListBySchool(
 	ctx context.Context,
 	highSchoolID uint,
@@ -76,7 +96,16 @@ func (r *teacherPermissionRepository) ListBySchool(
 	return records, int(total), nil
 }
 
-// FindByTeacherID は、同校の有効な教員を返します。見つからなければ nil, nil です。
+// FindByTeacherID は、同校の有効な教員を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - highSchoolID: 高校の識別子
+//   - teacherID: 教員の識別子
+//
+// 戻り値:
+//   - *repository.TeacherPermissionRecord: 教員と権限の記録。見つからなければ nil
+//   - error: 失敗の内容
 func (r *teacherPermissionRepository) FindByTeacherID(
 	ctx context.Context,
 	highSchoolID, teacherID uint,
@@ -103,8 +132,18 @@ func (r *teacherPermissionRepository) FindByTeacherID(
 	return &record, nil
 }
 
-// findModel は、teacher_permissions を user_id で1件取得します。無ければ nil です。
+// findModel は、teacher_permissions を user_id で1件取得します。
+//
+// 概要:
 // users と結合しないため、所属校・有効性を問いません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - teacherID: 教員の識別子
+//
+// 戻り値:
+//   - *TeacherPermissionModel: 取得した行。無ければ nil
+//   - error: 失敗の内容
 func (r *teacherPermissionRepository) findModel(
 	ctx context.Context,
 	teacherID uint,

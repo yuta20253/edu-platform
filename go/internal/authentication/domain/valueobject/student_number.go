@@ -26,7 +26,13 @@ func NewStudentNumber(raw string) (StudentNumber, error) {
 	return StudentNumber{schoolCode: schoolCode, body: body}, nil
 }
 
-// isUpperAlnum は s が1文字以上の英大文字・数字のみで構成されているかを返します。
+// isUpperAlnum は、s が1文字以上の英大文字・数字のみで構成されているかを返します。
+//
+// 引数:
+//   - s: 文字列
+//
+// 戻り値:
+//   - bool: 満たせば真
 func isUpperAlnum(s string) bool {
 	if s == "" {
 		return false
@@ -41,7 +47,10 @@ func isUpperAlnum(s string) bool {
 	return true
 }
 
-// SchoolCode は学校コードを返します。
+// SchoolCode は、学校コードを返します。
+//
+// 戻り値:
+//   - string: 学校コード
 func (s StudentNumber) SchoolCode() string {
 	return s.schoolCode
 }
@@ -51,7 +60,13 @@ func (s StudentNumber) String() string {
 	return s.schoolCode + studentNumberSeparator + s.body
 }
 
-// MatchesSchoolCode は学校コードが一致するかを返します。
+// MatchesSchoolCode は、学校コードが一致するかを返します。
+//
+// 引数:
+//   - schoolCode: 学校コード
+//
+// 戻り値:
+//   - bool: 一致すれば真
 func (s StudentNumber) MatchesSchoolCode(schoolCode string) bool {
 	return s.schoolCode == schoolCode
 }

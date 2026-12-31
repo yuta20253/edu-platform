@@ -33,8 +33,12 @@ func NewContext(
 	}
 }
 
-// RegisterRoutes は、draft-task のエンドポイントを rg（/api/v1のグループ）へ登録します。
-// auth は認証Middleware、requireStudent は student ロールの確認Middlewareです。
+// RegisterRoutes は、draft-task のエンドポイントを登録します。
+//
+// 引数:
+//   - rg: /api/v1のグループ
+//   - auth: 認証Middleware
+//   - requireStudent: student ロールの確認Middleware
 func (c *Context) RegisterRoutes(
 	rg *gin.RouterGroup,
 	auth gin.HandlerFunc,

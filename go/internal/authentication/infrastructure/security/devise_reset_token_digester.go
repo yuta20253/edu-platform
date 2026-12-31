@@ -36,6 +36,12 @@ func NewDeviseResetTokenDigester(secretKeyBase string) (*DeviseResetTokenDigeste
 }
 
 // Digest は、rawToken の HMAC-SHA256 を16進小文字で返します。
+//
+// 引数:
+//   - rawToken: トークンの生の値
+//
+// 戻り値:
+//   - string: ダイジェスト
 func (d *DeviseResetTokenDigester) Digest(rawToken string) string {
 	mac := hmac.New(sha256.New, d.key)
 	mac.Write([]byte(rawToken))

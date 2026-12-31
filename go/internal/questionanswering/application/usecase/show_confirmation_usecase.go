@@ -33,6 +33,19 @@ func NewShowConfirmationUseCase(
 }
 
 // Execute は、単元のすべての問題の解答の状況を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - q: 利用者と対象の指定
+//
+// 戻り値:
+//   - []dto.ConfirmationItem: 問題ごとの解答の状況
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 404 / ErrTaskNotFound: タスクが無い
+//   - 404 / ErrUnitNotFound: 単元が紐づいていない
+//   - q.InputError: 指定されていれば、対象の確認の後にそのまま返す
 func (u *ShowConfirmationUseCase) Execute(
 	ctx context.Context, q dto.ShowConfirmationQuery,
 ) ([]dto.ConfirmationItem, error) {
@@ -66,7 +79,17 @@ func (u *ShowConfirmationUseCase) Execute(
 }
 
 // findHistories は、指定された問題の解答履歴を、問題の識別子で引けるマップで返します。
+//
+// 概要:
 // 同じ問題の履歴が複数あれば、後のものが残ります。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - q: 利用者と対象の指定
+//
+// 戻り値:
+//   - map[uint]*entity.QuestionHistory: 問題の識別子ごとの解答履歴
+//   - error: 失敗の内容
 func (u *ShowConfirmationUseCase) findHistories(
 	ctx context.Context, q dto.ShowConfirmationQuery,
 ) (map[uint]*entity.QuestionHistory, error) {
@@ -88,6 +111,14 @@ func (u *ShowConfirmationUseCase) findHistories(
 }
 
 // findChoiceNumbers は、解答履歴が指す選択肢の番号をまとめて返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - histories: 問題の識別子ごとの解答履歴
+//
+// 戻り値:
+//   - map[uint]*int: 選択肢の識別子ごとの番号
+//   - error: 失敗の内容
 func (u *ShowConfirmationUseCase) findChoiceNumbers(
 	ctx context.Context, histories map[uint]*entity.QuestionHistory,
 ) (map[uint]*int, error) {
@@ -107,7 +138,15 @@ func (u *ShowConfirmationUseCase) findChoiceNumbers(
 	return numbers, nil
 }
 
-// toConfirmationItem は、h が nil なら未解答の項目を返します。
+// toConfirmationItem は、問題と解答履歴から、解答の状況の項目を組み立てます。
+//
+// 引数:
+//   - q: 問題
+//   - h: 解答履歴。nil なら未解答の項目にします
+//   - numbers: 選択肢の識別子ごとの番号
+//
+// 戻り値:
+//   - dto.ConfirmationItem: 解答の状況の項目
 func toConfirmationItem(
 	q application.QuestionRef, h *entity.QuestionHistory, numbers map[uint]*int,
 ) dto.ConfirmationItem {

@@ -16,7 +16,14 @@ const (
 	GenderOther  Gender = "other"
 )
 
-// Value は、DBへ書き込む整数を返します。3値以外はエラーです。
+// Value は、DBへ書き込む整数を返します。
+//
+// 戻り値:
+//   - driver.Value: 整数
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 書き込めないエラー: 3値以外
 func (g Gender) Value() (driver.Value, error) {
 	switch g {
 	case GenderMale:
@@ -30,7 +37,19 @@ func (g Gender) Value() (driver.Value, error) {
 	return nil, fmt.Errorf("性別%qはDBに書き込めません", string(g))
 }
 
-// Scan は、DBから読んだ整数を性別へ変換します。NULLは空文字になります。
+// Scan は、DBから読んだ整数を性別へ変換します。
+//
+// 概要:
+// NULLは空文字になります。
+//
+// 引数:
+//   - src: 列の値
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 読めないエラー: 値の型が扱えないか、整数として読めないか、範囲外
 func (g *Gender) Scan(src any) error {
 	var n int64
 

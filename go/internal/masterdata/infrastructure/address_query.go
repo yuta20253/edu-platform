@@ -12,8 +12,22 @@ import (
 )
 
 // SearchAddresses は、都道府県で絞り込んだ論理削除されていない住所を、都道府県名とともに返します。
+//
+// 概要:
 // city・town が空白のみでなければ、それぞれ部分一致で絞り込みます（前後の空白は除かずに使う）。
-// 結果は addresses.id の昇順に並べます（Rails の AddressesQuery は並び替えを指定せず、主キーの順に返す）。
+// 結果は addresses.id の昇順に並べます
+// （Rails の AddressesQuery は並び替えを指定せず、主キーの順に返す）。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - prefectureID: 都道府県の識別子
+//   - city: 市区町村の検索語
+//   - town: 町域の検索語
+//
+// 戻り値:
+//   - []AddressWithPrefectureRow: 住所の行
+//   - error: 失敗の内容
 func SearchAddresses(
 	ctx context.Context,
 	db *gorm.DB,
@@ -45,8 +59,20 @@ func SearchAddresses(
 	return rows, nil
 }
 
-// FindAddressesByIDs は、識別子の集合に一致する住所を、都道府県名とともに返します。論理削除済みも返します。
-// 都道府県が無い住所も返し、その行では PrefectureID・PrefectureName が nil になります。
+// FindAddressesByIDs は、識別子の集合に一致する住所を、都道府県名とともに返します。
+//
+// 概要:
+// 論理削除済みも返します。都道府県が無い住所も返し、
+// その行では PrefectureID・PrefectureName が nil になります。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - ids: 住所の識別子の集合
+//
+// 戻り値:
+//   - []AddressWithPrefectureRow: 住所の行
+//   - error: 失敗の内容
 func FindAddressesByIDs(
 	ctx context.Context,
 	db *gorm.DB,

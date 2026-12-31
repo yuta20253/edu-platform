@@ -34,7 +34,21 @@ type Task struct {
 	UpdatedAt   time.Time
 }
 
-// Validate は、項目を検証します。失敗はすべてまとめて返します。
+// Validate は、タスクの項目を検証します。
+//
+// 概要:
+// 失敗はすべて errors.Join でまとめて返します。
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrTitleRequired: タイトルが空か空白のみ
+//   - ErrTitleTooLong: タイトルが長すぎる
+//   - ErrContentRequired: 内容が空か空白のみ
+//   - ErrDueDateRequired: 期限日が未設定
+//   - ErrPriorityRequired: 優先度が許容値の範囲外
+//   - ErrInvalidTaskStatus: 状態が許容値の範囲外
 func (t *Task) Validate() error {
 	var errs []error
 	if strings.TrimSpace(t.Title) == "" {
@@ -59,7 +73,13 @@ func (t *Task) Validate() error {
 	return errors.Join(errs...)
 }
 
-// ApplyStatus は、状態を反映し、完了日時を合わせます。完了なら現在時刻、それ以外は nil です。
+// ApplyStatus は、状態を反映し、完了日時を合わせます。
+//
+// 概要:
+// 完了なら現在時刻、それ以外は nil です。
+//
+// 引数:
+//   - s: 反映する状態
 func (t *Task) ApplyStatus(s TaskStatus) {
 	t.Status = s
 	t.CompletedAt = nil
@@ -70,6 +90,9 @@ func (t *Task) ApplyStatus(s TaskStatus) {
 }
 
 // IsNotStarted は、未着手かを返します。
+//
+// 戻り値:
+//   - bool: 未着手なら真
 func (t Task) IsNotStarted() bool {
 	return t.Status == TaskStatusNotStarted
 }

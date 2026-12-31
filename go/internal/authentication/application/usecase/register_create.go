@@ -10,7 +10,24 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/valueobject"
 )
 
-// create は通常登録を行います。高校・学年の参照はトランザクションの外で行い、作成だけをトランザクションにします。
+// create は、通常登録を行います。
+//
+// 概要:
+// 高校・学年の参照はトランザクションの外で行い、作成だけをトランザクションにします。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - in: 検証済みの登録の入力
+//
+// 戻り値:
+//   - dto.RegisterResult: 登録の結果
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrRegistrationRequirementNotMet: 必須項目が未指定
+//   - ErrHighSchoolNotFound: 高校が無い
+//   - ErrGradeNotFound: 学年が高校に属さない
+//   - ErrEmailAlreadyTaken: メールアドレスが使われている
 func (u *RegisterUseCase) create(
 	ctx context.Context,
 	in registerInput,

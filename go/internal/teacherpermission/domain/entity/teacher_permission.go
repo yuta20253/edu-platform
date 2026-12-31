@@ -43,17 +43,26 @@ func NewTeacherPermission(
 	}, nil
 }
 
-// UpdateGradeScope は学年閲覧範囲を更新します。
+// UpdateGradeScope は、学年閲覧範囲を更新します。
+//
+// 引数:
+//   - newScope: 新しい学年閲覧範囲
 func (p *TeacherPermission) UpdateGradeScope(newScope valueobject.GradeScope) {
 	p.GradeScope = newScope
 }
 
-// UpdateManageOtherTeachers は他教員管理権限を更新します。
+// UpdateManageOtherTeachers は、他教員管理権限を更新します。
+//
+// 引数:
+//   - newFlag: 新しい他教員管理権限
 func (p *TeacherPermission) UpdateManageOtherTeachers(newFlag valueobject.ManageOtherTeachersFlag) {
 	p.ManageOtherTeachers = newFlag
 }
 
 // CanManageOtherTeachers は、保有する権限で他教員を管理できるかを返します。
+//
+// 戻り値:
+//   - bool: 管理できれば真
 func (p *TeacherPermission) CanManageOtherTeachers() bool {
 	return p.ManageOtherTeachers.CanManage()
 }

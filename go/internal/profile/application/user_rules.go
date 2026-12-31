@@ -14,8 +14,23 @@ type UserRuleFacts struct {
 	SchoolClassGradeID *uint
 }
 
-// ValidateUserRules は、Railsの User の検証を、高校→学年→学級の順に返します。
-// 教員・生徒は高校、生徒は学年が必要です。学級の学年とユーザーの学年は、ともにあれば一致が必要です。
+// ValidateUserRules は、ユーザーの高校・学年・学級の設定を検証します。
+//
+// 概要:
+// Railsの User の検証を、高校→学年→学級の順に返します。
+// 教員・生徒は高校、生徒は学年が必要です。
+// 学級の学年とユーザーの学年は、ともにあれば一致が必要です。
+//
+// 引数:
+//   - f: 検証に使うユーザーの事実
+//
+// 戻り値:
+//   - []error: 失敗の一覧
+//
+// エラー:
+//   - ErrHighSchoolBlank: 教員・生徒に高校が無い
+//   - ErrGradeBlank: 生徒に学年が無い
+//   - ErrSchoolClassGradeMismatch: 学級の学年とユーザーの学年が違う
 func ValidateUserRules(f UserRuleFacts) []error {
 	var errs []error
 

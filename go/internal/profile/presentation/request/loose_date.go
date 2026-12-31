@@ -15,7 +15,10 @@ type LooseDate struct {
 	value *time.Time
 }
 
-// Time は、日付（UTCの0時）を返します。未指定の場合は nil です。
+// Time は、日付（UTCの0時）を返します。
+//
+// 戻り値:
+//   - *time.Time: 日付。未指定の場合は nil
 func (d LooseDate) Time() *time.Time {
 	if d.value == nil {
 		return nil

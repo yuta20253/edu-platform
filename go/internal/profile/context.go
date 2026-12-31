@@ -64,14 +64,31 @@ func NewContext(
 	}
 }
 
-// RegisterRoutes は、PATCH /api/v1/profile を rg（/api/v1のグループ）へ登録します。
-// auth は、認証ミドルウェアです。
+// RegisterRoutes は、PATCH /api/v1/profile を登録します。
+//
+// 引数:
+//   - rg: /api/v1のグループ
+//   - auth: 認証ミドルウェア
 func (c *Context) RegisterRoutes(rg *gin.RouterGroup, auth gin.HandlerFunc) {
 	presentation.RegisterRoutes(rg, auth, c.handler)
 }
 
-// FindProfileSummary は、ユーザーの氏名・氏名カナ・個人情報・住所と、プロフィールの登録が
-// 完了しているかを返します。認可は行いません。呼び出し元が認証済みのユーザーの userID を渡します。
+// FindProfileSummary は、ユーザーのプロフィールの概要を返します。
+//
+// 概要:
+// 氏名・氏名カナ・個人情報・住所と、プロフィールの登録が完了しているかを返します。
+// 認可は行いません。呼び出し元が認証済みのユーザーの userID を渡します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: ユーザーの識別子
+//
+// 戻り値:
+//   - ProfileSummary: プロフィールの概要
+//   - error: 失敗の内容
+//
+// エラー:
+//   - gorm.ErrRecordNotFound を含むエラー: ユーザーが存在しない
 func (c *Context) FindProfileSummary(ctx context.Context, userID uint) (ProfileSummary, error) {
 	return application.FindProfileSummary(
 		ctx, c.accountStore, c.infoStore, c.addressDirectory, userID,

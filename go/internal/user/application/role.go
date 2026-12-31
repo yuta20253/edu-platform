@@ -28,7 +28,16 @@ func roleFromName(name *int32) (Role, error) {
 }
 
 // RoleName は、役割に対応する user_roles.name の整数を返します。
+//
+// 概要:
 // 他Contextが user_roles を参照するとき、整数を自前で持たずに済むよう公開します。
+//
+// 引数:
+//   - role: 役割
+//
+// 戻り値:
+//   - int32: user_roles.name の整数
+//   - error: 失敗の内容
 func RoleName(role Role) (int32, error) {
 	return roleToName(role)
 }

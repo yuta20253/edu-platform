@@ -8,7 +8,15 @@ import (
 )
 
 // buildModels は、リクエストから ProfileAccount・PersonalInfo を組み立てます。
-// 住所IDが指定されていて、0以下または int64 に入らない値の場合は、addressInvalid が真です。
+//
+// 引数:
+//   - userID: ユーザーの識別子
+//   - req: 更新の入力
+//
+// 戻り値:
+//   - *application.ProfileAccount: ユーザー
+//   - *application.PersonalInfo: 個人情報
+//   - bool: 住所IDが指定されていて、0以下または int64 に入らない値の場合は真
 func buildModels(
 	userID uint,
 	req request.UpdateProfileRequest,
@@ -39,8 +47,17 @@ func stringOrEmpty(s *string) string {
 	return *s
 }
 
-// addressIDOf は、住所IDを返します。未指定なら nil です。
+// addressIDOf は、住所IDを返します。
+//
+// 概要:
 // 0以下、または int64 に入らない値は、実在しない住所として invalid を真にします。
+//
+// 引数:
+//   - i: 住所IDの入力
+//
+// 戻り値:
+//   - *uint: 住所ID。未指定なら nil
+//   - bool: 実在しない住所の値なら真
 func addressIDOf(i request.LooseInt) (id *uint, invalid bool) {
 	n := i.Int()
 	if n == nil {
@@ -56,7 +73,18 @@ func addressIDOf(i request.LooseInt) (id *uint, invalid bool) {
 	return &v, false
 }
 
-// save は、既存の個人情報があればその行を引き継いで、プロフィールを更新します。
+// save は、プロフィールを更新します。
+//
+// 概要:
+// 既存の個人情報があればその行を引き継ぎます。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//   - account: 更新後の値を持つユーザー
+//   - info: 更新後の値を持つ個人情報
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (h *ProfileHandler) save(
 	c *gin.Context,
 	account *application.ProfileAccount,

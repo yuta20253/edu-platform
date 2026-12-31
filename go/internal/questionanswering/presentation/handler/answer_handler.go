@@ -30,9 +30,17 @@ func NewAnswerHandler(
 	return &AnswerHandler{createUsecase: create, updateUsecase: update}
 }
 
-// CreateAnswer は、ログイン中の生徒の解答を登録します
-// （POST /api/v1/student/tasks/:task_id/units/:unit_id/answers）。
+// CreateAnswer は、ログイン中の生徒の解答を登録します（POST /api/v1/student/tasks/:task_id/units/:unit_id/answers）。
+//
+// 概要:
 // ルートのパラメータ名は、id がタスク、unit_id が単元です。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
+//   - 422: 本文がJSONとして読めない・型が違う、入力の不備、または対象が正しくない
 func (h *AnswerHandler) CreateAnswer(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, ok := currentuser.FromContext(ctx)
@@ -67,8 +75,14 @@ func (h *AnswerHandler) CreateAnswer(c *gin.Context) {
 	c.JSON(http.StatusCreated, response.NewAnswerResponse(result))
 }
 
-// UpdateAnswer は、ログイン中の生徒の解答を差し替えます
-// （PATCH /api/v1/student/tasks/:task_id/units/:unit_id/answers）。
+// UpdateAnswer は、ログイン中の生徒の解答を差し替えます（PATCH /api/v1/student/tasks/:task_id/units/:unit_id/answers）。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
+//   - 422: 本文がJSONとして読めない・型が違う、入力の不備、選択肢が対象外、または解答履歴が無い
 func (h *AnswerHandler) UpdateAnswer(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, ok := currentuser.FromContext(ctx)
@@ -103,8 +117,20 @@ func (h *AnswerHandler) UpdateAnswer(c *gin.Context) {
 	c.JSON(http.StatusOK, response.NewAnswerResponse(result))
 }
 
-// bindAnswer は、リクエストボディを読みます。空の本文は、すべての項目が無いものとして扱います。
-// JSONとして読めない本文と、型の違う値は422です。
+// bindAnswer は、リクエストボディを読みます。
+//
+// 概要:
+// 空の本文は、すべての項目が無いものとして扱います。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// 戻り値:
+//   - request.AnswerRequest: 読み取った値
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 422: 本文がJSONとして読めない、または値の型が違う
 func bindAnswer(c *gin.Context) (request.AnswerRequest, error) {
 	var req request.AnswerRequest
 

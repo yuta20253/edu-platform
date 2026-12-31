@@ -28,7 +28,14 @@ type Config struct {
 	SecretKeyBase string
 }
 
-// Load は環境変数から設定値を読み込みます。
+// Load は、環境変数から設定値を読み込みます。
+//
+// 戻り値:
+//   - *Config: 設定値
+//   - error: 失敗の内容
+//
+// エラー:
+//   - DB_PORT を整数として読み込めないエラー
 func Load() (*Config, error) {
 	dbPort, err := strconv.Atoi(os.Getenv("DB_PORT"))
 	if err != nil {
@@ -52,9 +59,17 @@ func Load() (*Config, error) {
 	}, nil
 }
 
-// ValidateAuthKeys は認証用の鍵（JWTSecretKey・SecretKeyBase）が空でないことを検証します。
+// ValidateAuthKeys は、認証用の鍵（JWTSecretKey・SecretKeyBase）が空でないことを検証します。
+//
+// 概要:
 // 空白のみの値も空とみなし、空の項目の環境変数名をすべてエラーに含めます（鍵の値は含めません）。
 // 認証を配線する起動処理（main）が起動時に呼びます。Load では必須にしません。
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 鍵が設定されていないエラー: いずれかの鍵が空か空白のみ
 func (c *Config) ValidateAuthKeys() error {
 	var missing []string
 

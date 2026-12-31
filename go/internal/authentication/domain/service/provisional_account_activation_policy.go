@@ -9,14 +9,25 @@ import (
 // ProvisionalAccountActivationPolicy は、生徒コードに一致する仮アカウントを有効化してよいかを判定します。
 type ProvisionalAccountActivationPolicy struct{}
 
-// Authorize は、account を有効化してよいかを判定し、よければ nil を返します。
-//   - account が nil（該当する仮アカウントが無い）なら ErrProvisionalAccountNotFound
-//   - 生徒コードの学校コードが highSchoolSchoolCode と違う、または account の所属高校が
-//     highSchoolID と違う（未設定を含む）なら ErrStudentNumberSchoolMismatch
-//   - account が仮登録でない（有効化済み）なら ErrProvisionalAccountAlreadyActivated
-//   - account にロールが無いなら ErrAccountRoleMissing
+// Authorize は、account を有効化してよいかを判定します。
 //
+// 概要:
 // 学校の照合を有効化済みの判定より先に行い、他校の生徒コードの有効化状態を推測させません。
+//
+// 引数:
+//   - account: 仮アカウント。該当が無ければ nil
+//   - studentNumber: 生徒コード
+//   - highSchoolID: 選択された高校の識別子
+//   - highSchoolSchoolCode: 選択された高校の学校コード
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrProvisionalAccountNotFound: account が nil（該当する仮アカウントが無い）
+//   - ErrStudentNumberSchoolMismatch: 学校コードか所属高校が違う（所属高校の未設定を含む）
+//   - ErrProvisionalAccountAlreadyActivated: 仮登録でない（有効化済み）
+//   - ErrAccountRoleMissing: ロールが無い
 func (ProvisionalAccountActivationPolicy) Authorize(
 	account *entity.Account,
 	studentNumber valueobject.StudentNumber,

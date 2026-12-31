@@ -25,8 +25,18 @@ func NewService(
 }
 
 // FindTaskStatusesByGoalID は、目標に紐づくタスクの状態の名前を、タスクごとに1件ずつ返します。
-// 該当が無い場合は空のスライスです。
+//
+// 概要:
 // forUpdate が真のときは対象の行を排他ロックするため、呼び出し側のトランザクションの内側で呼びます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - goalID: 目標の識別子
+//   - forUpdate: 対象の行を排他ロックするなら真
+//
+// 戻り値:
+//   - []string: 状態の名前。該当が無い場合は空のスライス
+//   - error: 失敗の内容
 func (s *Service) FindTaskStatusesByGoalID(
 	ctx context.Context, goalID uint, forUpdate bool,
 ) ([]string, error) {

@@ -28,7 +28,15 @@ func newTeacherPermissionReader(
 	return &teacherPermissionReader{finder: finder}
 }
 
-// FindTeacherPermission は、教員の権限設定を返します。設定が無い場合は nil, nil です。
+// FindTeacherPermission は、教員の権限設定を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - teacherID: 教員の識別子
+//
+// 戻り値:
+//   - *authentication.TeacherPermissionSummary: 権限設定。設定が無い場合は nil
+//   - error: 失敗の内容
 func (r *teacherPermissionReader) FindTeacherPermission(
 	ctx context.Context,
 	teacherID uint,

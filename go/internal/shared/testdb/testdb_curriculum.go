@@ -91,7 +91,16 @@ const (
 )
 
 // curriculumDefinition は、学習内容の table の CREATE TABLE 文と、外部キーの参照先のテーブルを返します。
+//
+// 概要:
 // definition が学習内容のテーブルだと確かめてから呼びます。
+//
+// 引数:
+//   - table: 学習内容のテーブル
+//
+// 戻り値:
+//   - string: CREATE TABLE 文
+//   - []Table: 参照先のテーブル
 func curriculumDefinition(table Table) (string, []Table) {
 	switch table {
 	case Subjects:

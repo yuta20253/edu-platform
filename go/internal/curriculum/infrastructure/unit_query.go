@@ -18,7 +18,19 @@ const joinCourses = "JOIN courses ON courses.id = units.course_id"
 // ErrUnitNotFound は、単元の該当が無いエラーです。
 var ErrUnitNotFound = errors.New("単元が見つかりません")
 
-// CountUnitsByIDs は、ids に一致する単元の件数を返します。論理削除済みも数えます。
+// CountUnitsByIDs は、ids に一致する単元の件数を返します。
+//
+// 概要:
+// 論理削除済みも数えます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - int64: 単元の件数
+//   - error: 失敗の内容
 func CountUnitsByIDs(ctx context.Context, db *gorm.DB, unitIDs []uint) (int64, error) {
 	var n int64
 	err := gormtx.DBFromContext(ctx, db).
@@ -33,6 +45,13 @@ func CountUnitsByIDs(ctx context.Context, db *gorm.DB, unitIDs []uint) (int64, e
 }
 
 // unitsWithCourse は、単元とコースを結合する検索の土台を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//
+// 戻り値:
+//   - *gorm.DB: 検索の土台
 func unitsWithCourse(ctx context.Context, db *gorm.DB) *gorm.DB {
 	return gormtx.DBFromContext(ctx, db).
 		Table("units").
@@ -41,7 +60,18 @@ func unitsWithCourse(ctx context.Context, db *gorm.DB) *gorm.DB {
 }
 
 // FindUnitsByIDs は、ids に一致する単元を、コースのレベルとあわせて返します。
+//
+// 概要:
 // 論理削除済みも返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - []UnitWithCourseRow: 単元の行
+//   - error: 失敗の内容
 func FindUnitsByIDs(
 	ctx context.Context, db *gorm.DB, unitIDs []uint,
 ) ([]UnitWithCourseRow, error) {
@@ -54,8 +84,22 @@ func FindUnitsByIDs(
 	return rows, nil
 }
 
-// FindUnitByID は、単元を1件、コースのレベルとあわせて返します。論理削除済みも返します。
-// 該当が無ければ ErrUnitNotFound を返します。
+// FindUnitByID は、単元を1件、コースのレベルとあわせて返します。
+//
+// 概要:
+// 論理削除済みも返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - unitID: 単元の識別子
+//
+// 戻り値:
+//   - *UnitWithCourseRow: 単元の行
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrUnitNotFound: 該当が無い
 func FindUnitByID(ctx context.Context, db *gorm.DB, unitID uint) (*UnitWithCourseRow, error) {
 	var row UnitWithCourseRow
 	err := unitsWithCourse(ctx, db).Where("units.id = ?", unitID).Take(&row).Error
@@ -70,6 +114,15 @@ func FindUnitByID(ctx context.Context, db *gorm.DB, unitID uint) (*UnitWithCours
 }
 
 // FindUnitsByCourseID は、コースの論理削除されていない単元を id の昇順で返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - courseID: コースの識別子
+//
+// 戻り値:
+//   - []UnitRow: 単元の行
+//   - error: 失敗の内容
 func FindUnitsByCourseID(ctx context.Context, db *gorm.DB, courseID uint) ([]UnitRow, error) {
 	var rows []UnitRow
 	err := gormtx.DBFromContext(ctx, db).
@@ -84,15 +137,34 @@ func FindUnitsByCourseID(ctx context.Context, db *gorm.DB, courseID uint) ([]Uni
 }
 
 // notDeleted は、Preload に使う、論理削除されていない行を order の順で取る条件を返します。
+//
+// 引数:
+//   - order: 並び順
+//
+// 戻り値:
+//   - func(*gorm.DB) *gorm.DB: Preload の条件
 func notDeleted(order string) func(*gorm.DB) *gorm.DB {
 	return func(db *gorm.DB) *gorm.DB {
 		return db.Where("deleted_at IS NULL").Order(order)
 	}
 }
 
-// FindUnitForDetail は、courseID のコースに属する単元を、コース・科目・問題・選択肢・ヒント・解説と
-// あわせて返します。該当が無ければ found は false です。
+// FindUnitForDetail は、courseID のコースに属する単元を、関連する行とあわせて返します。
+//
+// 概要:
+// コース・科目・問題・選択肢・ヒント・解説とあわせて返します。
 // 単元とコースは論理削除済みでも返し、問題と子の行は論理削除されていないものだけを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - courseID: コースの識別子
+//   - unitID: 単元の識別子
+//
+// 戻り値:
+//   - *UnitDetailRow: 単元の行
+//   - bool: 該当が無ければ偽
+//   - error: 失敗の内容
 func FindUnitForDetail(
 	ctx context.Context, db *gorm.DB, courseID, unitID uint,
 ) (*UnitDetailRow, bool, error) {

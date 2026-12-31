@@ -18,8 +18,13 @@ type Task func(ctx context.Context) error
 // TaskMap は定期実行するタスクの集合です。キーはログ出力用の識別名です。
 type TaskMap map[string]Task
 
-// Merge は other のタスクを m へ追加します。
+// Merge は、other のタスクを m へ追加します。
+//
+// 概要:
 // 同じ名前が既に登録されている場合は、起動時の設定ミスとして panic します。
+//
+// 引数:
+//   - other: 追加するタスク
 func (m TaskMap) Merge(other TaskMap) {
 	for name, task := range other {
 		if _, exists := m[name]; exists {
@@ -30,10 +35,17 @@ func (m TaskMap) Merge(other TaskMap) {
 	}
 }
 
-// Run は interval ごとに tasks をすべて実行します。ctx がキャンセルされると、
-// 実行中のタスクの完了を待たずに戻ります。
+// Run は、interval ごとに tasks をすべて実行します。
+//
+// 概要:
+// ctx がキャンセルされると、実行中のタスクの完了を待たずに戻ります。
 // 前の周期の実行が終わっていない場合、その周期の実行は見送ります。
 // タスクのエラーとpanicは slog のデフォルトロガーに出力し、他のタスクと次の周期は続けます。
+//
+// 引数:
+//   - ctx: キャンセルで停止するコンテキスト
+//   - interval: 実行の間隔
+//   - tasks: 実行するタスク
 func Run(ctx context.Context, interval time.Duration, tasks TaskMap) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()

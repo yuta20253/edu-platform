@@ -31,7 +31,16 @@ func NewTodayAnswerCountRepository(
 }
 
 // Increment は、当日の解答件数を1加算します。
+//
+// 概要:
 // 有効期限は、キーにまだ付いていない場合だけ設定します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (r *todayAnswerCountRepository) Increment(ctx context.Context, userID uint) error {
 	now := r.clock().In(japanStandardTime)
 	key := todayKey(userID, now)
@@ -51,7 +60,15 @@ func (r *todayAnswerCountRepository) Increment(ctx context.Context, userID uint)
 	return nil
 }
 
-// Find は、当日の解答件数を返します。キーが無ければ0です。
+// Find は、当日の解答件数を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - int: 当日の解答件数。キーが無ければ0
+//   - error: 失敗の内容
 func (r *todayAnswerCountRepository) Find(ctx context.Context, userID uint) (int, error) {
 	count, err := r.client.Get(ctx, todayKey(userID, r.clock().In(japanStandardTime))).Int()
 	if errors.Is(err, redis.Nil) {
@@ -64,7 +81,14 @@ func (r *todayAnswerCountRepository) Find(ctx context.Context, userID uint) (int
 	return count, nil
 }
 
-// todayKey は、利用者の、now の日付のキーです。
+// todayKey は、利用者の、now の日付のキーを返します。
+//
+// 引数:
+//   - userID: 利用者の識別子
+//   - now: 現在の日時
+//
+// 戻り値:
+//   - string: キー
 func todayKey(userID uint, now time.Time) string {
 	return fmt.Sprintf("student:today_answer_count:%d:%s", userID, now.Format(time.DateOnly))
 }

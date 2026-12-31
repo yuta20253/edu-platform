@@ -32,6 +32,9 @@ func (e *requestError) StatusCode() int { return e.status }
 func (e *requestError) LogLevel() slog.Level { return slog.LevelInfo }
 
 // Messages は、レスポンスの errors 配列に入れるメッセージを返します。
+//
+// 戻り値:
+//   - []string: メッセージの一覧
 func (e *requestError) Messages() []string { return e.messages }
 
 func newRequestError(status int, messages ...string) *requestError {
@@ -43,7 +46,18 @@ func unprocessable(messages ...string) *requestError {
 }
 
 // toAppError は、draft-task のエラーを、ステータスを持つエラーにします。
+//
+// 概要:
 // それ以外のエラーはそのまま返し、500にします。
+//
+// 引数:
+//   - err: 変換するエラー
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 404: err が ErrDraftTaskNotFound
 func toAppError(err error) error {
 	if errors.Is(err, application.ErrDraftTaskNotFound) {
 		return apperror.NewNotFound(application.ErrDraftTaskNotFound.Error())
@@ -53,6 +67,12 @@ func toAppError(err error) error {
 }
 
 // unjoin は、errors.Join でまとめたエラーを、個々のエラーに分けます。
+//
+// 引数:
+//   - err: まとめたエラー
+//
+// 戻り値:
+//   - []error: 個々のエラー。まとめていないエラーは1件、nil は nil
 func unjoin(err error) []error {
 	if err == nil {
 		return nil

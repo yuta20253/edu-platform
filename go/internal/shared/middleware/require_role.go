@@ -12,9 +12,18 @@ import (
 
 const forbiddenMsg = "この操作を行う権限がありません"
 
-// RequireRole は、current user のロール・リクエストのパス・メソッドの組を enforcer で判定し、
+// RequireRole は、ロールを確認するミドルウェアを返します。
+//
+// 概要:
+// current user のロール・リクエストのパス・メソッドの組を enforcer で判定し、
 // 許可されないリクエストを中断します。AuthMiddleware の後段で使います。
 // ロールが無ければ401、拒否なら403です。判定の失敗は c.Error に渡します。
+//
+// 引数:
+//   - enforcer: 認可の判定器
+//
+// 戻り値:
+//   - gin.HandlerFunc: ミドルウェア
 func RequireRole(enforcer *casbin.Enforcer) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		role, ok := currentuser.RoleFromContext(c.Request.Context())

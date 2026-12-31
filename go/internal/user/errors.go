@@ -14,7 +14,13 @@ var (
 	ErrSendInvitationEmailRequired = application.ErrSendInvitationEmailRequired
 )
 
-// IsEmailAlreadyUsed は err がメールアドレスの使用済み（email の taken）を含むかを返します。
+// IsEmailAlreadyUsed は、err がメールアドレスの使用済み（email の taken）を含むかを返します。
+//
+// 引数:
+//   - err: 調べるエラー
+//
+// 戻り値:
+//   - bool: 含んでいれば真
 func IsEmailAlreadyUsed(err error) bool {
 	return application.IsEmailAlreadyUsed(err)
 }

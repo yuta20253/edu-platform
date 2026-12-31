@@ -25,7 +25,19 @@ func NewListQuestionsUseCase(
 	return &ListQuestionsUseCase{taskUnits: taskUnits, questions: questions, histories: histories}
 }
 
-// Execute は、問題の一覧を返します。問題が無い場合は空のスライスです。
+// Execute は、問題の一覧を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - q: 利用者と対象の指定
+//
+// 戻り値:
+//   - []dto.QuestionListItem: 問題の一覧。問題が無い場合は空のスライス
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 404 / ErrTaskNotFound: タスクが無い
+//   - 404 / ErrUnitNotFound: 単元が紐づいていない
 func (u *ListQuestionsUseCase) Execute(
 	ctx context.Context, q dto.ListQuestionsQuery,
 ) ([]dto.QuestionListItem, error) {

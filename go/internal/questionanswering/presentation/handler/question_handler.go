@@ -21,9 +21,18 @@ func NewQuestionHandler(u *usecase.ListQuestionsUseCase) *QuestionHandler {
 	return &QuestionHandler{usecase: u}
 }
 
-// ListQuestions は、ログイン中の生徒のタスクの単元の問題を返します
-// （GET /api/v1/student/tasks/:task_id/units/:unit_id/questions）。
+// ListQuestions は、ログイン中の生徒のタスクの単元の問題を返します。
+//
+// 概要:
+// GET /api/v1/student/tasks/:task_id/units/:unit_id/questions
 // ルートのパラメータ名は、id がタスク、unit_id が単元です。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
+//   - 404: タスクが無い、または単元が紐づいていない
 func (h *QuestionHandler) ListQuestions(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, ok := currentuser.FromContext(ctx)

@@ -21,9 +21,18 @@ func NewSubmissionHandler(u *usecase.SubmitTaskUseCase) *SubmissionHandler {
 	return &SubmissionHandler{usecase: u}
 }
 
-// UpdateSubmission は、ログイン中の生徒のタスクを提出します
-// （PATCH /api/v1/student/tasks/:task_id/submission）。リクエストボディは読みません。
+// UpdateSubmission は、ログイン中の生徒のタスクを提出します（PATCH /api/v1/student/tasks/:task_id/submission）。
+//
+// 概要:
+// リクエストボディは読みません。
 // ルートのパラメータ名は、id がタスクです。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
+//   - 404: タスクか目標が無い
 func (h *SubmissionHandler) UpdateSubmission(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, ok := currentuser.FromContext(ctx)

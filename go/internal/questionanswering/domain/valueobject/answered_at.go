@@ -22,4 +22,7 @@ func NewAnsweredAt(t time.Time) (AnsweredAt, error) {
 }
 
 // Value は、解答した日時を返します。
+//
+// 戻り値:
+//   - time.Time: 解答した日時
 func (a AnsweredAt) Value() time.Time { return a.value }

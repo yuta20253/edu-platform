@@ -15,7 +15,17 @@ type GradeItem struct {
 }
 
 // ListGradesByHighSchool は、指定された高校に属する学年を年次の昇順で、表示名を付けて返します。
-// 高校の実在確認を行わず、存在しない識別子（0を含む）では空スライスを返します。
+//
+// 概要:
+// 高校の実在確認を行いません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - highSchoolID: 高校の識別子
+//
+// 戻り値:
+//   - []GradeItem: 学年の一覧。存在しない識別子（0を含む）では空スライス
+//   - error: 失敗の内容
 func (s *Service) ListGradesByHighSchool(
 	ctx context.Context,
 	highSchoolID uint,

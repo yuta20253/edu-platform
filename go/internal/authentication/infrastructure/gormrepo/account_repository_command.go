@@ -10,9 +10,22 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/authentication/domain/repository"
 )
 
-// Create は、アカウントを作成します。activated_at は設定しません。
+// Create は、アカウントを作成します。
+//
+// 概要:
+// activated_at は設定しません。
 // jti は CreateAccountParams に無いため、本メソッドが UUID v4 を生成して設定します。
-// メールアドレスの重複は ErrEmailAlreadyTaken へ変換します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - params: 作成する内容
+//
+// 戻り値:
+//   - *entity.Account: 作成したアカウント
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrEmailAlreadyTaken: メールアドレスの重複
 func (r *accountRepository) Create(
 	ctx context.Context,
 	params repository.CreateAccountParams,
@@ -41,11 +54,25 @@ func (r *accountRepository) Create(
 }
 
 // ActivateProvisionalAccount は、仮アカウントを入力内容で更新し、activated_at を設定します。
+//
+// 概要:
 // 未有効化・招待待ち（仮アカウントのまま）・退会していない行だけを更新するため、
 // 検索から更新までの間に別のリクエストが先に有効化していた場合や、招待リンクでパスワードの設定が
-// 済んでいた場合は、何も更新せず ErrProvisionalAccountAlreadyActivated を返します。
-// 元のメールアドレス宛に発行したリセットトークンで有効化後のパスワードを変えられないよう、トークンを消します。
-// メールアドレスの重複は ErrEmailAlreadyTaken へ変換します。
+// 済んでいた場合は、何も更新せずエラーにします。
+// 元のメールアドレス宛に発行したリセットトークンで有効化後のパスワードを変えられないよう、
+// トークンを消します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - accountID: アカウントの識別子
+//   - params: 更新する内容
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrProvisionalAccountAlreadyActivated: 更新する行が無かった
+//   - ErrEmailAlreadyTaken: メールアドレスの重複
 func (r *accountRepository) ActivateProvisionalAccount(
 	ctx context.Context,
 	accountID uint,
@@ -76,11 +103,28 @@ func (r *accountRepository) ActivateProvisionalAccount(
 }
 
 // UpdateJTI は、jti のみを更新します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - accountID: アカウントの識別子
+//   - newJTI: 新しい jti
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (r *accountRepository) UpdateJTI(ctx context.Context, accountID uint, newJTI string) error {
 	return r.update(ctx, accountID, map[string]any{"jti": newJTI}, "jtiの更新に失敗しました")
 }
 
 // SaveResetToken は、リセットトークンのダイジェストと発行日時を保存します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - accountID: アカウントの識別子
+//   - tokenDigest: トークンのダイジェスト
+//   - issuedAt: 発行日時
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (r *accountRepository) SaveResetToken(
 	ctx context.Context,
 	accountID uint,
@@ -93,10 +137,23 @@ func (r *accountRepository) SaveResetToken(
 	}, "リセットトークンの保存に失敗しました")
 }
 
-// UpdatePasswordAndConsumeResetToken は、パスワードハッシュの更新・リセットトークンのクリア・
-// 招待状態の反映を、1回のUPDATEで行います。
+// UpdatePasswordAndConsumeResetToken は、パスワードの更新とリセットトークンの消費を1回のUPDATEで行います。
+//
+// 概要:
+// パスワードハッシュの更新・リセットトークンのクリア・招待状態の反映を行います。
 // 条件に tokenDigest を含めるため、同じトークンで同時に2回呼ばれても、先に更新した側がトークンを
-// クリアし、後の側は条件に一致せず0行になります（consumed が false）。
+// クリアし、後の側は条件に一致せず0行になります。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - accountID: アカウントの識別子
+//   - tokenDigest: トークンのダイジェスト
+//   - newPasswordHash: 新しいハッシュ
+//   - passwordResetRequired: 更新後の招待状態
+//
+// 戻り値:
+//   - bool: 更新した行が無ければ偽
+//   - error: 失敗の内容
 func (r *accountRepository) UpdatePasswordAndConsumeResetToken(
 	ctx context.Context,
 	accountID uint,

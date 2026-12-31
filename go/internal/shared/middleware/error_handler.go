@@ -18,9 +18,17 @@ type ErrorResponse struct {
 	Fields []apperror.FieldError `json:"fields,omitempty"`
 }
 
-// ErrorHandler は Handler が c.Error で登録したエラーを、ログ出力とレスポンスに変換します。
+// ErrorHandler は、c.Error で登録したエラーを、ログ出力とレスポンスに変換するミドルウェアを返します。
+//
+// 概要:
 // c.Errors に複数のエラーがある場合は最後の1件を採用します。
 // AccessLogger の次に登録します。
+//
+// 引数:
+//   - logger: 出力先のロガー
+//
+// 戻り値:
+//   - gin.HandlerFunc: ミドルウェア
 func ErrorHandler(logger *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Next()
@@ -46,8 +54,17 @@ func ErrorHandler(logger *slog.Logger) gin.HandlerFunc {
 	}
 }
 
-// logAttrs はログに出す属性を返します。errors.Unwrap で辿れる原因がある場合は
-// cause として加えます。原因はレスポンス本文には含めません。
+// logAttrs は、ログに出す属性を返します。
+//
+// 概要:
+// errors.Unwrap で辿れる原因がある場合は cause として加えます。
+// 原因はレスポンス本文には含めません。
+//
+// 引数:
+//   - appErr: ログに出すエラー
+//
+// 戻り値:
+//   - []any: ログの属性
 func logAttrs(appErr apperror.AppError) []any {
 	attrs := []any{"error", appErr}
 

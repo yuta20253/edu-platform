@@ -47,6 +47,17 @@ func NewCreateAnswerUseCase(
 }
 
 // Execute は、解答を保存して、当日の解答件数を加算します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cmd: 利用者と対象、解答の内容
+//
+// 戻り値:
+//   - dto.AnswerResult: 判定の結果
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 422: 入力の不備、またはタスク・単元・問題・選択肢が対象外
 func (u *CreateAnswerUseCase) Execute(
 	ctx context.Context, cmd dto.CreateAnswerCommand,
 ) (dto.AnswerResult, error) {

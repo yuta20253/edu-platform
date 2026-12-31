@@ -17,7 +17,17 @@ var (
 )
 
 // FindUnitQuestions は、単元の問題を選択肢・ヒント・正解とあわせて返します。
+//
+// 概要:
 // 論理削除された問題・選択肢・ヒントは含みません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitID: 単元の識別子
+//
+// 戻り値:
+//   - []QuestionInfo: 問題の一覧。問題が無ければ空スライス
+//   - error: 失敗の内容
 func (s *Service) FindUnitQuestions(ctx context.Context, unitID uint) ([]QuestionInfo, error) {
 	rows, err := infrastructure.FindQuestionsByUnitID(ctx, s.db, unitID)
 	if err != nil {
@@ -66,13 +76,35 @@ func toQuestionInfo(r infrastructure.QuestionRow, courseID uint) QuestionInfo {
 	}
 }
 
-// FindChoiceNumbers は、選択肢の識別子ごとの番号を返します。論理削除した選択肢も含みます。
+// FindChoiceNumbers は、選択肢の識別子ごとの番号を返します。
+//
+// 概要:
+// 論理削除した選択肢も含みます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - ids: 選択肢の識別子の集合
+//
+// 戻り値:
+//   - map[uint]*int: 識別子ごとの番号
+//   - error: 失敗の内容
 func (s *Service) FindChoiceNumbers(ctx context.Context, ids []uint) (map[uint]*int, error) {
 	return infrastructure.FindQuestionChoicesByIDs(ctx, s.db, ids)
 }
 
 // selectedChoiceNumber は、問題の削除されていない選択肢の番号を返します。
-// 該当が無ければ ErrAnswerChoiceNotFound です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - questionID: 問題の識別子
+//   - questionChoiceID: 選択肢の識別子
+//
+// 戻り値:
+//   - int: 選択肢の番号。番号が無ければ0
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrAnswerChoiceNotFound: 該当する選択肢が無い
 func (s *Service) selectedChoiceNumber(
 	ctx context.Context, questionID, questionChoiceID uint,
 ) (int, error) {
@@ -88,7 +120,13 @@ func (s *Service) selectedChoiceNumber(
 	return deref(choice.ChoiceNumber), nil
 }
 
-// deref は、p が指す値を返します。nil ならゼロ値です。
+// deref は、p が指す値を返します。
+//
+// 引数:
+//   - p: ポインタ
+//
+// 戻り値:
+//   - T: p が指す値。nil ならゼロ値
 func deref[T any](p *T) T {
 	if p == nil {
 		var zero T
@@ -100,8 +138,23 @@ func deref[T any](p *T) T {
 }
 
 // FindQuestionForAnswer は、解答の登録の対象を確認して、判定に使う値を返します。
-// 選択肢が問題のものでなければ ErrAnswerChoiceNotFound、問題が単元に属さなければ
-// ErrAnswerQuestionNotFound です。選択肢を先に確かめます。
+//
+// 概要:
+// 選択肢を先に確かめます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitID: 単元の識別子
+//   - questionID: 問題の識別子
+//   - questionChoiceID: 選択肢の識別子
+//
+// 戻り値:
+//   - AnswerTargetInfo: 判定に使う値
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrAnswerChoiceNotFound: 選択肢が問題のものでないか、論理削除されている
+//   - ErrAnswerQuestionNotFound: 問題が単元に属さないか、論理削除されている
 func (s *Service) FindQuestionForAnswer(
 	ctx context.Context, unitID, questionID, questionChoiceID uint,
 ) (AnswerTargetInfo, error) {
@@ -125,7 +178,22 @@ func (s *Service) FindQuestionForAnswer(
 }
 
 // FindQuestionForAnswerUpdate は、解答の更新の判定に使う値を返します。
+//
+// 概要:
 // 解答の履歴が削除済みの問題を指すことがあるため、削除済みの問題も対象にします。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - questionID: 問題の識別子
+//   - questionChoiceID: 選択肢の識別子
+//
+// 戻り値:
+//   - AnswerUpdateTargetInfo: 判定に使う値
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrAnswerChoiceNotFound: 選択肢が問題のものでないか、論理削除されている
+//   - ErrAnswerQuestionNotFound: 問題が無い
 func (s *Service) FindQuestionForAnswerUpdate(
 	ctx context.Context, questionID, questionChoiceID uint,
 ) (AnswerUpdateTargetInfo, error) {

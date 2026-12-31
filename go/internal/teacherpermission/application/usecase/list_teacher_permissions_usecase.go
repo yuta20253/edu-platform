@@ -27,7 +27,17 @@ func NewListTeacherPermissionsUseCase(
 }
 
 // Execute は、操作者と同じ高校の有効な教員の権限を、氏名カナ順で返します。
+//
+// 概要:
 // 該当が0件の場合も、空の一覧を正常に返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - query: 操作者とページの指定
+//
+// 戻り値:
+//   - dto.ListTeacherPermissionsResult: 教員の権限の一覧と操作者自身の情報
+//   - error: 失敗の内容
 func (u *ListTeacherPermissionsUseCase) Execute(
 	ctx context.Context,
 	query dto.ListTeacherPermissionsQuery,
@@ -81,6 +91,14 @@ func (u *ListTeacherPermissionsUseCase) list(
 }
 
 // currentUser は、操作者自身の氏名・学年・権限を組み立てます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - operator: 操作者の属性
+//
+// 戻り値:
+//   - dto.CurrentUserSummary: 操作者自身の情報
+//   - error: 失敗の内容
 func (u *ListTeacherPermissionsUseCase) currentUser(
 	ctx context.Context,
 	operator application.UserAttributes,

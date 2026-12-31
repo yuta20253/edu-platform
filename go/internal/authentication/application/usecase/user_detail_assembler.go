@@ -35,6 +35,15 @@ func NewUserDetailAssembler(
 }
 
 // Assemble は、account と roleName からユーザー情報一式を組み立てます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - account: 対象のアカウント
+//   - roleName: ロール名
+//
+// 戻り値:
+//   - dto.UserDetail: ユーザー情報一式
+//   - error: 失敗の内容
 func (a *UserDetailAssembler) Assemble(
 	ctx context.Context,
 	account *entity.Account,
@@ -73,7 +82,18 @@ func (a *UserDetailAssembler) Assemble(
 	return detail, nil
 }
 
-// assembleSchool は、高校・学年が設定されている場合のみ、それぞれのDirectoryから取得して detail に設定します。
+// assembleSchool は、高校・学年を detail に設定します。
+//
+// 概要:
+// 設定されている場合のみ、それぞれのDirectoryから取得します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - account: 対象のアカウント
+//   - detail: 設定先
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (a *UserDetailAssembler) assembleSchool(
 	ctx context.Context,
 	account *entity.Account,

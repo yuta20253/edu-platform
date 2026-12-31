@@ -26,9 +26,19 @@ func NewConfirmationHandler(u *usecase.ShowConfirmationUseCase) *ConfirmationHan
 	return &ConfirmationHandler{usecase: u}
 }
 
-// ShowConfirmation は、ログイン中の生徒のタスクの単元の解答の状況を返します
-// （GET /api/v1/student/tasks/:task_id/units/:unit_id/confirmation）。
+// ShowConfirmation は、ログイン中の生徒のタスクの単元の解答の状況を返します。
+//
+// 概要:
+// GET /api/v1/student/tasks/:task_id/units/:unit_id/confirmation
 // ルートのパラメータ名は、id がタスク、unit_id が単元です。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 400: answered_question_ids の形が正しくない
+//   - 401: current user が無い
+//   - 404: タスクが無い、または単元が紐づいていない
 func (h *ConfirmationHandler) ShowConfirmation(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, ok := currentuser.FromContext(ctx)
@@ -66,7 +76,16 @@ func (h *ConfirmationHandler) ShowConfirmation(c *gin.Context) {
 	c.JSON(http.StatusOK, response.NewConfirmationResponse(confirmationItems))
 }
 
-// parseQuestionIDs は、カンマ区切りの識別子を読みます。0になる要素は捨てます。
+// parseQuestionIDs は、カンマ区切りの識別子を読みます。
+//
+// 概要:
+// 0になる要素は捨てます。
+//
+// 引数:
+//   - raw: 読み取る文字列
+//
+// 戻り値:
+//   - valueobject.QuestionIDSet: 識別子の集合
 func parseQuestionIDs(raw string) valueobject.QuestionIDSet {
 	var ids []uint
 	for element := range strings.SplitSeq(raw, ",") {
@@ -78,12 +97,24 @@ func parseQuestionIDs(raw string) valueobject.QuestionIDSet {
 	return valueobject.NewQuestionIDSet(ids)
 }
 
-// answeredQuestionIDsValue は、クエリから answered_question_ids の文字列と、
-// 配列やハッシュの形が残ったかを返します。
+// answeredQuestionIDsValue は、クエリから answered_question_ids の文字列と、配列やハッシュの形が残ったかを返します。
+//
+// 概要:
 // 出現順で解釈が変わるため、順序を保てない url.Values は使いません。
 //   - 同じキーは後の値が残ります。「=」の無いキーは値なしです。
 //   - 値（空文字を含む）の後に配列やハッシュの形が来る場合は、型の衝突のエラーです。
 //   - 「=」の無い「[]」は、値のある指定の後でなければ読み飛ばします。
+//
+// 引数:
+//   - rawQuery: URLのクエリ文字列
+//
+// 戻り値:
+//   - string: answered_question_ids の文字列
+//   - bool: 配列やハッシュの形が残れば真
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 400: 値の後に配列やハッシュの形がある（型の衝突）
 func answeredQuestionIDsValue(rawQuery string) (string, bool, error) {
 	const bracket = answeredQuestionIDsKey + "["
 

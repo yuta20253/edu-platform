@@ -7,8 +7,15 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/profile/presentation/handler"
 )
 
-// RegisterRoutes は、PATCH /profile を rg（/api/v1のグループ）へ登録します。
+// RegisterRoutes は、PATCH /profile を登録します。
+//
+// 概要:
 // 認証が必要なため auth を適用します。ロールによる制限は行いません。
+//
+// 引数:
+//   - rg: /api/v1のグループ
+//   - auth: 認証ミドルウェア
+//   - h: プロフィールのHandler
 func RegisterRoutes(rg *gin.RouterGroup, auth gin.HandlerFunc, h *handler.ProfileHandler) {
 	authenticated := rg.Group("")
 	authenticated.Use(auth)

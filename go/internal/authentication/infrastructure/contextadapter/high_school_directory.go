@@ -25,6 +25,14 @@ func NewHighSchoolDirectory(finder highSchoolFinder) application.HighSchoolDirec
 }
 
 // ExistsHighSchool は、指定した高校が存在するかを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: 高校の識別子
+//
+// 戻り値:
+//   - bool: 存在すれば真
+//   - error: 失敗の内容
 func (d *highSchoolDirectory) ExistsHighSchool(ctx context.Context, id uint) (bool, error) {
 	refs, err := d.finder.FindHighSchools(ctx, []uint{id})
 	if err != nil {
@@ -34,8 +42,19 @@ func (d *highSchoolDirectory) ExistsHighSchool(ctx context.Context, id uint) (bo
 	return len(refs) > 0, nil
 }
 
-// FindHighSchoolByID は、指定した高校を返します。存在しない場合は found が false です。
+// FindHighSchoolByID は、指定した高校を返します。
+//
+// 概要:
 // 学校コードが無い高校の SchoolCode は空文字です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: 高校の識別子
+//
+// 戻り値:
+//   - application.HighSchoolSummary: 高校
+//   - bool: 存在しない場合は偽
+//   - error: 失敗の内容
 func (d *highSchoolDirectory) FindHighSchoolByID(
 	ctx context.Context,
 	id uint,

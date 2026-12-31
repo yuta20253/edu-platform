@@ -9,7 +9,16 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 )
 
-// FindGradesByHighSchoolID は、指定された高校に属する学年を year 昇順で返します。
+// FindGradesByHighSchoolID は、指定された高校に属する学年を year の昇順で返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - highSchoolID: 高校の識別子
+//
+// 戻り値:
+//   - []GradeRow: 学年の行
+//   - error: 失敗の内容
 func FindGradesByHighSchoolID(
 	ctx context.Context,
 	db *gorm.DB,
@@ -29,6 +38,15 @@ func FindGradesByHighSchoolID(
 }
 
 // FindGradesByIDs は、識別子の集合に一致する学年を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - ids: 学年の識別子の集合
+//
+// 戻り値:
+//   - []GradeRow: 学年の行
+//   - error: 失敗の内容
 func FindGradesByIDs(ctx context.Context, db *gorm.DB, ids []uint) ([]GradeRow, error) {
 	var rows []GradeRow
 	err := gormtx.DBFromContext(ctx, db).
@@ -42,7 +60,19 @@ func FindGradesByIDs(ctx context.Context, db *gorm.DB, ids []uint) ([]GradeRow, 
 	return rows, nil
 }
 
-// FindGradeIDsByYear は、指定された年次を持つ学年の識別子を返します。学校で絞り込みません。
+// FindGradeIDsByYear は、指定された年次を持つ学年の識別子を返します。
+//
+// 概要:
+// 学校で絞り込みません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - year: 年次
+//
+// 戻り値:
+//   - []uint: 学年の識別子。0件の場合も nil ではなく空スライス
+//   - error: 失敗の内容
 func FindGradeIDsByYear(ctx context.Context, db *gorm.DB, year int) ([]uint, error) {
 	// 0件でも nil ではなく空スライスを返す
 	ids := []uint{}

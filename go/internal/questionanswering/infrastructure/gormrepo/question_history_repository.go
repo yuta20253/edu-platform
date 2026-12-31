@@ -28,6 +28,13 @@ func NewQuestionHistoryRepository(db *gorm.DB) repository.QuestionHistoryReposit
 }
 
 // Create は、解答履歴を保存します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - h: 解答履歴
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (r *questionHistoryRepository) Create(ctx context.Context, h *entity.QuestionHistory) error {
 	model := toQuestionHistoryModel(h)
 	if err := gormtx.DBFromContext(ctx, r.db).Create(&model).Error; err != nil {
@@ -38,6 +45,13 @@ func (r *questionHistoryRepository) Create(ctx context.Context, h *entity.Questi
 }
 
 // Update は、解答の内容と判定の結果、解答日時を更新します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - h: 解答履歴
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (r *questionHistoryRepository) Update(ctx context.Context, h *entity.QuestionHistory) error {
 	m := toQuestionHistoryModel(h)
 	err := gormtx.DBFromContext(ctx, r.db).Model(&questionHistoryModel{}).
@@ -55,6 +69,20 @@ func (r *questionHistoryRepository) Update(ctx context.Context, h *entity.Questi
 }
 
 // FindByAnswerKey は、4つの条件に一致する解答履歴を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - taskID: タスクの識別子
+//   - unitID: 単元の識別子
+//   - questionID: 問題の識別子
+//
+// 戻り値:
+//   - *entity.QuestionHistory: 解答履歴
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrQuestionHistoryNotFound: 該当する解答履歴が無い
 func (r *questionHistoryRepository) FindByAnswerKey(
 	ctx context.Context, userID, taskID, unitID, questionID uint,
 ) (*entity.QuestionHistory, error) {
@@ -72,6 +100,16 @@ func (r *questionHistoryRepository) FindByAnswerKey(
 }
 
 // FindAnsweredQuestionIDs は、タスクの単元で解答した問題の識別子の集合を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - taskID: タスクの識別子
+//   - unitID: 単元の識別子
+//
+// 戻り値:
+//   - valueobject.QuestionIDSet: 問題の識別子の集合
+//   - error: 失敗の内容
 func (r *questionHistoryRepository) FindAnsweredQuestionIDs(
 	ctx context.Context, userID, taskID, unitID uint,
 ) (valueobject.QuestionIDSet, error) {
@@ -85,6 +123,17 @@ func (r *questionHistoryRepository) FindAnsweredQuestionIDs(
 }
 
 // FindByQuestionIDs は、指定の問題の解答履歴を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - taskID: タスクの識別子
+//   - unitID: 単元の識別子
+//   - questionIDs: 問題の識別子の集合
+//
+// 戻り値:
+//   - []*entity.QuestionHistory: 解答履歴の一覧
+//   - error: 失敗の内容
 func (r *questionHistoryRepository) FindByQuestionIDs(
 	ctx context.Context, userID, taskID, unitID uint, questionIDs valueobject.QuestionIDSet,
 ) ([]*entity.QuestionHistory, error) {
@@ -103,6 +152,15 @@ func (r *questionHistoryRepository) FindByQuestionIDs(
 }
 
 // CountAnsweredByTask は、論理削除していない問題への、論理削除していない解答履歴を数えます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - taskID: タスクの識別子
+//
+// 戻り値:
+//   - int: 解答済みの件数
+//   - error: 失敗の内容
 func (r *questionHistoryRepository) CountAnsweredByTask(
 	ctx context.Context, userID, taskID uint,
 ) (int, error) {
@@ -121,6 +179,15 @@ func (r *questionHistoryRepository) CountAnsweredByTask(
 }
 
 // FindStartedUnitIDs は、利用者がタスクで解答した単元の識別子の集合を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - taskID: タスクの識別子
+//
+// 戻り値:
+//   - valueobject.UnitIDSet: 単元の識別子の集合
+//   - error: 失敗の内容
 func (r *questionHistoryRepository) FindStartedUnitIDs(
 	ctx context.Context, userID, taskID uint,
 ) (valueobject.UnitIDSet, error) {
@@ -136,6 +203,15 @@ func (r *questionHistoryRepository) FindStartedUnitIDs(
 }
 
 // inUnit は、利用者のタスクの単元の解答履歴に絞る問い合わせを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - taskID: タスクの識別子
+//   - unitID: 単元の識別子
+//
+// 戻り値:
+//   - *gorm.DB: 組み立てた問い合わせ
 func (r *questionHistoryRepository) inUnit(
 	ctx context.Context, userID, taskID, unitID uint,
 ) *gorm.DB {

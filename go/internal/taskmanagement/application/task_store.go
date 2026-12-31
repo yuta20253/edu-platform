@@ -21,8 +21,22 @@ type TaskStore struct {
 // NewTaskStore は TaskStore を返します。
 func NewTaskStore(db *gorm.DB) *TaskStore { return &TaskStore{db: db} }
 
-// FindByUserID は、利用者のタスクを期限日、識別子の昇順で返します。2つ目の戻り値は総件数です。
-// status が nil の場合は未着手と進行中に絞り込みます。page は1から始まります。
+// FindByUserID は、利用者のタスクを期限日、識別子の昇順で返します。
+//
+// 概要:
+// status が nil の場合は未着手と進行中に絞り込みます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - status: 絞り込む状態
+//   - page: ページ番号。1から始まる
+//   - perPage: 1ページの件数
+//
+// 戻り値:
+//   - []TaskWithUnits: タスクの一覧
+//   - int64: 総件数
+//   - error: 失敗の内容
 func (s *TaskStore) FindByUserID(
 	ctx context.Context, userID uint, status *TaskStatus, page, perPage int,
 ) ([]TaskWithUnits, int64, error) {
@@ -54,7 +68,19 @@ func (s *TaskStore) FindByUserID(
 	return tasks, total, nil
 }
 
-// FindByIDAndUserID は、利用者のタスクを返します。無い場合は ErrTaskNotFound です。
+// FindByIDAndUserID は、利用者のタスクを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: タスクの識別子
+//   - userID: 利用者の識別子
+//
+// 戻り値:
+//   - *TaskWithUnits: タスク
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrTaskNotFound: タスクが無い
 func (s *TaskStore) FindByIDAndUserID(
 	ctx context.Context, id, userID uint,
 ) (*TaskWithUnits, error) {
@@ -68,7 +94,18 @@ func (s *TaskStore) FindByIDAndUserID(
 	return &task, nil
 }
 
-// FindByID は、所有者を問わずタスクを返します。無い場合は ErrTaskNotFound です。
+// FindByID は、所有者を問わずタスクを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: タスクの識別子
+//
+// 戻り値:
+//   - *Task: タスク
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrTaskNotFound: タスクが無い
 func (s *TaskStore) FindByID(ctx context.Context, id uint) (*Task, error) {
 	var task Task
 	if err := gormtx.DBFromContext(ctx, s.db).Take(&task, "id = ?", id).Error; err != nil {
@@ -77,8 +114,20 @@ func (s *TaskStore) FindByID(ctx context.Context, id uint) (*Task, error) {
 	return &task, nil
 }
 
-// FindStatusesByGoalID は、目標に紐づく削除されていないタスクの状態を返します。所有者では絞り込みません。
+// FindStatusesByGoalID は、目標に紐づく削除されていないタスクの状態を返します。
+//
+// 概要:
+// 所有者では絞り込みません。
 // forUpdate が真のときは対象の行を排他ロックするため、呼び出し側のトランザクションの内側で呼びます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - goalID: 目標の識別子
+//   - forUpdate: 対象の行を排他ロックするなら真
+//
+// 戻り値:
+//   - []TaskStatus: 状態の一覧
+//   - error: 失敗の内容
 func (s *TaskStore) FindStatusesByGoalID(
 	ctx context.Context, goalID uint, forUpdate bool,
 ) ([]TaskStatus, error) {
@@ -95,8 +144,20 @@ func (s *TaskStore) FindStatusesByGoalID(
 	return statuses, nil
 }
 
-// FindByUserIDAndDueDateRange は、期限日が from の日から to の日まで（両端を含む）の
-// 利用者のタスクを返します。並び順は決めていません。
+// FindByUserIDAndDueDateRange は、期限日が指定の期間にある利用者のタスクを返します。
+//
+// 概要:
+// 期間は from の日から to の日まで（両端を含む）です。並び順は決めていません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - from: 期間の最初の日
+//   - to: 期間の最後の日
+//
+// 戻り値:
+//   - []Task: タスクの一覧
+//   - error: 失敗の内容
 func (s *TaskStore) FindByUserIDAndDueDateRange(
 	ctx context.Context, userID uint, from, to time.Time,
 ) ([]Task, error) {
@@ -113,6 +174,14 @@ func (s *TaskStore) FindByUserIDAndDueDateRange(
 }
 
 // CountStats は、cond に一致するタスクの総件数と完了件数を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cond: 数える条件
+//
+// 戻り値:
+//   - TaskCountStats: 件数
+//   - error: 失敗の内容
 func (s *TaskStore) CountStats(
 	ctx context.Context, cond TaskCountCondition,
 ) (TaskCountStats, error) {
@@ -127,7 +196,14 @@ func (s *TaskStore) CountStats(
 	return stats, nil
 }
 
-// pageOffset は、page より前の件数を返します。int に収まらない場合は int の最大値にします。
+// pageOffset は、page より前の件数を返します。
+//
+// 引数:
+//   - page: ページ番号
+//   - perPage: 1ページの件数
+//
+// 戻り値:
+//   - int: 件数。int に収まらない場合は int の最大値
 func pageOffset(page, perPage int) int {
 	if page <= 1 || perPage <= 0 {
 		return 0
@@ -140,6 +216,15 @@ func pageOffset(page, perPage int) int {
 }
 
 // findError は、1件の取得のエラーを返します。
+//
+// 引数:
+//   - err: 取得の失敗
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrTaskNotFound: 該当が無い
 func findError(err error) error {
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ErrTaskNotFound

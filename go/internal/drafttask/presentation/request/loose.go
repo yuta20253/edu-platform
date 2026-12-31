@@ -17,7 +17,10 @@ type LooseString struct{ value *string }
 // null・空白だけの文字列・オブジェクト・配列・キー無しは未指定です。
 type LooseInt struct{ value *int }
 
-// Ptr は、値を返します。未指定の場合は nil です。
+// Ptr は、値を返します。
+//
+// 戻り値:
+//   - *string: 値。未指定の場合は nil
 func (s LooseString) Ptr() *string { return s.value }
 
 // UnmarshalJSON は、JSONの値を文字列へ変換します。
@@ -41,7 +44,10 @@ func (s *LooseString) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Ptr は、値を返します。未指定の場合は nil です。
+// Ptr は、値を返します。
+//
+// 戻り値:
+//   - *int: 値。未指定の場合は nil
 func (i LooseInt) Ptr() *int { return i.value }
 
 // UnmarshalJSON は、JSONの値を整数へ変換します。
@@ -73,6 +79,12 @@ func (i *LooseInt) UnmarshalJSON(data []byte) error {
 }
 
 // leadingInt は、先頭の空白、符号、数字（_区切り）を整数として読みます。
+//
+// 引数:
+//   - s: 文字列
+//
+// 戻り値:
+//   - int: 読み取った整数。数字が無ければ0、桁あふれは符号に応じた端の値
 func leadingInt(s string) int {
 	s = strings.TrimLeft(s, " \t\n\v\f\r")
 	sign := ""
@@ -87,6 +99,12 @@ func leadingInt(s string) int {
 }
 
 // truncate は、JSONの数値を0の方向へ切り捨てた整数にします。
+//
+// 引数:
+//   - lit: JSONの数値の表記
+//
+// 戻り値:
+//   - int: 切り捨てた整数。int で表せない大きさは端の値
 func truncate(lit string) int {
 	if !strings.ContainsAny(lit, ".eE") {
 		return leadingInt(lit)
@@ -104,7 +122,16 @@ func truncate(lit string) int {
 	return int(f)
 }
 
-// numberToString は、JSONの数値を10進表記の文字列にします。小数は 1.5・100.0・1.0e+15 の形です。
+// numberToString は、JSONの数値を10進表記の文字列にします。
+//
+// 概要:
+// 小数は 1.5・100.0・1.0e+15 の形です。
+//
+// 引数:
+//   - lit: JSONの数値の表記
+//
+// 戻り値:
+//   - string: 文字列
 func numberToString(lit string) string {
 	if lit == "-0" {
 		return "0"

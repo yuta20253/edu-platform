@@ -49,11 +49,21 @@ type SignUpUserParams struct {
 	StudentNumber        *string `json:"student_number"`
 }
 
-// Validate は、bindErr（ShouldBindJSON の結果。成功なら nil）と、氏名カナ・生徒コードの形式を検証します。
-// user が無い（本文が空・オブジェクトでない場合を含む）ときは400のエラー、
-// 入力に不備があるときは422のエラーを返します。
+// Validate は、bindErr と、氏名カナ・生徒コードの形式を検証します。
+//
+// 概要:
 // 氏名カナ・生徒コード（生徒のみ）は、入力があるとき（空白だけでないとき）だけ形式を検証します。
 // JSONとして読めない本文・項目の型の不一致は、1件の入力エラーにします。
+//
+// 引数:
+//   - bindErr: ShouldBindJSON の結果。成功なら nil
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 400: user が無い（本文が空・オブジェクトでない場合を含む）
+//   - 422: 入力に不備がある
 func (r SignUpRequest) Validate(bindErr error) error {
 	var (
 		fieldErrs validator.ValidationErrors
@@ -90,9 +100,15 @@ func (r SignUpRequest) Validate(bindErr error) error {
 	return newSignUpValidationError(fields)
 }
 
-// formatErrors は、メールアドレス・氏名・氏名カナの文字数の超過と、
+// formatErrors は、文字数の超過と形式の不備を返します。
+//
+// 概要:
+// メールアドレス・氏名・氏名カナの文字数の超過と、
 // 入力のある氏名カナ・生徒コードの形式の不備を返します。
 // 氏名・氏名カナが空のときは、文字数を検証しません。
+//
+// 戻り値:
+//   - []apperror.FieldError: 入力エラーの一覧
 func (p SignUpUserParams) formatErrors() []apperror.FieldError {
 	var fields []apperror.FieldError
 

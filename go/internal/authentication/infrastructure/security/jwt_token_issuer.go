@@ -32,8 +32,18 @@ func NewJWTTokenIssuer(secretKey string) *JWTTokenIssuer {
 }
 
 // Issue は、アカウントIDと jti を持つアクセストークンを発行します。
+//
+// 概要:
 // claim は sub（アカウントIDの文字列）・scp（user）・jti・iat・exp（発行から1日）です。
-// expiresAt は、トークンの exp と同じ時刻です。
+//
+// 引数:
+//   - accountID: アカウントの識別子
+//   - jti: トークンの識別子
+//
+// 戻り値:
+//   - string: アクセストークン
+//   - time.Time: 有効期限。トークンの exp と同じ時刻
+//   - error: 失敗の内容
 func (i *JWTTokenIssuer) Issue(
 	_ context.Context,
 	accountID uint,
