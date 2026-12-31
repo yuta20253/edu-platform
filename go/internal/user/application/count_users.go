@@ -10,9 +10,23 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/user/infrastructure"
 )
 
-// CountUsers は条件に一致するユーザーの人数を数えます。
-// AggregateNone は人数1件を、それ以外はグループごとの人数を返します。人数が0のグループは含めません
-// （グループ別の人数集計と同じ扱い）。Deactivated が指定されていない場合は ErrDeactivatedScopeRequired を返します。
+// CountUsers は、条件に一致するユーザーの人数を数えます。
+//
+// 概要:
+// AggregateNone は人数1件を、それ以外はグループごとの人数を返します。
+// 人数が0のグループは含めません（グループ別の人数集計と同じ扱い）。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cond: 検索条件
+//   - unit: 集計の単位
+//
+// 戻り値:
+//   - []CountResult: 人数の一覧
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrDeactivatedScopeRequired: Deactivated が指定されていない
 func (s *Service) CountUsers(
 	ctx context.Context,
 	cond SearchCondition,

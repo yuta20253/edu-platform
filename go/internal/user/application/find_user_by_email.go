@@ -7,9 +7,22 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/user/infrastructure"
 )
 
-// FindUserByEmail はメールアドレスに一致するユーザーを1件取得します。
-// 照合前に前後の空白を除去し小文字化します。該当しない場合、形式が不正な場合は found が false です。
-// 無効化済みのユーザーも対象とします。email が空（空白のみを含む）の場合は ErrLookupEmailRequired を返します。
+// FindUserByEmail は、メールアドレスに一致するユーザーを1件取得します。
+//
+// 概要:
+// 照合前に前後の空白を除去し小文字化します。無効化済みのユーザーも対象とします。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - email: メールアドレス
+//
+// 戻り値:
+//   - UserAttributes: 一致したユーザーの基本属性
+//   - bool: 該当しない場合、形式が不正な場合は偽
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrLookupEmailRequired: email が空（空白のみを含む）
 func (s *Service) FindUserByEmail(
 	ctx context.Context,
 	email string,

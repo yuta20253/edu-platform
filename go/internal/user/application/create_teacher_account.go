@@ -6,11 +6,25 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/user/infrastructure"
 )
 
-// CreateTeacherAccount は教員アカウント本体を、指定された初期状態で作成します。
-// PendingInvitation・SendInvitationEmail は必須で、nil の場合は
-// ErrPendingInvitationRequired・ErrSendInvitationEmailRequired を返します。
+// CreateTeacherAccount は、教員アカウント本体を、指定された初期状態で作成します。
+//
+// 概要:
+// PendingInvitation・SendInvitationEmail は必須です。
 // SendInvitationEmail が真のときは、送信依頼を作成と同じトランザクションで jobs へ登録します。
 // ctx にトランザクションがあればそれに参加します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - in: 教員アカウントの入力値と初期状態
+//
+// 戻り値:
+//   - UserAttributes: 作成したユーザーの基本属性
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrPendingInvitationRequired: PendingInvitation が nil
+//   - ErrSendInvitationEmailRequired: SendInvitationEmail が nil
+//   - ValidationError（422）: 入力の不備、または使用済みのメールアドレス
 func (s *Service) CreateTeacherAccount(
 	ctx context.Context,
 	in CreateTeacherAccountInput,

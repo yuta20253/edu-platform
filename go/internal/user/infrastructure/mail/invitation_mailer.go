@@ -12,13 +12,26 @@ const invitationSubject = "edu platform へのご招待"
 
 // Sender はメールの実送信です。
 type Sender interface {
+	// Send は、メールを1通送ります。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - to: 宛先のメールアドレス
+	//   - subject: 件名
+	//   - body: 本文
+	//
+	// 戻り値:
+	//   - error: 失敗の内容
 	Send(ctx context.Context, to, subject, body string) error
 }
 
 // NopSender は何も送らないスタブです。宛先・件名・本文（トークン・リンクを含む）をログに出力しません。
 type NopSender struct{}
 
-// Send は何もせず nil を返します。
+// Send は、何もせず nil を返します。
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (NopSender) Send(context.Context, string, string, string) error { return nil }
 
 // InvitationMailer は招待メールを組み立て、Sender へ送信を委ねます。
@@ -32,9 +45,19 @@ func NewInvitationMailer(frontendURL string, sender Sender) *InvitationMailer {
 	return &InvitationMailer{frontendURL: frontendURL, sender: sender}
 }
 
-// SendInvitationEmail は件名「edu platform へのご招待」、
-// リンク {frontendURL}/password/reset/{rawToken}?email={to} を含む本文を組み立て、Sender へ渡します。
+// SendInvitationEmail は、招待メールを組み立て、Sender へ渡します。
+//
+// 概要:
+// 件名は「edu platform へのご招待」で、本文にリンク {frontendURL}/password/reset/{rawToken}?email={to} を含みます。
 // rawToken と to は URL エンコードします。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - to: 宛先のメールアドレス
+//   - rawToken: 発行したトークン
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (m *InvitationMailer) SendInvitationEmail(
 	ctx context.Context,
 	to string,

@@ -41,8 +41,24 @@ type CreateUserParams struct {
 	EnqueueInvitationEmail bool
 }
 
-// CreateUser はユーザーを作成し、指定があれば招待メール送信依頼を同じトランザクションで登録します。
-// ctx にトランザクションがあればそれに参加します。作成したユーザーのIDを返します。
+// CreateUser は、ユーザーを作成し、指定があれば招待メール送信依頼を同じトランザクションで登録します。
+//
+// 概要:
+// ctx にトランザクションがあればそれに参加します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - db: DB接続。ctx にトランザクションがあればそちらを使う
+//   - publisher: ジョブの登録先
+//   - p: 作成するユーザーの値
+//
+// 戻り値:
+//   - uint: 作成したユーザーの識別子
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrEmailTaken: 使用済みのメールアドレス
+//   - ErrStudentNumberTaken: 使用済みの生徒番号
 func CreateUser(
 	ctx context.Context,
 	db *gorm.DB,
@@ -110,8 +126,22 @@ func findRoleID(tx *gorm.DB, roleName int32) (uint, error) {
 	return ids[0], nil
 }
 
-// classifyDuplicate は一意制約違反のエラーを ErrEmailTaken・ErrStudentNumberTaken に変換します。
+// classifyDuplicate は、一意制約違反のエラーを ErrEmailTaken・ErrStudentNumberTaken に変換します。
+//
+// 概要:
 // 一意制約違反でない、またはどちらの列か判別できない場合は nil を返します。
+//
+// 引数:
+//   - tx: 作成に使ったトランザクション
+//   - err: 作成で返ったエラー
+//   - p: 作成しようとした値
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrEmailTaken: メールアドレスが重複
+//   - ErrStudentNumberTaken: 生徒番号が重複
 func classifyDuplicate(tx *gorm.DB, err error, p CreateUserParams) error {
 	var myErr *mysqldriver.MySQLError
 	if errors.As(err, &myErr) {

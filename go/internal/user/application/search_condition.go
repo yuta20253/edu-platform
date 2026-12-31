@@ -9,7 +9,17 @@ func validDeactivatedScope(d DeactivatedScope) bool {
 	return d == ActiveOnly || d == IncludeDeactivated
 }
 
-// toUserFilter は検索条件を infrastructure の条件へ変換します。役割は user_roles.name の整数へ戻します。
+// toUserFilter は、検索条件を infrastructure の条件へ変換します。
+//
+// 概要:
+// 役割は user_roles.name の整数へ戻します。
+//
+// 引数:
+//   - cond: 検索条件
+//
+// 戻り値:
+//   - infrastructure.UserFilter: infrastructure の検索条件
+//   - error: 失敗の内容
 func toUserFilter(cond SearchCondition) (infrastructure.UserFilter, error) {
 	roleNames := make([]int32, 0, len(cond.Roles))
 

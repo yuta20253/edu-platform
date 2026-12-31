@@ -22,8 +22,17 @@ func toUserAttributesList(rows []infrastructure.UserRow) ([]UserAttributes, erro
 	return attrs, nil
 }
 
-// toUserAttributes は参照結果の行を UserAttributes へ変換します。
+// toUserAttributes は、参照結果の行を UserAttributes へ変換します。
+//
+// 概要:
 // 役割が未知（0〜3以外・未設定）の場合は内部エラーを返し、Role を空のまま返しません。
+//
+// 引数:
+//   - r: 参照結果の行
+//
+// 戻り値:
+//   - UserAttributes: ユーザーの基本属性
+//   - error: 失敗の内容
 func toUserAttributes(r infrastructure.UserRow) (UserAttributes, error) {
 	role, err := roleFromName(r.RoleName)
 	if err != nil {
@@ -54,7 +63,15 @@ func derefString(s *string) string {
 	return *s
 }
 
-// createdAttributes は作成した値から UserAttributes を組み立てます。
+// createdAttributes は、作成した値から UserAttributes を組み立てます。
+//
+// 引数:
+//   - id: 作成したユーザーの識別子
+//   - role: 役割
+//   - p: 作成に使った値
+//
+// 戻り値:
+//   - UserAttributes: ユーザーの基本属性
 func createdAttributes(id uint, role Role, p infrastructure.CreateUserParams) UserAttributes {
 	return UserAttributes{
 		ID:                  id,

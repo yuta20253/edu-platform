@@ -22,7 +22,18 @@ const (
 
 var errStudentNumberExhausted = errors.New("生徒番号の発行が上限回数を超えました")
 
-// findSchoolCode は生徒番号に使う高校の学校コードを取得します。取得できない・未設定の場合は内部エラーです。
+// findSchoolCode は、生徒番号に使う高校の学校コードを取得します。
+//
+// 概要:
+// 取得できない・未設定の場合は内部エラーです。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - highSchoolID: 高校の識別子
+//
+// 戻り値:
+//   - string: 学校コード
+//   - error: 失敗の内容
 func (s *Service) findSchoolCode(ctx context.Context, highSchoolID uint) (string, error) {
 	schoolCode, err := s.schoolCodeReader.FindSchoolCode(ctx, highSchoolID)
 	if err != nil {
@@ -38,8 +49,19 @@ func (s *Service) findSchoolCode(ctx context.Context, highSchoolID uint) (string
 	return schoolCode, nil
 }
 
-// nextStudentNumber は生徒番号を1つ生成し、既存の全ユーザー（論理削除済みを含む）で
-// 未使用かどうかを返します。
+// nextStudentNumber は、生徒番号を1つ生成し、未使用かどうかとともに返します。
+//
+// 概要:
+// 重複は既存の全ユーザー（論理削除済みを含む）で確かめます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - schoolCode: 学校コード
+//
+// 戻り値:
+//   - string: 生成した生徒番号
+//   - bool: 未使用なら真
+//   - error: 失敗の内容
 func (s *Service) nextStudentNumber(ctx context.Context, schoolCode string) (string, bool, error) {
 	code, err := s.studentNumberCode()
 	if err != nil {
@@ -56,7 +78,11 @@ func (s *Service) nextStudentNumber(ctx context.Context, schoolCode string) (str
 	return number, !exists, nil
 }
 
-// randomStudentNumberCode は8桁の英数字大文字を crypto/rand で生成します。
+// randomStudentNumberCode は、8桁の英数字大文字を crypto/rand で生成します。
+//
+// 戻り値:
+//   - string: 生成した文字列
+//   - error: 失敗の内容
 func randomStudentNumberCode() (string, error) {
 	limit := big.NewInt(int64(len(studentNumberAlphabet)))
 	code := make([]byte, studentNumberCodeLength)

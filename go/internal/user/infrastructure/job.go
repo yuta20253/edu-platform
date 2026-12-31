@@ -19,8 +19,18 @@ type invitationEmailPayload struct {
 	UserID uint `json:"user_id"`
 }
 
-// enqueueInvitationEmail は招待メール送信依頼を jobs へ登録します。
+// enqueueInvitationEmail は、招待メール送信依頼を jobs へ登録します。
+//
+// 概要:
 // ctx にトランザクションがあればそれに参加します（JobPublisher の実装による）。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - publisher: ジョブの登録先
+//   - userID: 送り先のユーザーの識別子
+//
+// 戻り値:
+//   - error: 失敗の内容
 func enqueueInvitationEmail(
 	ctx context.Context,
 	publisher jobqueue.JobPublisher,
@@ -35,8 +45,18 @@ func enqueueInvitationEmail(
 	return nil
 }
 
-// EnqueueInvitationEmail は作成操作を伴わない招待メールの送信依頼（登録方式）で、
-// 招待メール送信依頼を jobs へ登録します。
+// EnqueueInvitationEmail は、招待メール送信依頼を jobs へ登録します。
+//
+// 概要:
+// 作成操作を伴わない招待メールの送信依頼（登録方式）です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - publisher: ジョブの登録先
+//   - userID: 送り先のユーザーの識別子
+//
+// 戻り値:
+//   - error: 失敗の内容
 func EnqueueInvitationEmail(
 	ctx context.Context,
 	publisher jobqueue.JobPublisher,
@@ -45,7 +65,14 @@ func EnqueueInvitationEmail(
 	return enqueueInvitationEmail(ctx, publisher, userID)
 }
 
-// DecodeInvitationEmailPayload は招待メール送信依頼の payload からユーザーIDを取り出します。
+// DecodeInvitationEmailPayload は、招待メール送信依頼の payload からユーザーIDを取り出します。
+//
+// 引数:
+//   - payload: ジョブの payload
+//
+// 戻り値:
+//   - uint: ユーザーの識別子
+//   - error: 失敗の内容
 func DecodeInvitationEmailPayload(payload []byte) (uint, error) {
 	var p invitationEmailPayload
 	if err := json.Unmarshal(payload, &p); err != nil {
