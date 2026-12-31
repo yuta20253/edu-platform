@@ -15,6 +15,17 @@ import (
 
 // TokenIssuer はアクセストークン（JWT）を発行します。ロールは claim に含めません。
 type TokenIssuer interface {
+	// Issue は、アクセストークンを発行します。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - accountID: アカウントの識別子
+	//   - jti: トークンの識別子
+	//
+	// 戻り値:
+	//   - string: アクセストークン
+	//   - time.Time: 有効期限
+	//   - error: 失敗の内容
 	Issue(
 		ctx context.Context,
 		accountID uint,
@@ -49,10 +60,22 @@ func NewLoginUseCase(
 	}
 }
 
-// Execute はログインを実行します。
-// 入力の不正・アカウントの不存在（退会済みを含む）・パスワードの不一致・guardianロールは、
-// いずれも同一の UnauthorizedError（401）にし、ユーザー列挙を防ぎます。
+// Execute は、ログインを実行します。
+//
+// 概要:
+// 失敗の理由は区別せず、ユーザー列挙を防ぎます。
 // ログインでは jti を更新しません（別の端末のセッションを失効させないため）。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - query: メールアドレスとパスワード
+//
+// 戻り値:
+//   - dto.LoginResult: トークンとユーザー情報
+//   - error: 失敗の内容
+//
+// エラー:
+//   - UnauthorizedError（401）: 入力の不正、アカウントが無い（退会済みを含む）、パスワードの不一致、guardian ロール
 func (u *LoginUseCase) Execute(ctx context.Context, query dto.LoginQuery) (dto.LoginResult, error) {
 	result, err := u.login(ctx, query)
 	if errors.Is(err, domainerrors.ErrInvalidCredentials) {

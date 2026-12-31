@@ -27,13 +27,26 @@ const redacted = "[REDACTED]"
 
 // Sender はメールの実送信です。
 type Sender interface {
+	// Send は、メールを1通送ります。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - to: 宛先
+	//   - subject: 件名
+	//   - body: 本文
+	//
+	// 戻り値:
+	//   - error: 失敗の内容
 	Send(ctx context.Context, to, subject, body string) error
 }
 
 // NopSender は何も送らない Sender です。
 type NopSender struct{}
 
-// Send は何もせず nil を返します。
+// Send は、何もせず nil を返します。
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (NopSender) Send(context.Context, string, string, string) error { return nil }
 
 // 送信のワーカー数とキューの大きさの既定値です。
@@ -63,7 +76,16 @@ type AuthNotifier struct {
 type Option func(*AuthNotifier)
 
 // WithWorkers は、同時に送るワーカーの数と、送信待ちのキューの大きさを指定します。
+//
+// 概要:
 // 1未満の値は既定値のままにします。
+//
+// 引数:
+//   - workers: ワーカーの数
+//   - queueSize: キューの大きさ
+//
+// 戻り値:
+//   - Option: AuthNotifier の設定
 func WithWorkers(workers, queueSize int) Option {
 	return func(n *AuthNotifier) {
 		if workers > 0 {
@@ -103,7 +125,15 @@ type message struct {
 }
 
 // NotifyPasswordResetRequested は、パスワード再設定のメールを送ります。
+//
+// 概要:
 // 送信の失敗は記録だけして、常に nil を返します。
+//
+// 引数:
+//   - mail: 通知の内容
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (n *AuthNotifier) NotifyPasswordResetRequested(
 	_ context.Context,
 	mail usecase.PasswordResetMail,
@@ -120,7 +150,15 @@ func (n *AuthNotifier) NotifyPasswordResetRequested(
 }
 
 // NotifyAccountActivated は、仮アカウントの有効化の完了を、元のメールアドレス宛に送ります。
+//
+// 概要:
 // 送信の失敗は記録だけして、常に nil を返します。
+//
+// 引数:
+//   - mail: 通知の内容
+//
+// 戻り値:
+//   - error: 失敗の内容
 func (n *AuthNotifier) NotifyAccountActivated(
 	_ context.Context,
 	mail usecase.AccountActivationMail,
@@ -135,7 +173,12 @@ func (n *AuthNotifier) NotifyAccountActivated(
 }
 
 // send は、m を送信のキューに入れます。
+//
+// 概要:
 // リクエストを待たせないため、キューが満杯のときは、送らずに記録します。
+//
+// 引数:
+//   - m: 送るメール
 func (n *AuthNotifier) send(m message) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -177,7 +220,15 @@ func (n *AuthNotifier) startWorkers() {
 }
 
 // Shutdown は、新しい送信を受け付けなくし、送信中とキュー内のメールが終わるまで待ちます。
-// ctx が先に終わった場合は、その理由を返します（残りのメールは送られない場合があります）。
+//
+// 引数:
+//   - ctx: 待つ期限を持つコンテキスト
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ctx の理由を含むエラー: 完了の前に ctx が終わった（残りのメールは送られない場合がある）
 func (n *AuthNotifier) Shutdown(ctx context.Context) error {
 	n.mu.Lock()
 	if !n.closed {
@@ -201,7 +252,13 @@ func (n *AuthNotifier) Shutdown(ctx context.Context) error {
 	}
 }
 
-// deliver は m を送ります。送信はリクエストが終わった後も続けるため、リクエストの ctx は引き継ぎません。
+// deliver は、m を送ります。
+//
+// 概要:
+// 送信はリクエストが終わった後も続けるため、リクエストの ctx は引き継ぎません。
+//
+// 引数:
+//   - m: 送るメール
 func (n *AuthNotifier) deliver(m message) {
 	ctx := context.Background()
 
@@ -218,7 +275,15 @@ func (n *AuthNotifier) deliver(m message) {
 }
 
 // logFailure は、原因からメールアドレスとトークンを伏せて記録します。
+//
+// 概要:
 // 送信基盤のエラーは、宛先や本文を含むことがあります。
+//
+// 引数:
+//   - ctx: ログに使うコンテキスト
+//   - text: ログの文言
+//   - m: 失敗したメール
+//   - cause: 原因
 func (n *AuthNotifier) logFailure(ctx context.Context, text string, m message, cause string) {
 	for _, secret := range m.secrets {
 		if secret != "" {

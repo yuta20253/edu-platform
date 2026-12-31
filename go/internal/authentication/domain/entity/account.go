@@ -77,22 +77,34 @@ func NewAccount(in NewAccountInput) (*Account, error) {
 	}, nil
 }
 
-// HasResetToken はリセットトークンが発行済みかを返します。
+// HasResetToken は、リセットトークンが発行済みかを返します。
+//
+// 戻り値:
+//   - bool: 発行済みなら真
 func (a *Account) HasResetToken() bool {
 	return a.ResetToken != nil
 }
 
-// IsProvisional は PasswordResetRequired が真かつ ActivatedAt が未設定かを返します。
+// IsProvisional は、仮登録の状態かを返します。
+//
+// 戻り値:
+//   - bool: PasswordResetRequired が真かつ ActivatedAt が未設定なら真
 func (a *Account) IsProvisional() bool {
 	return a.PasswordResetRequired && a.ActivatedAt == nil
 }
 
-// IsDeleted は退会（論理削除）済みかを返します。
+// IsDeleted は、退会（論理削除）済みかを返します。
+//
+// 戻り値:
+//   - bool: 退会済みなら真
 func (a *Account) IsDeleted() bool {
 	return a.DeletedAt != nil
 }
 
-// IsInvitationPending は招待待ち（PasswordResetRequired が真）かを返します。
+// IsInvitationPending は、招待待ちかを返します。
+//
+// 戻り値:
+//   - bool: PasswordResetRequired が真なら真
 func (a *Account) IsInvitationPending() bool {
 	return a.PasswordResetRequired
 }

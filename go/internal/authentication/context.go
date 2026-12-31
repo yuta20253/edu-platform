@@ -102,14 +102,28 @@ func newContext(db *gorm.DB, cfg *config.Config, logger *slog.Logger, p parts) *
 	return c
 }
 
-// RegisterRoutes は、全エンドポイントを rg（/api/v1のグループ）へ登録します。
-// auth は、認証ミドルウェアです。
+// RegisterRoutes は、全エンドポイントを登録します。
+//
+// 引数:
+//   - rg: /api/v1のグループ
+//   - auth: 認証ミドルウェア
 func (c *Context) RegisterRoutes(rg *gin.RouterGroup, auth gin.HandlerFunc) {
 	presentation.RegisterRoutes(rg, auth, c.handlers)
 }
 
-// VerifyAccessToken は、アクセストークンを検証します。認証ミドルウェアに渡します。
-// ok が偽なら無効なトークン、err が非nilなら検証の途中の技術的な障害です。
+// VerifyAccessToken は、アクセストークンを検証します。
+//
+// 概要:
+// 認証ミドルウェアに渡します。err が非nilなら検証の途中の技術的な障害です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - token: アクセストークン
+//
+// 戻り値:
+//   - currentuser.User: current user
+//   - bool: 偽なら無効なトークン
+//   - error: 失敗の内容
 func (c *Context) VerifyAccessToken(
 	ctx context.Context,
 	token string,
@@ -123,6 +137,17 @@ func (c *Context) VerifyAccessToken(
 }
 
 // IssuePasswordSetupToken は、招待メールに載せるパスワード設定トークンを発行し、生の値を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - accountID: アカウントの識別子
+//
+// 戻り値:
+//   - string: トークンの生の値
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrAccountNotFound を含むエラー: アカウントが無い（退会済みを含む）
 func (c *Context) IssuePasswordSetupToken(
 	ctx context.Context,
 	accountID uint,
@@ -138,7 +163,20 @@ func (c *Context) IssuePasswordSetupToken(
 }
 
 // GetCurrentUser は、指定したアカウントのユーザー情報一式を返します。
+//
+// 概要:
 // 認可は行いません。呼び出し元が認証済みのアカウントの accountID を渡します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - accountID: アカウントの識別子
+//
+// 戻り値:
+//   - UserDetail: ユーザー情報一式
+//   - error: 失敗の内容
+//
+// エラー:
+//   - UnauthorizedError（401）: アカウントが存在しない（退会済みを含む）か、guardian ロール
 func (c *Context) GetCurrentUser(ctx context.Context, accountID uint) (UserDetail, error) {
 	result, err := c.getCurrentUser.Execute(ctx, dto.GetCurrentUserQuery{AccountID: accountID})
 	if err != nil {

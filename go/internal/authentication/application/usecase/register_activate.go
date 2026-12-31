@@ -17,8 +17,20 @@ type schoolCheck struct {
 	csvManaged       bool
 }
 
-// checkSchool は、ロールが高校を必要とし、高校が指定されている場合に、高校の実在・生徒コード管理対象か・
+// checkSchool は、高校と学年の実在を参照します。
+//
+// 概要:
+// ロールが高校を必要とし、高校が指定されている場合に、高校の実在・生徒コード管理対象か・
 // 学年が高校に属するかを参照します。トランザクションの外で呼びます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - requirement: ロールの必須項目
+//   - cmd: 登録の入力
+//
+// 戻り値:
+//   - schoolCheck: 参照の結果
+//   - error: 失敗の内容
 func (u *RegisterUseCase) checkSchool(
 	ctx context.Context,
 	requirement valueobject.SignUpRoleRequirement,
@@ -50,6 +62,24 @@ func (u *RegisterUseCase) checkSchool(
 }
 
 // activate は、生徒コードに一致する仮アカウントを有効化します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - in: 検証済みの登録の入力
+//
+// 戻り値:
+//   - dto.RegisterResult: 登録の結果
+//   - error: 失敗の内容
+//
+// エラー:
+//   - *registerValidationError: 氏名・氏名カナが空か、生徒コードの形式が不正
+//   - ErrRegistrationRequirementNotMet: 高校が未指定
+//   - ErrHighSchoolNotFound: 高校が無い
+//   - ErrProvisionalAccountNotFound: 仮アカウントが無い
+//   - ErrStudentNumberSchoolMismatch: 生徒コードと高校が合わない
+//   - ErrProvisionalAccountAlreadyActivated: 有効化済み
+//   - ErrAccountRoleMissing: 仮アカウントにロールが無い
+//   - ErrEmailAlreadyTaken: メールアドレスが使われている
 func (u *RegisterUseCase) activate(
 	ctx context.Context,
 	in registerInput,
@@ -94,6 +124,15 @@ func (u *RegisterUseCase) activate(
 }
 
 // validateActivationNames は、有効化では氏名・氏名カナが必須であることを検証します。
+//
+// 引数:
+//   - cmd: 登録の入力
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - *registerValidationError: 氏名か氏名カナが空
 func validateActivationNames(cmd dto.RegisterCommand) error {
 	var fields []apperror.FieldError
 
@@ -113,6 +152,12 @@ func validateActivationNames(cmd dto.RegisterCommand) error {
 }
 
 // isSpecified は、生徒コードが指定されたか（nil・空白だけでないか）を返します。
+//
+// 引数:
+//   - studentNumber: 生徒コード
+//
+// 戻り値:
+//   - bool: 指定されていれば真
 func isSpecified(studentNumber *string) bool {
 	return studentNumber != nil && strings.TrimSpace(*studentNumber) != ""
 }

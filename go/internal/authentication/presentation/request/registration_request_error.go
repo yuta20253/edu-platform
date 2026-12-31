@@ -47,6 +47,9 @@ type signUpValidationError struct {
 }
 
 // Messages は、入力エラーの文言を返します。
+//
+// 戻り値:
+//   - []string: 文言の一覧
 func (e *signUpValidationError) Messages() []string { return e.messages }
 
 func newSignUpValidationError(fields []apperror.FieldError) *signUpValidationError {

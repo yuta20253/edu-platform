@@ -19,7 +19,19 @@ const mysqlDuplicateEntry = 1062
 const emailKeySuffix = "index_users_on_email'"
 
 // convertEmailDuplicate は、メールアドレスの一意制約違反を ErrEmailAlreadyTaken へ変換します。
+//
+// 概要:
 // jti・生徒コードなど他の一意制約違反は、メールアドレスの重複として扱いません。
+//
+// 引数:
+//   - err: DBの失敗
+//   - message: それ以外の失敗に付けるメッセージ
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrEmailAlreadyTaken: メールアドレスの重複
 func convertEmailDuplicate(err error, message string) error {
 	var mysqlErr *mysqldriver.MySQLError
 	if errors.As(err, &mysqlErr) && mysqlErr.Number == mysqlDuplicateEntry &&

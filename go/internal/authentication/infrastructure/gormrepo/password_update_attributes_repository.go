@@ -37,8 +37,18 @@ type passwordUpdateAttributesRow struct {
 }
 
 // FindPasswordUpdateAttributes は、アカウントの属性を1回のクエリで読みます。
+//
+// 概要:
 // 高校・学年の有無は、users の外部キーが参照先の存在を保証するため、列が NULL でないかで判断します。
 // リセットトークンでの検索に合わせ、退会済みを除外しません。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - accountID: アカウントの識別子
+//
+// 戻り値:
+//   - repository.PasswordUpdateAttributes: アカウントの属性
+//   - error: 失敗の内容
 func (r *passwordUpdateAttributesRepository) FindPasswordUpdateAttributes(
 	ctx context.Context,
 	accountID uint,
@@ -70,7 +80,13 @@ func (r *passwordUpdateAttributesRepository) FindPasswordUpdateAttributes(
 	}, nil
 }
 
-// attributeRoleName は、ロールが無いか、定義の無い整数なら nil を返します。
+// attributeRoleName は、user_roles.name の整数をロール名にします。
+//
+// 引数:
+//   - number: user_roles.name の整数
+//
+// 戻り値:
+//   - *string: ロール名。ロールが無いか、定義の無い整数なら nil
 func attributeRoleName(number *int32) *string {
 	if number == nil {
 		return nil

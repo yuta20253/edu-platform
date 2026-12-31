@@ -24,7 +24,14 @@ func NewPasswordResetToken(tokenDigest string, issuedAt time.Time) (*PasswordRes
 	return &PasswordResetToken{TokenDigest: tokenDigest, IssuedAt: issuedAt}, nil
 }
 
-// IsValid は現在、有効期間内かを返します。
+// IsValid は、現在、有効期間内かを返します。
+//
+// 引数:
+//   - now: 現在日時
+//   - period: 有効期間
+//
+// 戻り値:
+//   - bool: 有効期間内なら真
 func (t *PasswordResetToken) IsValid(
 	now time.Time,
 	period valueobject.ResetTokenValidityPeriod,

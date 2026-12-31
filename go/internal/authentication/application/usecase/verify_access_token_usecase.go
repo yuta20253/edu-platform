@@ -19,6 +19,14 @@ type TokenClaims struct {
 // TokenVerifier はアクセストークン（JWT）を検証します。
 // 署名・有効期限・scp が不正なときは ok が false です。
 type TokenVerifier interface {
+	// Verify は、アクセストークンを検証します。
+	//
+	// 引数:
+	//   - token: アクセストークン
+	//
+	// 戻り値:
+	//   - TokenClaims: トークンの内容
+	//   - bool: 有効なら真
 	Verify(token string) (claims TokenClaims, ok bool)
 }
 
@@ -39,8 +47,19 @@ func NewVerifyAccessTokenUseCase(
 	return &VerifyAccessTokenUseCase{accounts: accounts, roles: roles, verifier: verifier}
 }
 
-// Execute はトークンを検証します。無効なトークンはエラーにせず Valid を false にして返します。
+// Execute は、トークンを検証します。
+//
+// 概要:
+// 無効なトークンはエラーにせず Valid を false にして返します。
 // DB障害などの技術的な失敗は、エラーとして返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - query: 検証するトークン
+//
+// 戻り値:
+//   - dto.VerifyAccessTokenResult: 検証の結果
+//   - error: 失敗の内容
 func (u *VerifyAccessTokenUseCase) Execute(
 	ctx context.Context,
 	query dto.VerifyAccessTokenQuery,

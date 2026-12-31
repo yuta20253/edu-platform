@@ -36,8 +36,17 @@ func NewSessionHandler(
 	return &SessionHandler{login: login, logout: logout, secureCookie: secureCookie}
 }
 
-// Login は、メールアドレスとパスワードで認証し、アクセストークンを Cookie に設定して
-// ユーザー情報を返します（POST /api/v1/user/login）。
+// Login は、メールアドレスとパスワードで認証します（POST /api/v1/user/login）。
+//
+// 概要:
+// アクセストークンを Cookie に設定して、ユーザー情報を返します。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: 認証に失敗した
+//   - 422: 入力の不備
 func (h *SessionHandler) Login(c *gin.Context) {
 	var req request.LoginRequest
 
@@ -61,10 +70,18 @@ func (h *SessionHandler) Login(c *gin.Context) {
 	c.JSON(http.StatusOK, response.NewUserEnvelope(result.User))
 }
 
-// Logout は、ログイン中のアカウントのセッションを無効にし、Cookie を削除します
-// （DELETE /api/v1/user/logout）。
+// Logout は、ログイン中のアカウントのセッションを無効にします（DELETE /api/v1/user/logout）。
+//
+// 概要:
+// Cookie を削除します。
 // 認証Middlewareが先に未認証を拒否するため、current user が無いのは、
 // ルートにMiddlewareを付け忘れた場合です。そのときも未認証のまま処理を進めません。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: current user が無い
 func (h *SessionHandler) Logout(c *gin.Context) {
 	user, ok := currentuser.FromContext(c.Request.Context())
 	if !ok {
@@ -88,7 +105,16 @@ func (h *SessionHandler) Logout(c *gin.Context) {
 }
 
 // accessTokenCookie は、アクセストークンの Cookie を返します。
+//
+// 概要:
 // Secure は、secureCookie が true のときだけ付けます。
+//
+// 引数:
+//   - value: Cookie の値
+//   - expires: 有効期限
+//
+// 戻り値:
+//   - *http.Cookie: Cookie
 func (h *SessionHandler) accessTokenCookie(value string, expires time.Time) *http.Cookie {
 	return &http.Cookie{
 		Name:     accessTokenCookieName,

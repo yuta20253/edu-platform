@@ -21,6 +21,14 @@ const passwordResetRequestedMessage = "パスワード変更メールを送信�
 // 送信の失敗は実装が記録し、呼び出し側へはエラーを返しません（依頼の結果から、アカウントの有無を
 // 推測させないため）。UseCase は戻り値を使いません。
 type PasswordResetNotifier interface {
+	// NotifyPasswordResetRequested は、パスワード再設定の案内を通知します。
+	//
+	// 引数:
+	//   - ctx: リクエストのコンテキスト
+	//   - mail: 通知の内容
+	//
+	// 戻り値:
+	//   - error: 失敗の内容
 	NotifyPasswordResetRequested(ctx context.Context, mail PasswordResetMail) error
 }
 
@@ -63,9 +71,19 @@ func NewRequestPasswordResetUseCase(
 	}
 }
 
-// Execute は依頼を受け付けます。
-// アカウントの有無が分からないよう、内部の失敗も含めて常に同じ成功の結果を返し、エラーは返しません。
-// 内部の失敗は記録します。
+// Execute は、パスワード再設定の依頼を受け付けます。
+//
+// 概要:
+// アカウントの有無が分からないよう、内部の失敗も含めて常に同じ成功の結果を返し、
+// エラーは返しません。内部の失敗は記録します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cmd: 依頼の入力
+//
+// 戻り値:
+//   - dto.RequestPasswordResetResult: 受け付けの結果
+//   - error: 失敗の内容
 func (u *RequestPasswordResetUseCase) Execute(
 	ctx context.Context,
 	cmd dto.RequestPasswordResetCommand,

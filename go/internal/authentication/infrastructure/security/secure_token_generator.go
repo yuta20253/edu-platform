@@ -21,8 +21,14 @@ func NewSecureTokenGenerator() *SecureTokenGenerator {
 	return &SecureTokenGenerator{random: rand.Reader}
 }
 
-// Generate は UUID v4 形式（8-4-4-4-12 桁の16進数、小文字）の文字列を返します。
-// 乱数源から読み取れない場合はエラーを返します。
+// Generate は、UUID v4 形式（8-4-4-4-12 桁の16進数、小文字）の文字列を返します。
+//
+// 戻り値:
+//   - string: トークン
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 乱数の取得のエラー: 乱数源から読み取れない
 func (g *SecureTokenGenerator) Generate() (string, error) {
 	var b [uuidBytes]byte
 	if _, err := io.ReadFull(g.random, b[:]); err != nil {

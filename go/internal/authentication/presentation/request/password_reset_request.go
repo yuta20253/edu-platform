@@ -81,10 +81,20 @@ func (p *ChangePasswordParams) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Validate は、bindErr（ShouldBindJSON の結果。成功なら nil）と、入力を検証します。
-// password_reset が無い（本文が空・オブジェクトでない場合と、password_reset がオブジェクトでない場合を含む）
-// ときは400のエラー、
-// 入力に不備があるときは422のエラーを返します。空白だけの値は未入力とします。
+// Validate は、bindErr と入力を検証します。
+//
+// 概要:
+// 空白だけの値は未入力とします。
+//
+// 引数:
+//   - bindErr: ShouldBindJSON の結果。成功なら nil
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 400: password_reset が無い（本文が空・オブジェクトでない場合と、password_reset がオブジェクトでない場合を含む）
+//   - 422: 入力に不備がある
 func (r ChangePasswordRequest) Validate(bindErr error) error {
 	var (
 		fieldErrs validator.ValidationErrors
@@ -116,7 +126,12 @@ func (r ChangePasswordRequest) Validate(bindErr error) error {
 }
 
 // inputErrors は、未入力と、確認用パスワードの不一致をまとめて返します。
+//
+// 概要:
 // 不一致は、確認用パスワードが指定されている場合だけ判定します。
+//
+// 戻り値:
+//   - []apperror.FieldError: 入力エラーの一覧
 func (p ChangePasswordParams) inputErrors() []apperror.FieldError {
 	var fields []apperror.FieldError
 
@@ -154,6 +169,9 @@ type changePasswordValidationError struct {
 }
 
 // Messages は、入力エラーの文言を返します。
+//
+// 戻り値:
+//   - []string: 文言の一覧
 func (e *changePasswordValidationError) Messages() []string { return e.messages }
 
 func newChangePasswordValidationError(

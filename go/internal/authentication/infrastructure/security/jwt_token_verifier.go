@@ -19,7 +19,16 @@ func NewJWTTokenVerifier(secretKey string) *JWTTokenVerifier {
 }
 
 // Verify は、署名（HS256のみ）・有効期限・scp（user）を検証し、sub を AccountID にして返します。
-// いずれかが不正な場合、sub が数値でない場合は ok が false です。aud は検証しません。
+//
+// 概要:
+// aud は検証しません。
+//
+// 引数:
+//   - token: アクセストークン
+//
+// 戻り値:
+//   - usecase.TokenClaims: トークンの内容
+//   - bool: いずれかが不正な場合と、sub が数値でない場合は偽
 func (v *JWTTokenVerifier) Verify(token string) (claims usecase.TokenClaims, ok bool) {
 	parsed := &tokenClaims{}
 

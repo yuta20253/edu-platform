@@ -24,7 +24,16 @@ func NewBcryptPasswordHasher() *BcryptPasswordHasher {
 	return &BcryptPasswordHasher{}
 }
 
-// truncate は、平文をバイト列として先頭72バイトに切り詰めます（文字の途中で切れても構いません）。
+// truncate は、平文をバイト列として先頭72バイトに切り詰めます。
+//
+// 概要:
+// 文字の途中で切れても構いません。
+//
+// 引数:
+//   - raw: 平文
+//
+// 戻り値:
+//   - []byte: 切り詰めたバイト列
 func truncate(raw string) []byte {
 	b := []byte(raw)
 	if len(b) > maxBcryptBytes {
@@ -34,12 +43,36 @@ func truncate(raw string) []byte {
 	return b
 }
 
-// Hash は、先頭72バイトに切り詰めた平文を internal/shared/password.Hash へ委譲してハッシュ化します。
+// Hash は、先頭72バイトに切り詰めた平文をハッシュ化します。
+//
+// 概要:
+// internal/shared/password.Hash へ委譲します。
+//
+// 引数:
+//   - raw: 平文のパスワード
+//
+// 戻り値:
+//   - string: ハッシュ
+//   - error: 失敗の内容
 func (*BcryptPasswordHasher) Hash(raw string) (string, error) {
 	return password.Hash(string(truncate(raw)))
 }
 
-// Verify は、ハッシュと平文を照合します。不一致は (false, nil)、ハッシュの形式不正などは error です。
+// Verify は、ハッシュと平文を照合します。
+//
+// 概要:
+// 不一致はエラーにしません。
+//
+// 引数:
+//   - hash: ハッシュ
+//   - raw: 平文のパスワード
+//
+// 戻り値:
+//   - bool: 一致すれば真
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 照合のエラー: ハッシュの形式不正など
 func (*BcryptPasswordHasher) Verify(hash, raw string) (bool, error) {
 	err := bcrypt.CompareHashAndPassword([]byte(hash), truncate(raw))
 	if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {

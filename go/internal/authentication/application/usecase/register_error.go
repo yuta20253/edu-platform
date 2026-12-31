@@ -49,6 +49,9 @@ type registerValidationError struct {
 }
 
 // Messages は、入力エラーの文言を返します。
+//
+// 戻り値:
+//   - []string: 文言の一覧
 func (e *registerValidationError) Messages() []string { return e.messages }
 
 // Unwrap は、元のDomain Errorを返します。入力項目のエラーでは nil です。
@@ -89,7 +92,19 @@ func newDomainValidationError(domainErr error) *registerValidationError {
 	return err
 }
 
-// toRegisterError は、入力エラー・Domain Error を422のエラーにし、それ以外はそのまま返します。
+// toRegisterError は、入力エラー・Domain Error を422のエラーにします。
+//
+// 概要:
+// それ以外はそのまま返します。
+//
+// 引数:
+//   - err: 変換するエラー
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 422: err が登録の入力エラーか Domain Error
 func toRegisterError(err error) error {
 	if err == nil {
 		return nil

@@ -19,8 +19,20 @@ func NewCredentialVerificationService(hasher PasswordHasher) *CredentialVerifica
 	return &CredentialVerificationService{hasher: hasher}
 }
 
-// Verify は入力されたパスワードと Account のパスワードハッシュを照合します。
-// 不一致の場合は ErrInvalidCredentials を返します。ハッシュ照合自体の失敗は別のエラーとして返します。
+// Verify は、入力されたパスワードと Account のパスワードハッシュを照合します。
+//
+// 概要:
+// ハッシュ照合自体の失敗は別のエラーとして返します。
+//
+// 引数:
+//   - account: 対象のアカウント
+//   - raw: 入力されたパスワード
+//
+// 戻り値:
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrInvalidCredentials: 不一致
 func (s *CredentialVerificationService) Verify(
 	account *entity.Account,
 	raw valueobject.RawPassword,

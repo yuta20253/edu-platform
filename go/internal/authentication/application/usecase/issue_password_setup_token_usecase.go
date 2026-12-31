@@ -13,6 +13,11 @@ import (
 
 // ResetTokenGenerator は、パスワードリセットトークンの生の値を生成します。
 type ResetTokenGenerator interface {
+	// Generate は、リセットトークンの生の値を生成します。
+	//
+	// 戻り値:
+	//   - string: トークン
+	//   - error: 失敗の内容
 	Generate() (string, error)
 }
 
@@ -37,9 +42,21 @@ func NewIssuePasswordSetupTokenUseCase(
 	}
 }
 
-// Execute はトークンを発行し、生の値を返します。
+// Execute は、トークンを発行し、生の値を返します。
+//
+// 概要:
 // ctx に呼び出し側のトランザクションがあれば、それに参加します。
-// アカウントが無い（退会済みを含む）場合は ErrAccountNotFound を含むエラーを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - cmd: 対象のアカウント
+//
+// 戻り値:
+//   - dto.IssuePasswordSetupTokenResult: 発行したトークン
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrAccountNotFound を含むエラー: アカウントが無い（退会済みを含む）
 func (u *IssuePasswordSetupTokenUseCase) Execute(
 	ctx context.Context,
 	cmd dto.IssuePasswordSetupTokenCommand,

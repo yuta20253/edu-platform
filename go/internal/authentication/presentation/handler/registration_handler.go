@@ -21,9 +21,18 @@ func NewRegistrationHandler(register *usecase.RegisterUseCase) *RegistrationHand
 	return &RegistrationHandler{register: register}
 }
 
-// SignUp は、ユーザーを新規登録し、ユーザー情報を最上位のキーで包まずに返します
-// （POST /api/v1/student/signup・/teacher/signup・/admin/signup）。
+// SignUp は、ユーザーを新規登録します（POST /api/v1/student/signup・/teacher/signup・/admin/signup）。
+//
+// 概要:
+// ユーザー情報を最上位のキーで包まずに返します。
 // 登録後のロールは、パスではなく本文の user.user_role_name で決まります。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 400: user が無い
+//   - 422: 入力の不備か、登録の条件を満たさない
 func (h *RegistrationHandler) SignUp(c *gin.Context) {
 	var req request.SignUpRequest
 

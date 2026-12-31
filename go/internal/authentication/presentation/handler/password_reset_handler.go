@@ -29,8 +29,10 @@ func NewPasswordResetHandler(
 	}
 }
 
-// RequestReset は、パスワード再設定のメールの送信を受け付けます
-// （POST /api/v1/password/reset/request）。
+// RequestReset は、パスワード再設定のメールの送信を受け付けます（POST /api/v1/password/reset/request）。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
 func (h *PasswordResetHandler) RequestReset(c *gin.Context) {
 	var req request.PasswordResetRequestRequest
 
@@ -50,6 +52,13 @@ func (h *PasswordResetHandler) RequestReset(c *gin.Context) {
 }
 
 // ChangePassword は、リセットトークンでパスワードを更新します（PATCH /api/v1/password/reset）。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 400: password_reset が無い
+//   - 422: 入力の不備、トークンが無効か期限切れ、属性の違反
 func (h *PasswordResetHandler) ChangePassword(c *gin.Context) {
 	var req request.ChangePasswordRequest
 
@@ -77,6 +86,13 @@ func (h *PasswordResetHandler) ChangePassword(c *gin.Context) {
 }
 
 // VerifyResetToken は、リセットトークンが有効かを確認します（POST /api/v1/password/verify）。
+//
+// 引数:
+//   - c: リクエストのコンテキスト
+//
+// エラー:
+//   - 401: 期限切れ
+//   - 404: 該当するアカウントが無い
 func (h *PasswordResetHandler) VerifyResetToken(c *gin.Context) {
 	var req request.VerifyResetTokenRequest
 

@@ -42,8 +42,19 @@ func NewVerifyResetTokenUseCase(
 	}
 }
 
-// Execute はトークンを検証します。
-// 該当するアカウントが無ければ404、期限切れ（発行日時が無い場合を含む）なら401のエラーを返します。
+// Execute は、リセットトークンを検証します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - query: 検証するトークン
+//
+// 戻り値:
+//   - dto.VerifyResetTokenResult: 検証の結果
+//   - error: 失敗の内容
+//
+// エラー:
+//   - 404: 該当するアカウントが無い
+//   - 401: 期限切れ（発行日時が無い場合を含む）
 func (u *VerifyResetTokenUseCase) Execute(
 	ctx context.Context,
 	query dto.VerifyResetTokenQuery,

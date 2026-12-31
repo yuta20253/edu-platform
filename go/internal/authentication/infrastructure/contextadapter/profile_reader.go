@@ -22,7 +22,18 @@ func NewProfileReader(finder profileFinder) application.ProfileReader {
 	return &profileReader{finder: finder}
 }
 
-// FindProfileSummary は、ユーザーの氏名・個人情報・住所と、プロフィールの登録が完了しているかを返します。
+// FindProfileSummary は、ユーザーのプロフィールの概要を返します。
+//
+// 概要:
+// 氏名・個人情報・住所と、プロフィールの登録が完了しているかを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: ユーザーの識別子
+//
+// 戻り値:
+//   - application.ProfileSummary: プロフィールの概要
+//   - error: 失敗の内容
 func (r *profileReader) FindProfileSummary(
 	ctx context.Context,
 	userID uint,

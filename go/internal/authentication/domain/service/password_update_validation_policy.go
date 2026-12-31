@@ -33,8 +33,16 @@ var (
 // PasswordUpdateValidationPolicy は、パスワード更新の対象ユーザーの他の属性を検証します。
 type PasswordUpdateValidationPolicy struct{}
 
-// Validate は、違反をすべて返します。違反が無ければ空です。
+// Validate は、パスワードの更新時に、アカウントの属性の違反をすべて返します。
+//
+// 概要:
 // 空白の判定は、全角空白などの Unicode の空白も空白とみなします。
+//
+// 引数:
+//   - attrs: アカウントの属性
+//
+// 戻り値:
+//   - []error: 違反の一覧。違反が無ければ空
 func (p PasswordUpdateValidationPolicy) Validate(
 	attrs repository.PasswordUpdateAttributes,
 ) []error {
@@ -42,6 +50,18 @@ func (p PasswordUpdateValidationPolicy) Validate(
 }
 
 // validateProfile は、生徒コード・氏名・氏名カナを検証します。
+//
+// 引数:
+//   - attrs: アカウントの属性
+//
+// 戻り値:
+//   - []error: 違反の一覧
+//
+// エラー:
+//   - ErrStudentNumberNotAllowed: 生徒以外が生徒コードを持つ
+//   - ErrNameBlank: 氏名が空白
+//   - ErrNameKanaBlank: 管理者以外の氏名カナが空白
+//   - ErrNameKanaTooLong: 氏名カナが長すぎる
 func (PasswordUpdateValidationPolicy) validateProfile(
 	attrs repository.PasswordUpdateAttributes,
 ) []error {
@@ -68,6 +88,18 @@ func (PasswordUpdateValidationPolicy) validateProfile(
 }
 
 // validateAffiliation は、ロール・高校・学年・学級を検証します。
+//
+// 引数:
+//   - attrs: アカウントの属性
+//
+// 戻り値:
+//   - []error: 違反の一覧
+//
+// エラー:
+//   - ErrAccountRoleMissing: ロールが無い
+//   - ErrHighSchoolRequired: 生徒・教員に高校が無い
+//   - ErrGradeRequired: 生徒に学年が無い
+//   - ErrSchoolClassGradeMismatch: 学級の学年とユーザーの学年が違う
 func (PasswordUpdateValidationPolicy) validateAffiliation(
 	attrs repository.PasswordUpdateAttributes,
 ) []error {

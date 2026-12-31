@@ -24,6 +24,15 @@ func NewGradeDirectory(finder gradeFinder) application.GradeDirectory {
 }
 
 // ExistsGradeInHighSchool は、指定した学年が指定した高校に属するかを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - highSchoolID: 高校の識別子
+//   - gradeID: 学年の識別子
+//
+// 戻り値:
+//   - bool: 属していれば真
+//   - error: 失敗の内容
 func (d *gradeDirectory) ExistsGradeInHighSchool(
 	ctx context.Context,
 	highSchoolID, gradeID uint,
@@ -42,7 +51,16 @@ func (d *gradeDirectory) ExistsGradeInHighSchool(
 	return false, nil
 }
 
-// FindGradeByID は、指定した学年を返します。存在しない場合は found が false です。
+// FindGradeByID は、指定した学年を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - id: 学年の識別子
+//
+// 戻り値:
+//   - application.GradeSummary: 学年
+//   - bool: 存在しない場合は偽
+//   - error: 失敗の内容
 func (d *gradeDirectory) FindGradeByID(
 	ctx context.Context,
 	id uint,
