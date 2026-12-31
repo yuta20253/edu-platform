@@ -35,6 +35,6 @@ func RegisterRoutes(
 		units.GET("/questions", h.Question.ListQuestions)
 		units.GET("/confirmation", h.Confirmation.ShowConfirmation)
 		units.POST("/answers", h.Answer.CreateAnswer)
-		units.PATCH("/answers/update", h.Answer.UpdateAnswer)
+		units.PATCH("/answers", h.Answer.UpdateAnswer)
 	}
 }

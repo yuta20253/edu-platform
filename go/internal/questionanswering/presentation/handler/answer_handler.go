@@ -67,7 +67,7 @@ func (h *AnswerHandler) CreateAnswer(c *gin.Context) {
 }
 
 // UpdateAnswer は、ログイン中の生徒の解答を差し替えます
-// （PATCH /api/v1/student/tasks/:task_id/units/:unit_id/answers/update）。
+// （PATCH /api/v1/student/tasks/:task_id/units/:unit_id/answers）。
 func (h *AnswerHandler) UpdateAnswer(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, ok := currentuser.FromContext(ctx)
