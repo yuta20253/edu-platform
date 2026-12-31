@@ -29,3 +29,17 @@ func (errAnsweredQuestionIDsMissing) StatusCode() int { return http.StatusBadReq
 
 // LogLevel は slog.LevelInfo を返します。
 func (errAnsweredQuestionIDsMissing) LogLevel() slog.Level { return slog.LevelInfo }
+
+// errMalformedBody は、リクエストボディが読めない場合の422のエラーです。
+type errMalformedBody struct{ cause error }
+
+func (errMalformedBody) Error() string { return "リクエストの形式が正しくありません" }
+
+// StatusCode は422を返します。
+func (errMalformedBody) StatusCode() int { return http.StatusUnprocessableEntity }
+
+// LogLevel は slog.LevelInfo を返します。
+func (errMalformedBody) LogLevel() slog.Level { return slog.LevelInfo }
+
+// Unwrap は、読み込みに失敗した原因を返します。
+func (e errMalformedBody) Unwrap() error { return e.cause }

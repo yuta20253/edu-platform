@@ -40,6 +40,7 @@ type app struct {
 	goalManagementCtx    *goalmanagement.Context
 	taskManagementCtx    *taskmanagement.Context
 	draftTaskCtx         *drafttask.Context
+	questionAnsweringCtx *questionanswering.Context
 }
 
 // assemble は、各 Context を組み立てます。
@@ -82,9 +83,10 @@ func assemble(
 	taskManagementCtx := taskmanagement.NewContext(
 		db, goalManagementCtx, newTaskUnitDirectory(curriculumCtx), startedUnits,
 	)
-	startedUnits.questionAnsweringContext = questionanswering.NewContext(
-		db, redisClient, time.Now, taskManagementCtx, curriculumCtx, goalManagementCtx,
+	questionAnsweringCtx := questionanswering.NewContext(
+		db, logger, redisClient, time.Now, taskManagementCtx, curriculumCtx, goalManagementCtx,
 	)
+	startedUnits.questionAnsweringContext = questionAnsweringCtx
 	taskDirectory.taskContext = taskManagementCtx
 	taskUnits.taskContext = taskManagementCtx
 
@@ -99,6 +101,7 @@ func assemble(
 		goalManagementCtx:    goalManagementCtx,
 		taskManagementCtx:    taskManagementCtx,
 		draftTaskCtx:         drafttask.NewContext(db, goalManagementCtx, curriculumCtx),
+		questionAnsweringCtx: questionAnsweringCtx,
 	}, nil
 }
 

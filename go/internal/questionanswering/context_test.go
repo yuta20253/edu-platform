@@ -2,12 +2,14 @@ package questionanswering_test
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"slices"
 	"strconv"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
@@ -91,7 +93,7 @@ func openRedis(t *testing.T) *redis.Client {
 
 func newContext(db *gorm.DB, client *redis.Client) *questionanswering.Context {
 	return questionanswering.NewContext(
-		db, client, func() time.Time { return now },
+		db, slog.New(slog.DiscardHandler), client, func() time.Time { return now },
 		taskmanagement.NewContext(db, nil, nil, nil), curriculum.NewContext(db, nil),
 		goalmanagement.NewContext(db, nil, nil))
 }
@@ -112,6 +114,33 @@ func (e env) failingContext(t *testing.T) *questionanswering.Context {
 	}
 
 	return newContext(closed, e.client)
+}
+
+func TestContext_Handlers(t *testing.T) {
+	t.Run("ルートを登録できる", func(t *testing.T) {
+		gin.SetMode(gin.TestMode)
+		router := gin.New()
+		pass := func(*gin.Context) {}
+
+		newContext(nil, nil).RegisterRoutes(router.Group("/api/v1"), pass, pass)
+
+		var got []string
+		for _, r := range router.Routes() {
+			got = append(got, r.Method+" "+r.Path)
+		}
+		slices.Sort(got)
+		const unit = "/api/v1/student/tasks/:id/units/:unit_id"
+		want := []string{
+			"GET " + unit + "/confirmation",
+			"GET " + unit + "/questions",
+			"PATCH /api/v1/student/tasks/:id/submission",
+			"PATCH " + unit + "/answers",
+			"POST " + unit + "/answers",
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("routes = %v, want %v", got, want)
+		}
+	})
 }
 
 func TestContext_FindTodayAnswerCount(t *testing.T) {
