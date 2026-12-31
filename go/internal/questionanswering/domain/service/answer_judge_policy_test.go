@@ -30,7 +30,7 @@ func TestAnswerJudgePolicy_JudgeAnswer(t *testing.T) {
 	}
 }
 
-func TestAnswerJudgePolicy_Judge_変換できない(t *testing.T) {
+func TestAnswerJudgePolicy_JudgeAnswer_変換できない(t *testing.T) {
 	for _, correct := range []string{"", "A", "1.5", "2番"} {
 		t.Run(correct, func(t *testing.T) {
 			_, err := service.NewAnswerJudgePolicy().JudgeAnswer(1, correct)
