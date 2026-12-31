@@ -44,10 +44,22 @@ type app struct {
 }
 
 // assemble は、各 Context を組み立てます。
+//
+// 概要:
 // authentication は profile と teacher-permission を使い、profile と user は authentication の
 // 操作を使います。依存が輪にならないように、profile と user へ渡すアダプタを先に作り、
 // 最後に authentication の Context を差し込みます。task-management と question-answering も
 // 互いを使うため、同じように後から差し込みます。
+//
+// 引数:
+//   - cfg: アプリの設定
+//   - logger: ログの出力先
+//   - db: DB接続
+//   - redisClient: Redis のクライアント
+//
+// 戻り値:
+//   - *app: 組み立てたアプリ
+//   - error: 失敗の内容
 func assemble(
 	cfg *config.Config, logger *slog.Logger, db *gorm.DB, redisClient *redis.Client,
 ) (*app, error) {

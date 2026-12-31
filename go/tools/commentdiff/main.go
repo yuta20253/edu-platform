@@ -36,6 +36,14 @@ func main() {
 }
 
 // compareDirs は、targetDirs 配下の Go ファイルを比べ、比べたファイル数を返します。
+//
+// 引数:
+//   - oldRoot: 変更前のディレクトリ
+//   - newRoot: 変更後のディレクトリ
+//
+// 戻り値:
+//   - int: 比べたファイル数
+//   - error: 失敗の内容
 func compareDirs(oldRoot, newRoot string) (int, error) {
 	oldFiles, err := goFiles(oldRoot)
 	if err != nil {
@@ -68,6 +76,13 @@ func compareDirs(oldRoot, newRoot string) (int, error) {
 }
 
 // goFiles は、root の targetDirs 配下の Go ファイルを、root からの相対パスで返します。
+//
+// 引数:
+//   - root: 走査の起点のディレクトリ
+//
+// 戻り値:
+//   - []string: 相対パスの一覧
+//   - error: 失敗の内容
 func goFiles(root string) ([]string, error) {
 	var files []string
 	for _, dir := range targetDirs {
@@ -92,6 +107,13 @@ func goFiles(root string) ([]string, error) {
 }
 
 // compare は、2つのソースがコメントを除いて一致するかを調べます。
+//
+// 引数:
+//   - oldSrc: 変更前のソース
+//   - newSrc: 変更後のソース
+//
+// 戻り値:
+//   - error: 失敗の内容
 func compare(oldSrc, newSrc []byte) error {
 	oldTokens, newTokens := tokens(oldSrc), tokens(newSrc)
 
@@ -107,8 +129,16 @@ func compare(oldSrc, newSrc []byte) error {
 	return nil
 }
 
-// tokens は、ソースのトークン列を返します。コメントはディレクティブだけを残すため、
-// ディレクティブの位置の違いも比較で検出できます。
+// tokens は、ソースのトークン列を返します。
+//
+// 概要:
+// コメントはディレクティブだけを残すため、ディレクティブの位置の違いも比較で検出できます。
+//
+// 引数:
+//   - src: Go のソース
+//
+// 戻り値:
+//   - []string: トークン列
 func tokens(src []byte) []string {
 	var s scanner.Scanner
 	fset := token.NewFileSet()
@@ -134,6 +164,12 @@ func tokens(src []byte) []string {
 }
 
 // isDirective は、コメントがツールへの指示かを返します。
+//
+// 引数:
+//   - comment: コメント
+//
+// 戻り値:
+//   - bool: 指示なら真
 func isDirective(comment string) bool {
 	for _, prefix := range []string{"//nolint", "//go:", "// +build"} {
 		if strings.HasPrefix(comment, prefix) {

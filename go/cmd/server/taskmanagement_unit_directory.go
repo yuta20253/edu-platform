@@ -19,13 +19,32 @@ func newTaskUnitDirectory(curriculumContext *curriculum.Context) taskmanagement.
 }
 
 // ExistsAll は、unitIDs の単元がすべて存在するかを返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - bool: すべて存在すれば真
+//   - error: 失敗の内容
 func (d taskUnitDirectory) ExistsAll(
 	ctx context.Context, unitIDs taskmanagement.UnitIDSet,
 ) (bool, error) {
 	return d.curriculumContext.ExistsAllUnits(ctx, unitIDs.Slice())
 }
 
-// FindUnitsByIDs は、unitIDs の単元の情報を返します。教科の名前は空です。
+// FindUnitsByIDs は、unitIDs の単元の情報を返します。
+//
+// 概要:
+// 教科の名前は空です。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - []taskmanagement.UnitRef: 単元の情報の一覧
+//   - error: 失敗の内容
 func (d taskUnitDirectory) FindUnitsByIDs(
 	ctx context.Context, unitIDs taskmanagement.UnitIDSet,
 ) ([]taskmanagement.UnitRef, error) {
@@ -50,7 +69,17 @@ func (d taskUnitDirectory) FindUnitsByIDs(
 }
 
 // FindUnitsWithSubjectsByIDs は、unitIDs の単元の情報を、教科の名前を含めて返します。
+//
+// 概要:
 // 教科が無いコースの単元は、教科の名前を空にします。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - unitIDs: 単元の識別子の集合
+//
+// 戻り値:
+//   - []taskmanagement.UnitRef: 単元の情報の一覧
+//   - error: 失敗の内容
 func (d taskUnitDirectory) FindUnitsWithSubjectsByIDs(
 	ctx context.Context, unitIDs taskmanagement.UnitIDSet,
 ) ([]taskmanagement.UnitRef, error) {

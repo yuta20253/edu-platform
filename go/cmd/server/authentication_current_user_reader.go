@@ -23,6 +23,14 @@ type currentUserReader struct {
 var _ profile.CurrentUserReader = (*currentUserReader)(nil)
 
 // FindCurrentUser は、指定したユーザーの最新のユーザー情報一式を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: ユーザーの識別子
+//
+// 戻り値:
+//   - profile.CurrentUserView: ユーザー情報一式
+//   - error: 失敗の内容
 func (r *currentUserReader) FindCurrentUser(
 	ctx context.Context,
 	userID uint,
@@ -36,6 +44,12 @@ func (r *currentUserReader) FindCurrentUser(
 }
 
 // toCurrentUserView は、UserDetail を profile の CurrentUserView へ詰め替えます。
+//
+// 引数:
+//   - d: authentication のユーザー情報
+//
+// 戻り値:
+//   - profile.CurrentUserView: profile のユーザー情報
 func toCurrentUserView(d authentication.UserDetail) profile.CurrentUserView {
 	view := profile.CurrentUserView{
 		ID:               d.AccountID,
@@ -66,7 +80,13 @@ func toCurrentUserView(d authentication.UserDetail) profile.CurrentUserView {
 	return view
 }
 
-// toPersonalInfoView は、個人情報が未登録なら nil を返します。
+// toPersonalInfoView は、プロフィールの概要から個人情報を取り出します。
+//
+// 引数:
+//   - p: プロフィールの概要
+//
+// 戻り値:
+//   - *profile.PersonalInfoView: 個人情報。未登録なら nil
 func toPersonalInfoView(p authentication.ProfileSummary) *profile.PersonalInfoView {
 	if p.PersonalInfoID == nil {
 		return nil

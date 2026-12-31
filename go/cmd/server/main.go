@@ -82,7 +82,18 @@ func main() {
 }
 
 // setup は、認証用の鍵を検証し、Redis のクライアントを生成してから、各 Context を組み立てます。
+//
+// 概要:
 // エラーの場合は起動しません。
+//
+// 引数:
+//   - cfg: アプリの設定
+//   - logger: ログの出力先
+//   - db: DB接続
+//
+// 戻り値:
+//   - *app: 組み立てたアプリ
+//   - error: 失敗の内容
 func setup(cfg *config.Config, logger *slog.Logger, db *gorm.DB) (*app, error) {
 	if err := cfg.ValidateAuthKeys(); err != nil {
 		return nil, err
@@ -115,7 +126,13 @@ func newLogger(cfg *config.Config, w io.Writer) (*slog.Logger, error) {
 	return slog.New(slog.NewTextHandler(w, opts)), nil
 }
 
-// buildDSN は Gorm規約に従い、parseTime=true と loc=UTC を指定したDSNを組み立てます。
+// buildDSN は、Gorm規約に従い、parseTime=true と loc=UTC を指定したDSNを組み立てます。
+//
+// 引数:
+//   - cfg: アプリの設定
+//
+// 戻り値:
+//   - string: DSN
 func buildDSN(cfg *config.Config) string {
 	c := mysql.NewConfig()
 	c.User = cfg.DBUser
@@ -131,13 +148,20 @@ func buildDSN(cfg *config.Config) string {
 	return c.FormatDSN()
 }
 
-// gormLogger はGORMのログの出力先 w と設定を決めます。出力先・ログレベル（Warn）・
-// スロークエリの閾値（200ms）は既定のロガーと同じです。ただし、SQLのパラメータの値
-// （メールアドレス・パスワードのハッシュなど）をログに出さないよう、値の代わりに ? を出します。
+// gormLogger は、GORMのログの出力先と設定を決めます。
+//
+// 概要:
+// 出力先・ログレベル（Warn）・スロークエリの閾値（200ms）は既定のロガーと同じです。
+// ただし、SQLのパラメータの値（メールアドレス・パスワードのハッシュなど）をログに出さないよう、値の代わりに ? を出します。
 // レコードが見つからないだけのエラーも出力しません。
 // 本番のログ基盤で扱いやすいよう、色の制御文字（ANSIエスケープ）は付けません。
-// 一意制約違反のエラー文には重複した値（メールアドレスなど）が含まれるため、
-// 一意制約違反のログは出力しません。
+// 一意制約違反のエラー文には重複した値（メールアドレスなど）が含まれるため、一意制約違反のログは出力しません。
+//
+// 引数:
+//   - w: ログの出力先
+//
+// 戻り値:
+//   - logger.Interface: GORMのロガー
 func gormLogger(w io.Writer) logger.Interface {
 	return uniqueViolationSilencer{Interface: logger.New(log.New(w, "\r\n", log.LstdFlags),
 		logger.Config{
@@ -158,13 +182,30 @@ type uniqueViolationSilencer struct {
 	logger.Interface
 }
 
-// LogMode は内側の logger のログレベルを変え、結果もこの型で包んで返します。
+// LogMode は、内側の logger のログレベルを変え、結果もこの型で包んで返します。
+//
+// 引数:
+//   - level: ログレベル
+//
+// 戻り値:
+//   - logger.Interface: ログレベルを変えたロガー
 func (l uniqueViolationSilencer) LogMode(level logger.LogLevel) logger.Interface {
 	return uniqueViolationSilencer{Interface: l.Interface.LogMode(level)}
 }
 
-// ParamsFilter は内側の logger の ParamsFilter に委ねます。GORM は logger がこのメソッドを
-// 持つかどうかで SQL の値を伏せるため、包んだ型にも持たせる必要があります。
+// ParamsFilter は、内側の logger の ParamsFilter に委ねます。
+//
+// 概要:
+// GORM は logger がこのメソッドを持つかどうかで SQL の値を伏せるため、包んだ型にも持たせる必要があります。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - sql: SQL
+//   - params: SQL の値
+//
+// 戻り値:
+//   - string: ログに出す SQL
+//   - []any: ログに出す SQL の値
 func (l uniqueViolationSilencer) ParamsFilter(
 	ctx context.Context, sql string, params ...any,
 ) (string, []any) {
@@ -176,6 +217,12 @@ func (l uniqueViolationSilencer) ParamsFilter(
 }
 
 // Trace は、一意制約違反のときは何も出力せず、それ以外は内側の logger に委ねます。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - begin: SQL の開始時刻
+//   - fc: SQL と影響した行数を返す関数
+//   - err: SQL の実行で返ったエラー
 func (l uniqueViolationSilencer) Trace(
 	ctx context.Context, begin time.Time, fc func() (string, int64), err error,
 ) {
@@ -187,7 +234,14 @@ func (l uniqueViolationSilencer) Trace(
 	l.Interface.Trace(ctx, begin, fc, err)
 }
 
-// connectDB はMySQLへ接続し、Pingで疎通を確認します。
+// connectDB は、MySQLへ接続し、Pingで疎通を確認します。
+//
+// 引数:
+//   - dsn: DSN
+//
+// 戻り値:
+//   - *gorm.DB: DB接続
+//   - error: 失敗の内容
 func connectDB(dsn string) (*gorm.DB, error) {
 	db, err := gorm.Open(gormmysql.Open(dsn), &gorm.Config{Logger: gormLogger(os.Stdout)})
 	if err != nil {
@@ -234,13 +288,28 @@ func newRouter(logger *slog.Logger, a *app) *gin.Engine {
 }
 
 // signalContext は、SIGINT・SIGTERM を受けると取り消される ctx を返します。
+//
+// 概要:
 // 返した関数を呼ぶと、シグナルの受け取りをやめます。
+//
+// 引数:
+//   - parent: 親のコンテキスト
+//
+// 戻り値:
+//   - context.Context: シグナルで取り消される ctx
+//   - context.CancelFunc: シグナルの受け取りをやめる関数
 func signalContext(parent context.Context) (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 }
 
 // stopOnDone は、ctx が取り消されたら stop を呼ぶ goroutine を起動します。
-// 返すチャネルは、stop を呼び終えた時点で閉じられます。
+//
+// 引数:
+//   - ctx: 取り消しを待つコンテキスト
+//   - stop: 取り消し後に呼ぶ関数
+//
+// 戻り値:
+//   - <-chan struct{}: stop を呼び終えた時点で閉じられるチャネル
 func stopOnDone(ctx context.Context, stop func()) <-chan struct{} {
 	done := make(chan struct{})
 
@@ -266,7 +335,14 @@ type unimplementedSchoolCodeReader struct{}
 
 var _ user.SchoolCodeReader = unimplementedSchoolCodeReader{}
 
-// FindSchoolCode は常に errNotImplemented を返します。
+// FindSchoolCode は、常に errNotImplemented を返します。
+//
+// 戻り値:
+//   - string: 常に空文字
+//   - error: 失敗の内容
+//
+// エラー:
+//   - errNotImplemented: 常に返す
 func (unimplementedSchoolCodeReader) FindSchoolCode(context.Context, uint) (string, error) {
 	return "", fmt.Errorf("学校コードの取得: %w", errNotImplemented)
 }

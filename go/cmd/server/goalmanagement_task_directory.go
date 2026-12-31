@@ -20,6 +20,15 @@ func newGoalTaskDirectory() *goalTaskDirectory {
 }
 
 // FindTaskStatusesByGoalID は、目標に紐づくタスクの状態を返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - goalID: 目標の識別子
+//   - forUpdate: task-management へそのまま渡す、更新のための取得かの指定
+//
+// 戻り値:
+//   - goalmanagement.TaskStatusSet: タスクの状態の一覧
+//   - error: 失敗の内容
 func (d *goalTaskDirectory) FindTaskStatusesByGoalID(
 	ctx context.Context, goalID uint, forUpdate bool,
 ) (goalmanagement.TaskStatusSet, error) {
