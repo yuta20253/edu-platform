@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"maps"
 	"testing"
 	"time"
@@ -39,7 +40,7 @@ func TestTaskStartedUnitDirectory(t *testing.T) {
 	})
 	directory := newTaskStartedUnitDirectory()
 	directory.questionAnsweringContext = questionanswering.NewContext(
-		tx, nil, time.Now, nil, nil, nil)
+		tx, slog.New(slog.DiscardHandler), nil, time.Now, nil, nil, nil)
 
 	got, err := directory.FindStartedUnitIDsByTaskID(t.Context(), taskID, userID)
 	if err != nil || !maps.Equal(got, taskmanagement.NewUnitIDSet([]uint{unit})) {
