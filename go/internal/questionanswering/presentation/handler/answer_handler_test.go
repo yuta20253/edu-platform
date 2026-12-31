@@ -109,11 +109,11 @@ func (f answerFixture) send(
 
 	db := testdb.Open(t)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	judge := service.NewAnswerJudgePolicy()
+	judgePolicy := service.NewAnswerJudgePolicy()
 	h := handler.NewAnswerHandler(
 		usecase.NewCreateAnswerUseCase(fakeTasks{}, answerQuestions{}, f.histories,
-			noopCounter{}, judge, db, time.Now, logger),
-		usecase.NewUpdateAnswerUseCase(answerQuestions{}, f.histories, judge, db, time.Now),
+			noopCounter{}, judgePolicy, db, time.Now, logger),
+		usecase.NewUpdateAnswerUseCase(answerQuestions{}, f.histories, judgePolicy, db, time.Now),
 	)
 	router := newStudentRouter(logger, studentID)
 	const base = "/api/v1/student/tasks/:id/units/:unit_id/answers"

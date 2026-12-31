@@ -21,14 +21,14 @@ import (
 
 // CreateAnswerUseCase は、問題への解答を登録して、正誤を判定します。
 type CreateAnswerUseCase struct {
-	taskUnits application.TaskUnitDirectory
-	questions application.QuestionDirectory
-	histories repository.QuestionHistoryRepository
-	counter   repository.TodayAnswerCountRepository
-	judge     *service.AnswerJudgePolicy
-	db        *gorm.DB
-	clock     func() time.Time
-	logger    *slog.Logger
+	taskUnits   application.TaskUnitDirectory
+	questions   application.QuestionDirectory
+	histories   repository.QuestionHistoryRepository
+	counter     repository.TodayAnswerCountRepository
+	judgePolicy *service.AnswerJudgePolicy
+	db          *gorm.DB
+	clock       func() time.Time
+	logger      *slog.Logger
 }
 
 // NewCreateAnswerUseCase は CreateAnswerUseCase を返します。
@@ -37,14 +37,14 @@ func NewCreateAnswerUseCase(
 	questions application.QuestionDirectory,
 	histories repository.QuestionHistoryRepository,
 	counter repository.TodayAnswerCountRepository,
-	judge *service.AnswerJudgePolicy,
+	judgePolicy *service.AnswerJudgePolicy,
 	db *gorm.DB,
 	clock func() time.Time,
 	logger *slog.Logger,
 ) *CreateAnswerUseCase {
 	return &CreateAnswerUseCase{
 		taskUnits: taskUnits, questions: questions, histories: histories, counter: counter,
-		judge: judge, db: db, clock: clock, logger: logger,
+		judgePolicy: judgePolicy, db: db, clock: clock, logger: logger,
 	}
 }
 
@@ -92,7 +92,7 @@ func (u *CreateAnswerUseCase) newHistory(
 	if err != nil {
 		return nil, emptyJudgement, toAnswerTargetError(err)
 	}
-	judgement, err := u.judge.Judge(target.SelectedChoiceNumber, target.CorrectAnswer)
+	judgement, err := u.judgePolicy.JudgeAnswer(target.SelectedChoiceNumber, target.CorrectAnswer)
 	if err != nil {
 		return nil, emptyJudgement, fmt.Errorf("正誤の判定に失敗しました(question_id=%d): %w",
 			cmd.QuestionID, err)

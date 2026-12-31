@@ -15,9 +15,9 @@ type AnswerJudgePolicy struct{}
 // NewAnswerJudgePolicy は AnswerJudgePolicy を返します。
 func NewAnswerJudgePolicy() *AnswerJudgePolicy { return &AnswerJudgePolicy{} }
 
-// Judge は、選択した選択肢の番号と問題の正解を比べます。
+// JudgeAnswer は、選択した選択肢の番号と問題の正解を比べます。
 // 正解が整数でなければ domain.ErrInvalidCorrectAnswer です。
-func (p *AnswerJudgePolicy) Judge(
+func (p *AnswerJudgePolicy) JudgeAnswer(
 	selectedChoiceNumber int, correctAnswer string,
 ) (valueobject.Judgement, error) {
 	correct, err := strconv.Atoi(correctAnswer)

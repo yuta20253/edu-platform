@@ -50,13 +50,13 @@ func NewContext(
 
 	taskUnits := contextadapter.NewTaskUnitDirectory(tasks)
 	questions := contextadapter.NewQuestionDirectory(curriculumContext)
-	judge := service.NewAnswerJudgePolicy()
+	judgePolicy := service.NewAnswerJudgePolicy()
 
 	listQuestions := usecase.NewListQuestionsUseCase(taskUnits, questions, histories)
 	showConfirmation := usecase.NewShowConfirmationUseCase(taskUnits, questions, histories)
 	createAnswer := usecase.NewCreateAnswerUseCase(
-		taskUnits, questions, histories, todayCounter, judge, db, clock, logger)
-	updateAnswer := usecase.NewUpdateAnswerUseCase(questions, histories, judge, db, clock)
+		taskUnits, questions, histories, todayCounter, judgePolicy, db, clock, logger)
+	updateAnswer := usecase.NewUpdateAnswerUseCase(questions, histories, judgePolicy, db, clock)
 	submitTask := usecase.NewSubmitTaskUseCase(
 		taskUnits, contextadapter.NewUnitQuestionCountDirectory(curriculumContext), histories,
 		service.NewTaskCompletionPolicy(), contextadapter.NewTaskStatusUpdater(tasks),

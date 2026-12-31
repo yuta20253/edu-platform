@@ -20,23 +20,23 @@ import (
 
 // UpdateAnswerUseCase は、解答済みの問題の解答を差し替えて、正誤を判定し直します。
 type UpdateAnswerUseCase struct {
-	questions application.QuestionDirectory
-	histories repository.QuestionHistoryRepository
-	judge     *service.AnswerJudgePolicy
-	db        *gorm.DB
-	clock     func() time.Time
+	questions   application.QuestionDirectory
+	histories   repository.QuestionHistoryRepository
+	judgePolicy *service.AnswerJudgePolicy
+	db          *gorm.DB
+	clock       func() time.Time
 }
 
 // NewUpdateAnswerUseCase は UpdateAnswerUseCase を返します。
 func NewUpdateAnswerUseCase(
 	questions application.QuestionDirectory,
 	histories repository.QuestionHistoryRepository,
-	judge *service.AnswerJudgePolicy,
+	judgePolicy *service.AnswerJudgePolicy,
 	db *gorm.DB,
 	clock func() time.Time,
 ) *UpdateAnswerUseCase {
 	return &UpdateAnswerUseCase{
-		questions: questions, histories: histories, judge: judge, db: db, clock: clock,
+		questions: questions, histories: histories, judgePolicy: judgePolicy, db: db, clock: clock,
 	}
 }
 
@@ -77,7 +77,8 @@ func (u *UpdateAnswerUseCase) Execute(
 func (u *UpdateAnswerUseCase) reanswer(
 	history *entity.QuestionHistory, cmd dto.UpdateAnswerCommand, input validatedAnswer,
 ) (valueobject.Judgement, error) {
-	judgement, err := u.judge.Judge(input.choice.SelectedChoiceNumber, input.choice.CorrectAnswer)
+	judgement, err := u.judgePolicy.JudgeAnswer(
+		input.choice.SelectedChoiceNumber, input.choice.CorrectAnswer)
 	if err != nil {
 		return judgement, fmt.Errorf("正誤の判定に失敗しました(question_id=%d): %w",
 			cmd.QuestionID, err)
