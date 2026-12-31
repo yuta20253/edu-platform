@@ -31,7 +31,6 @@ type Context struct {
 	adminStats   repository.AdminAnswerStatsRepository
 	todayCounter repository.TodayAnswerCountRepository
 
-
 	handlers presentation.Handlers
 }
 
