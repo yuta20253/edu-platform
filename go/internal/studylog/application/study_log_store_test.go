@@ -197,89 +197,100 @@ func TestStudyLogStore_Create(t *testing.T) {
 	})
 }
 
-func TestStudyLogStore_UpdateCompletion(t *testing.T) {
-	e := newEnv(t)
-	store := application.NewStudyLogStore(e.tx)
-	endedAt := startedAt.Add(10 * time.Minute)
-	minutes := 10
-	past := startedAt.Add(-time.Hour)
-	completion := func(id uint) *application.StudyLog {
-		return &application.StudyLog{
-			ID: id, Status: application.StudyLogStatusCompleted,
-			EndedAt: &endedAt, DurationMinutes: &minutes,
-		}
+// completionLog は、id の学習ログを10分で完了にする値を返します。
+func completionLog(id uint) *application.StudyLog {
+	endedAt, minutes := startedAt.Add(10*time.Minute), 10
+
+	return &application.StudyLog{
+		ID: id, Status: application.StudyLogStatusCompleted,
+		EndedAt: &endedAt, DurationMinutes: &minutes,
 	}
+}
 
-	t.Run("完了の列だけを更新する", func(t *testing.T) {
-		id := e.log(t, map[string]any{"updated_at": past})
-		log := completion(id)
-		// 更新の対象でない列の値は、指定しても反映しない
-		log.UserID, log.TaskID, log.UnitID = e.otherUserID, e.otherTaskID, e.otherUnitID
-		log.StartedAt, log.DeletedAt = past, &past
-
-		if err := store.UpdateCompletion(t.Context(), log); err != nil {
-			t.Fatalf("UpdateCompletion() error = %v", err)
-		}
-
-		got := e.row(t, id)
-		if got.Status != application.StudyLogStatusCompleted || got.EndedAt == nil ||
-			!got.EndedAt.Equal(endedAt) || got.DurationMinutes == nil || *got.DurationMinutes != 10 {
-			t.Errorf("完了の列 = %+v", got)
-		}
-		if got.UserID != e.userID || got.TaskID != e.taskID || got.UnitID != e.unitID ||
-			!got.StartedAt.Equal(startedAt) || got.DeletedAt != nil {
-			t.Errorf("対象外の列が変わりました: %+v", got)
-		}
-		if !got.UpdatedAt.After(past) {
-			t.Errorf("updated_at = %v, want %v より後", got.UpdatedAt, past)
-		}
-	})
-
-	t.Run("呼び出し側のトランザクションが無ければ自ら開始する", func(t *testing.T) {
-		// 該当する行が無い更新を使い、データを残さずに接続の状態だけを確かめる
-		db := testdb.Open(t)
-		inTx := false
-		err := db.Callback().Update().Before("gorm:begin_transaction").Register(
-			"test:in_tx", func(tx *gorm.DB) {
-				_, inTx = tx.Statement.ConnPool.(gorm.TxCommitter)
-			})
-		if err != nil {
-			t.Fatalf("Register() error = %v", err)
-		}
-
-		err = application.NewStudyLogStore(db).UpdateCompletion(t.Context(), completion(1<<62))
-		if err != nil {
-			t.Fatalf("UpdateCompletion() error = %v", err)
-		}
-		if !inTx {
-			t.Error("トランザクションの外で更新しています")
-		}
-	})
-
-	t.Run("呼び出し側のトランザクションに参加する", func(t *testing.T) {
-		id := e.log(t, nil)
-		rollback := errors.New("取り消し")
-
-		err := gormtx.RunInTx(t.Context(), e.tx, func(ctx context.Context, _ *gorm.DB) error {
-			if err := store.UpdateCompletion(ctx, completion(id)); err != nil {
-				return err
-			}
-
-			return rollback
-		})
-
-		if !errors.Is(err, rollback) {
-			t.Fatalf("RunInTx() error = %v", err)
-		}
-		if got := e.row(t, id); got.Status != application.StudyLogStatusStudying {
-			t.Errorf("status = %v, want studying", got.Status)
-		}
-	})
-
+func TestStudyLogStore_UpdateCompletion(t *testing.T) {
+	t.Run("完了の列だけを更新する", assertUpdatesCompletionColumns)
+	t.Run("呼び出し側のトランザクションが無ければ自ら開始する", assertUpdateStartsTransaction)
+	t.Run("呼び出し側のトランザクションに参加する", assertUpdateJoinsTransaction)
 	t.Run("失敗を返す", func(t *testing.T) {
-		err := store.UpdateCompletion(canceled(), completion(e.log(t, nil)))
+		e := newEnv(t)
+		log := completionLog(e.log(t, nil))
+
+		err := application.NewStudyLogStore(e.tx).UpdateCompletion(canceled(), log)
+
 		if !errors.Is(err, context.Canceled) {
 			t.Errorf("UpdateCompletion() error = %v, want context.Canceled", err)
 		}
 	})
+}
+
+func assertUpdatesCompletionColumns(t *testing.T) {
+	e := newEnv(t)
+	past := startedAt.Add(-time.Hour)
+	id := e.log(t, map[string]any{"updated_at": past})
+	log := completionLog(id)
+	// 更新の対象でない列の値は、指定しても反映しない
+	log.UserID, log.TaskID, log.UnitID = e.otherUserID, e.otherTaskID, e.otherUnitID
+	log.StartedAt, log.DeletedAt = past, &past
+
+	if err := application.NewStudyLogStore(e.tx).UpdateCompletion(t.Context(), log); err != nil {
+		t.Fatalf("UpdateCompletion() error = %v", err)
+	}
+
+	got := e.row(t, id)
+	if got.Status != application.StudyLogStatusCompleted || got.EndedAt == nil ||
+		!got.EndedAt.Equal(*log.EndedAt) || got.DurationMinutes == nil || *got.DurationMinutes != 10 {
+		t.Errorf("完了の列 = %+v", got)
+	}
+	if got.UserID != e.userID || got.TaskID != e.taskID || got.UnitID != e.unitID ||
+		!got.StartedAt.Equal(startedAt) || got.DeletedAt != nil {
+		t.Errorf("対象外の列が変わりました: %+v", got)
+	}
+	if !got.UpdatedAt.After(past) {
+		t.Errorf("updated_at = %v, want %v より後", got.UpdatedAt, past)
+	}
+}
+
+// assertUpdateStartsTransaction は、該当する行が無い更新を使い、
+// データを残さずに接続の状態だけを確かめます。
+func assertUpdateStartsTransaction(t *testing.T) {
+	testdb.CreateTables(t, testdb.Open(t), testdb.StudyLogs)
+	db := testdb.Open(t)
+	inTx := false
+	err := db.Callback().Update().Before("gorm:begin_transaction").Register(
+		"test:in_tx", func(tx *gorm.DB) {
+			_, inTx = tx.Statement.ConnPool.(gorm.TxCommitter)
+		})
+	if err != nil {
+		t.Fatalf("Register() error = %v", err)
+	}
+
+	err = application.NewStudyLogStore(db).UpdateCompletion(t.Context(), completionLog(1<<62))
+	if err != nil {
+		t.Fatalf("UpdateCompletion() error = %v", err)
+	}
+	if !inTx {
+		t.Error("トランザクションの外で更新しています")
+	}
+}
+
+func assertUpdateJoinsTransaction(t *testing.T) {
+	e := newEnv(t)
+	store := application.NewStudyLogStore(e.tx)
+	id := e.log(t, nil)
+	rollback := errors.New("取り消し")
+
+	err := gormtx.RunInTx(t.Context(), e.tx, func(ctx context.Context, _ *gorm.DB) error {
+		if err := store.UpdateCompletion(ctx, completionLog(id)); err != nil {
+			return err
+		}
+
+		return rollback
+	})
+
+	if !errors.Is(err, rollback) {
+		t.Fatalf("RunInTx() error = %v", err)
+	}
+	if got := e.row(t, id); got.Status != application.StudyLogStatusStudying {
+		t.Errorf("status = %v, want studying", got.Status)
+	}
 }
