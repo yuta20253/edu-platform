@@ -18,20 +18,25 @@ import (
 
 // StudyLogHandler は、生徒の学習ログのHandlerです。
 type StudyLogHandler struct {
-	db      *gorm.DB
-	store   *application.StudyLogStore
-	tasks   application.TaskUnitDirectory
-	starter application.TaskStarter
+	db                *gorm.DB
+	studyLogStore     *application.StudyLogStore
+	taskUnitDirectory application.TaskUnitDirectory
+	taskStarter       application.TaskStarter
 }
 
 // NewStudyLogHandler は StudyLogHandler を返します。
 func NewStudyLogHandler(
 	db *gorm.DB,
-	store *application.StudyLogStore,
-	tasks application.TaskUnitDirectory,
-	starter application.TaskStarter,
+	studyLogStore *application.StudyLogStore,
+	taskUnitDirectory application.TaskUnitDirectory,
+	taskStarter application.TaskStarter,
 ) *StudyLogHandler {
-	return &StudyLogHandler{db: db, store: store, tasks: tasks, starter: starter}
+	return &StudyLogHandler{
+		db:                db,
+		studyLogStore:     studyLogStore,
+		taskUnitDirectory: taskUnitDirectory,
+		taskStarter:       taskStarter,
+	}
 }
 
 // CreateStudyLog は、学習の開始を記録します（POST /api/v1/student/tasks/:id/units/:unit_id/study_logs）。
@@ -53,8 +58,9 @@ func (h *StudyLogHandler) CreateStudyLog(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
-	taskID, unitID := request.ParseID(c.Param("id")), request.ParseID(c.Param("unit_id"))
-	if err := h.tasks.VerifyTaskUnit(ctx, taskID, unitID, user.AccountID); err != nil {
+	taskID := request.ParseID(c.Param("id"))
+	unitID := request.ParseID(c.Param("unit_id"))
+	if err := h.taskUnitDirectory.VerifyTaskUnit(ctx, taskID, unitID, user.AccountID); err != nil {
 		_ = c.Error(toAppError(err))
 
 		return
@@ -68,11 +74,11 @@ func (h *StudyLogHandler) CreateStudyLog(c *gin.Context) {
 		StartedAt: time.Now().UTC(),
 	}
 	err := gormtx.RunInTx(ctx, h.db, func(ctx context.Context, _ *gorm.DB) error {
-		if err := h.store.Create(ctx, studyLog); err != nil {
+		if err := h.studyLogStore.Create(ctx, studyLog); err != nil {
 			return err
 		}
 
-		return h.starter.StartTask(ctx, taskID)
+		return h.taskStarter.StartTask(ctx, taskID)
 	})
 	if err != nil {
 		_ = c.Error(err)
@@ -103,8 +109,9 @@ func (h *StudyLogHandler) CompleteStudyLog(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
-	taskID, unitID := request.ParseID(c.Param("id")), request.ParseID(c.Param("unit_id"))
-	if err := h.tasks.VerifyTaskUnit(ctx, taskID, unitID, user.AccountID); err != nil {
+	taskID := request.ParseID(c.Param("id"))
+	unitID := request.ParseID(c.Param("unit_id"))
+	if err := h.taskUnitDirectory.VerifyTaskUnit(ctx, taskID, unitID, user.AccountID); err != nil {
 		_ = c.Error(toAppError(err))
 
 		return
@@ -140,14 +147,14 @@ func (h *StudyLogHandler) CompleteStudyLog(c *gin.Context) {
 func (h *StudyLogHandler) complete(
 	ctx context.Context, userID, taskID, unitID, id uint,
 ) (*application.StudyLog, error) {
-	studyLog, err := h.store.FindScoped(ctx, userID, taskID, unitID, id)
+	studyLog, err := h.studyLogStore.FindByIDAndUserIDAndTaskUnit(ctx, userID, taskID, unitID, id)
 	if err != nil {
 		return nil, err
 	}
 	if err := studyLog.Complete(time.Now().UTC()); err != nil {
 		return nil, err
 	}
-	if err := h.store.UpdateCompletion(ctx, studyLog); err != nil {
+	if err := h.studyLogStore.UpdateCompletion(ctx, studyLog); err != nil {
 		return nil, err
 	}
 

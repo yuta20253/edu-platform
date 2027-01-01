@@ -22,7 +22,7 @@ func NewStudyLogStore(db *gorm.DB) *StudyLogStore {
 	return &StudyLogStore{db: db}
 }
 
-// FindScoped は、4つの識別子がすべて一致する学習ログを返します。
+// FindByIDAndUserIDAndTaskUnit は、4つの識別子がすべて一致する学習ログを返します。
 //
 // 引数:
 //   - ctx: リクエストのコンテキスト
@@ -37,7 +37,7 @@ func NewStudyLogStore(db *gorm.DB) *StudyLogStore {
 //
 // エラー:
 //   - ErrStudyLogNotFound: 一致する学習ログが無い
-func (s *StudyLogStore) FindScoped(
+func (s *StudyLogStore) FindByIDAndUserIDAndTaskUnit(
 	ctx context.Context, userID, taskID, unitID, id uint,
 ) (*StudyLog, error) {
 	var log StudyLog

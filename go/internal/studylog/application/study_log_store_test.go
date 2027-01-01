@@ -104,27 +104,27 @@ func canceled() context.Context {
 	return ctx
 }
 
-func TestStudyLogStore_FindScoped(t *testing.T) {
+func TestStudyLogStore_FindByIDAndUserIDAndTaskUnit(t *testing.T) {
 	e := newEnv(t)
 	store := application.NewStudyLogStore(e.tx)
 	id := e.log(t, nil)
 	deleted := e.log(t, map[string]any{"deleted_at": startedAt})
 
 	t.Run("4つの識別子が一致する", func(t *testing.T) {
-		got, err := store.FindScoped(t.Context(), e.userID, e.taskID, e.unitID, id)
+		got, err := store.FindByIDAndUserIDAndTaskUnit(t.Context(), e.userID, e.taskID, e.unitID, id)
 		if err != nil {
-			t.Fatalf("FindScoped() error = %v", err)
+			t.Fatalf("FindByIDAndUserIDAndTaskUnit() error = %v", err)
 		}
 		if got.ID != id || got.UserID != e.userID || got.TaskID != e.taskID ||
 			got.UnitID != e.unitID || !got.StartedAt.Equal(startedAt) {
-			t.Errorf("FindScoped() = %+v", got)
+			t.Errorf("FindByIDAndUserIDAndTaskUnit() = %+v", got)
 		}
 	})
 
 	t.Run("論理削除済みも取得する", func(t *testing.T) {
-		got, err := store.FindScoped(t.Context(), e.userID, e.taskID, e.unitID, deleted)
+		got, err := store.FindByIDAndUserIDAndTaskUnit(t.Context(), e.userID, e.taskID, e.unitID, deleted)
 		if err != nil || got.ID != deleted || got.DeletedAt == nil {
-			t.Errorf("FindScoped() = %+v, %v", got, err)
+			t.Errorf("FindByIDAndUserIDAndTaskUnit() = %+v, %v", got, err)
 		}
 	})
 
@@ -139,17 +139,19 @@ func TestStudyLogStore_FindScoped(t *testing.T) {
 	}
 	for _, tt := range mismatches {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := store.FindScoped(t.Context(), tt.userID, tt.taskID, tt.unitID, tt.logID)
+			_, err := store.FindByIDAndUserIDAndTaskUnit(
+				t.Context(), tt.userID, tt.taskID, tt.unitID, tt.logID,
+			)
 			if !errors.Is(err, application.ErrStudyLogNotFound) {
-				t.Errorf("FindScoped() error = %v, want ErrStudyLogNotFound", err)
+				t.Errorf("FindByIDAndUserIDAndTaskUnit() error = %v, want ErrStudyLogNotFound", err)
 			}
 		})
 	}
 
 	t.Run("その他の失敗を返す", func(t *testing.T) {
-		_, err := store.FindScoped(canceled(), e.userID, e.taskID, e.unitID, id)
+		_, err := store.FindByIDAndUserIDAndTaskUnit(canceled(), e.userID, e.taskID, e.unitID, id)
 		if !errors.Is(err, context.Canceled) {
-			t.Errorf("FindScoped() error = %v, want context.Canceled", err)
+			t.Errorf("FindByIDAndUserIDAndTaskUnit() error = %v, want context.Canceled", err)
 		}
 	})
 }
