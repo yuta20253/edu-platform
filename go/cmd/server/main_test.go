@@ -1696,7 +1696,9 @@ func assertUnitRoutes(t *testing.T) {
 		"GET " + unit + "/confirmation",
 		"GET " + unit + "/questions",
 		"PATCH " + unit + "/answers",
+		"PATCH " + unit + "/study_logs/:study_log_id",
 		"POST " + unit + "/answers",
+		"POST " + unit + "/study_logs",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("routes = %v, want %v", got, want)
