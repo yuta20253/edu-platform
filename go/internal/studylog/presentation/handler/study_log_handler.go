@@ -3,15 +3,12 @@ package handler
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
 	"github.com/yuta20253/edu-platform/go/internal/shared/currentuser"
 	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 	"github.com/yuta20253/edu-platform/go/internal/studylog/application"
@@ -26,12 +23,6 @@ type StudyLogHandler struct {
 	tasks   application.TaskUnitDirectory
 	starter application.TaskStarter
 }
-
-// errUnauthenticated は、current user が無い場合の401のエラーです。
-type errUnauthenticated struct{}
-
-// errAlreadyCompleted は、完了済みの学習ログを完了にしようとした場合の422のエラーです。
-type errAlreadyCompleted struct{}
 
 // NewStudyLogHandler は StudyLogHandler を返します。
 func NewStudyLogHandler(
@@ -130,22 +121,6 @@ func (h *StudyLogHandler) CompleteStudyLog(c *gin.Context) {
 	c.JSON(http.StatusOK, response.NewStudyLogResponse(studyLog))
 }
 
-func (errUnauthenticated) Error() string { return "ログインしてください" }
-
-// StatusCode は401を返します。
-func (errUnauthenticated) StatusCode() int { return http.StatusUnauthorized }
-
-// LogLevel は slog.LevelInfo を返します。
-func (errUnauthenticated) LogLevel() slog.Level { return slog.LevelInfo }
-
-func (errAlreadyCompleted) Error() string { return application.ErrAlreadyCompleted.Error() }
-
-// StatusCode は422を返します。
-func (errAlreadyCompleted) StatusCode() int { return http.StatusUnprocessableEntity }
-
-// LogLevel は slog.LevelInfo を返します。
-func (errAlreadyCompleted) LogLevel() slog.Level { return slog.LevelInfo }
-
 // complete は、4つの識別子が一致する学習ログを完了にして保存し、返します。
 //
 // 引数:
@@ -197,35 +172,4 @@ func currentUser(c *gin.Context) (currentuser.User, bool) {
 	}
 
 	return user, ok
-}
-
-// toAppError は、study-log のエラーを、ステータスを持つエラーにします。
-//
-// 概要:
-// それ以外のエラーはそのまま返し、500にします。
-//
-// 引数:
-//   - err: 変換するエラー
-//
-// 戻り値:
-//   - error: 失敗の内容
-//
-// エラー:
-//   - 404: タスク・単元・学習ログが無い
-//   - 422: 完了済み
-func toAppError(err error) error {
-	for _, notFound := range []error{
-		application.ErrTaskNotFound,
-		application.ErrUnitNotFound,
-		application.ErrStudyLogNotFound,
-	} {
-		if errors.Is(err, notFound) {
-			return apperror.NewNotFound(notFound.Error())
-		}
-	}
-	if errors.Is(err, application.ErrAlreadyCompleted) {
-		return errAlreadyCompleted{}
-	}
-
-	return err
 }
