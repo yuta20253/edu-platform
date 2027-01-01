@@ -33,8 +33,11 @@ func newEnv(t *testing.T) env {
 		"email": "studylogadapter" + suffix + "@example.com", "encrypted_password": "x",
 		"jti": "jti-" + suffix,
 	})
-	e.taskID = testdb.Insert(t, e.tx, testdb.Tasks,
-		map[string]any{"user_id": e.userID, "title": "タスク", "content": "内容"})
+	goalID := testdb.Insert(t, e.tx, testdb.Goals,
+		map[string]any{"user_id": e.userID, "title": "目標"})
+	e.taskID = testdb.Insert(t, e.tx, testdb.Tasks, map[string]any{
+		"user_id": e.userID, "goal_id": goalID, "title": "タスク", "content": "内容",
+	})
 	subject := testdb.Insert(t, e.tx, testdb.Subjects, map[string]any{"name": "教科" + suffix})
 	course := testdb.Insert(t, e.tx, testdb.Courses,
 		map[string]any{"subject_id": subject, "level_name": "標準"})
@@ -47,8 +50,19 @@ func newEnv(t *testing.T) env {
 	return e
 }
 
+// startedTasks は、目標のタスクがすべて進行中だと返す goalmanagement.TaskDirectory です。
+type startedTasks struct{}
+
+func (startedTasks) FindTaskStatusesByGoalID(
+	context.Context, uint, bool,
+) (goalmanagement.TaskStatusSet, error) {
+	return goalmanagement.TaskStatusSet{"in_progress"}, nil
+}
+
 func (e env) tasks() *taskmanagement.Context {
-	return taskmanagement.NewContext(e.tx, goalmanagement.NewContext(e.tx, nil, nil), nil, nil)
+	goals := goalmanagement.NewContext(e.tx, startedTasks{}, nil)
+
+	return taskmanagement.NewContext(e.tx, goals, nil, nil)
 }
 
 func canceled() context.Context {
