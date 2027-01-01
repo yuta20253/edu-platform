@@ -21,6 +21,7 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/shared/currentuser"
 	"github.com/yuta20253/edu-platform/go/internal/shared/middleware"
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
+	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 	"github.com/yuta20253/edu-platform/go/internal/studylog/application"
 	"github.com/yuta20253/edu-platform/go/internal/studylog/presentation/handler"
 )
@@ -37,6 +38,9 @@ type fakeTasks struct {
 	taskID, unitID, userID uint
 	verifyErr, startErr    error
 	started                []uint
+	// conn は、トランザクション外の接続です。指定すると、着手がトランザクション内かを startedInTx に残します。
+	conn        *gorm.DB
+	startedInTx bool
 }
 
 func (f *fakeTasks) VerifyTaskUnit(_ context.Context, taskID, unitID, userID uint) error {
@@ -52,8 +56,11 @@ func (f *fakeTasks) VerifyTaskUnit(_ context.Context, taskID, unitID, userID uin
 	return nil
 }
 
-func (f *fakeTasks) StartTask(_ context.Context, taskID uint) error {
+func (f *fakeTasks) StartTask(ctx context.Context, taskID uint) error {
 	f.started = append(f.started, taskID)
+	if f.conn != nil {
+		_, f.startedInTx = gormtx.DBFromContext(ctx, f.conn).Statement.ConnPool.(gorm.TxCommitter)
+	}
 
 	return f.startErr
 }
@@ -89,13 +96,18 @@ func newEnv(t *testing.T) env {
 
 	h := handler.NewStudyLogHandler(
 		e.tx, application.NewStudyLogStore(e.tx), e.tasks, e.tasks)
-	e.router = newRouter(h, func(c *gin.Context) {
-		c.Request = c.Request.WithContext(currentuser.WithUser(c.Request.Context(),
-			currentuser.User{AccountID: userID, Role: "student"}))
-	})
+	e.router = newRouter(h, e.authenticate())
 	e.anonymous = newRouter(h, func(*gin.Context) {})
 
 	return e
+}
+
+// authenticate は、操作者を current user にするミドルウェアを返します。
+func (e env) authenticate() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Request = c.Request.WithContext(currentuser.WithUser(c.Request.Context(),
+			currentuser.User{AccountID: e.tasks.userID, Role: "student"}))
+	}
 }
 
 func newRouter(h *handler.StudyLogHandler, auth gin.HandlerFunc) *gin.Engine {
@@ -253,6 +265,30 @@ func TestStudyLogHandler_CreateStudyLog_Rollback(t *testing.T) {
 	}
 	if logs := e.logs(t); len(logs) != 0 {
 		t.Errorf("学習ログが残っています: %+v", logs)
+	}
+}
+
+func TestStudyLogHandler_CreateStudyLog_SameTransaction(t *testing.T) {
+	e := newEnv(t)
+	// Store と着手にはトランザクション外の接続を渡し、ctx のトランザクションを使うことを確かめる
+	conn := testdb.Open(t)
+	err := conn.Callback().Create().Before("gorm:begin_transaction").Register(
+		"test:require_tx", func(tx *gorm.DB) {
+			if _, ok := tx.Statement.ConnPool.(gorm.TxCommitter); !ok {
+				_ = tx.AddError(errors.New("トランザクションの外で作成しています"))
+			}
+		})
+	if err != nil {
+		t.Fatalf("Register() error = %v", err)
+	}
+	e.tasks.conn = conn
+	router := newRouter(handler.NewStudyLogHandler(
+		e.tx, application.NewStudyLogStore(conn), e.tasks, e.tasks), e.authenticate())
+
+	createdID(t, request(router, http.MethodPost, e.path()))
+
+	if !e.tasks.startedInTx {
+		t.Error("トランザクションの外で着手しています")
 	}
 }
 
