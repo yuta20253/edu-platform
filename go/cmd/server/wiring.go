@@ -17,6 +17,7 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/profile"
 	"github.com/yuta20253/edu-platform/go/internal/questionanswering"
 	"github.com/yuta20253/edu-platform/go/internal/shared/config"
+	"github.com/yuta20253/edu-platform/go/internal/studylog"
 	"github.com/yuta20253/edu-platform/go/internal/taskmanagement"
 	"github.com/yuta20253/edu-platform/go/internal/teacherpermission"
 	"github.com/yuta20253/edu-platform/go/internal/user"
@@ -41,6 +42,7 @@ type app struct {
 	taskManagementCtx    *taskmanagement.Context
 	draftTaskCtx         *drafttask.Context
 	questionAnsweringCtx *questionanswering.Context
+	studyLogCtx          *studylog.Context
 }
 
 // assemble は、各 Context を組み立てます。
@@ -114,6 +116,7 @@ func assemble(
 		taskManagementCtx:    taskManagementCtx,
 		draftTaskCtx:         drafttask.NewContext(db, goalManagementCtx, curriculumCtx),
 		questionAnsweringCtx: questionAnsweringCtx,
+		studyLogCtx:          studylog.NewContext(db, taskManagementCtx),
 	}, nil
 }
 
