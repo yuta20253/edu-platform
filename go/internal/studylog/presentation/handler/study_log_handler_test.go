@@ -205,6 +205,17 @@ func TestStudyLogHandler_CreateStudyLog(t *testing.T) {
 		}
 	})
 
+	t.Run("対象の確認に失敗したら作成しない", assertCreateRejected)
+	t.Run("current userが無い", func(t *testing.T) {
+		e := newEnv(t)
+
+		w := request(e.anonymous, http.MethodPost, e.path())
+
+		requireResponse(t, w, http.StatusUnauthorized, `{"errors":["ログインしてください"]}`)
+	})
+}
+
+func assertCreateRejected(t *testing.T) {
 	failures := []struct {
 		name   string
 		err    error
@@ -229,14 +240,6 @@ func TestStudyLogHandler_CreateStudyLog(t *testing.T) {
 			}
 		})
 	}
-
-	t.Run("current userが無い", func(t *testing.T) {
-		e := newEnv(t)
-
-		w := request(e.anonymous, http.MethodPost, e.path())
-
-		requireResponse(t, w, http.StatusUnauthorized, `{"errors":["ログインしてください"]}`)
-	})
 }
 
 func TestStudyLogHandler_CreateStudyLog_Rollback(t *testing.T) {
