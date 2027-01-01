@@ -12,14 +12,13 @@ import (
 //
 // 引数:
 //   - ctx: リクエストのコンテキスト
-//   - stats: 学習ログの集計
 //   - userID: 利用者の識別子
 //
 // 戻り値:
 //   - []time.Time: 暦日の一覧
 //   - error: 失敗の内容
-func FindStudiedDates(
-	ctx context.Context, stats *StudyLogStatsStore, userID uint,
+func (s *Service) FindStudiedDates(
+	ctx context.Context, userID uint,
 ) ([]time.Time, error) {
-	return stats.FindStudiedDates(ctx, userID)
+	return s.stats.FindStudiedDates(ctx, userID)
 }

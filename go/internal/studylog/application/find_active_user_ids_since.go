@@ -12,14 +12,13 @@ import (
 //
 // 引数:
 //   - ctx: リクエストのコンテキスト
-//   - stats: 学習ログの集計
 //   - since: 起点の時刻。ちょうどの時刻を含む
 //
 // 戻り値:
 //   - []uint: 利用者の識別子
 //   - error: 失敗の内容
-func FindActiveUserIDsSince(
-	ctx context.Context, stats *StudyLogStatsStore, since time.Time,
+func (s *Service) FindActiveUserIDsSince(
+	ctx context.Context, since time.Time,
 ) ([]uint, error) {
-	return stats.FindActiveUserIDsSince(ctx, since)
+	return s.stats.FindActiveUserIDsSince(ctx, since)
 }

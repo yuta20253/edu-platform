@@ -18,14 +18,14 @@ import (
 
 // Context は、study-log Context の依存関係と公開操作を持ちます。
 type Context struct {
-	stats           *application.StudyLogStatsStore
+	svc             *application.Service
 	studyLogHandler *handler.StudyLogHandler
 }
 
 // NewContext は、study-log Context を組み立てます。
 func NewContext(db *gorm.DB, tasks *taskmanagement.Context) *Context {
 	return &Context{
-		stats: application.NewStudyLogStatsStore(db),
+		svc: application.NewService(application.NewStudyLogStatsStore(db)),
 		studyLogHandler: handler.NewStudyLogHandler(
 			db, application.NewStudyLogStore(db),
 			contextadapter.NewTaskUnitDirectory(tasks), contextadapter.NewTaskStarter(tasks),
@@ -60,7 +60,7 @@ func (c *Context) RegisterRoutes(
 //   - []time.Time: 暦日の一覧
 //   - error: 失敗の内容
 func (c *Context) FindStudiedDates(ctx context.Context, userID uint) ([]time.Time, error) {
-	return application.FindStudiedDates(ctx, c.stats, userID)
+	return c.svc.FindStudiedDates(ctx, userID)
 }
 
 // SumStudyMinutesByDate は、利用者の学習時間を日本時間の暦日ごとに合計して返します。
@@ -80,7 +80,7 @@ func (c *Context) FindStudiedDates(ctx context.Context, userID uint) ([]time.Tim
 func (c *Context) SumStudyMinutesByDate(
 	ctx context.Context, userID uint, from, to time.Time,
 ) ([]DailyStudyMinutes, error) {
-	return application.SumStudyMinutesByDate(ctx, c.stats, userID, from, to)
+	return c.svc.SumStudyMinutesByDate(ctx, userID, from, to)
 }
 
 // FindActiveUserIDsAndSumStudyMinutesInPeriod は、期間内に学習した利用者と、学習時間の合計を返します。
@@ -101,7 +101,7 @@ func (c *Context) SumStudyMinutesByDate(
 func (c *Context) FindActiveUserIDsAndSumStudyMinutesInPeriod(
 	ctx context.Context, userIDs []uint, from, to time.Time,
 ) ([]uint, int, error) {
-	return application.FindActiveUserIDsAndSumStudyMinutesInPeriod(ctx, c.stats, userIDs, from, to)
+	return c.svc.FindActiveUserIDsAndSumStudyMinutesInPeriod(ctx, userIDs, from, to)
 }
 
 // FindActiveUserIDsSince は、since 以降に学習を開始した利用者を返します。
@@ -117,5 +117,5 @@ func (c *Context) FindActiveUserIDsAndSumStudyMinutesInPeriod(
 //   - []uint: 利用者の識別子
 //   - error: 失敗の内容
 func (c *Context) FindActiveUserIDsSince(ctx context.Context, since time.Time) ([]uint, error) {
-	return application.FindActiveUserIDsSince(ctx, c.stats, since)
+	return c.svc.FindActiveUserIDsSince(ctx, since)
 }

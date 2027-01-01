@@ -12,7 +12,6 @@ import (
 //
 // 引数:
 //   - ctx: リクエストのコンテキスト
-//   - stats: 学習ログの集計
 //   - userID: 利用者の識別子
 //   - from: 期間の最初の日
 //   - to: 期間の最後の日
@@ -20,8 +19,8 @@ import (
 // 戻り値:
 //   - []DailyStudyMinutes: 暦日ごとの合計
 //   - error: 失敗の内容
-func SumStudyMinutesByDate(
-	ctx context.Context, stats *StudyLogStatsStore, userID uint, from, to time.Time,
+func (s *Service) SumStudyMinutesByDate(
+	ctx context.Context, userID uint, from, to time.Time,
 ) ([]DailyStudyMinutes, error) {
-	return stats.SumStudyMinutesByDate(ctx, userID, from, to)
+	return s.stats.SumStudyMinutesByDate(ctx, userID, from, to)
 }
