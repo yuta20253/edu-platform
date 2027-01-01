@@ -68,6 +68,8 @@ const (
 	DraftTasks Table = "draft_tasks"
 	// DraftTaskUnits は draft_task_units テーブルです。
 	DraftTaskUnits Table = "draft_task_units"
+	// StudyLogs は study_logs テーブルです。
+	StudyLogs Table = "study_logs"
 )
 
 // RequireDSN は、環境変数 TEST_DATABASE_DSN を返します。
@@ -352,6 +354,8 @@ func definition(t testing.TB, table Table) (string, []Table) {
 		return draftTasksDDL, []Table{Users, Goals}
 	case DraftTaskUnits:
 		return draftTaskUnitsDDL, []Table{DraftTasks, Units}
+	case StudyLogs:
+		return studyLogsDDL, []Table{Users, Tasks, Units}
 	default:
 		t.Fatalf("テーブル%sの定義がありません", table)
 

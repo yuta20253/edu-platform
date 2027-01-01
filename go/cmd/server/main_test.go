@@ -738,6 +738,8 @@ func TestServer_Routes(t *testing.T) {
 		"POST /api/v1/student/tasks/:id/units/:unit_id/answers",
 		"PATCH /api/v1/student/tasks/:id/units/:unit_id/answers",
 		"PATCH /api/v1/student/tasks/:id/submission",
+		"POST /api/v1/student/tasks/:id/units/:unit_id/study_logs",
+		"PATCH /api/v1/student/tasks/:id/units/:unit_id/study_logs/:study_log_id",
 	})
 }
 
@@ -1694,7 +1696,9 @@ func assertUnitRoutes(t *testing.T) {
 		"GET " + unit + "/confirmation",
 		"GET " + unit + "/questions",
 		"PATCH " + unit + "/answers",
+		"PATCH " + unit + "/study_logs/:study_log_id",
 		"POST " + unit + "/answers",
+		"POST " + unit + "/study_logs",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("routes = %v, want %v", got, want)
