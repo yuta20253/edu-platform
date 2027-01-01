@@ -292,6 +292,38 @@ func TestStudyLogHandler_CreateStudyLog_SameTransaction(t *testing.T) {
 	}
 }
 
+func TestStudyLogHandler_StoresUTC(t *testing.T) {
+	e := newEnv(t)
+	var startedAt, endedAt *time.Location
+	// コールバックはこのテストが開いた接続だけに登録される
+	err := errors.Join(
+		e.tx.Callback().Create().Before("gorm:create").Register("test:started_at",
+			func(tx *gorm.DB) {
+				if log, ok := tx.Statement.Dest.(*application.StudyLog); ok {
+					startedAt = log.StartedAt.Location()
+				}
+			}),
+		e.tx.Callback().Update().Before("gorm:update").Register("test:ended_at",
+			func(tx *gorm.DB) {
+				if log, ok := tx.Statement.Dest.(*application.StudyLog); ok {
+					endedAt = log.EndedAt.Location()
+				}
+			}),
+	)
+	if err != nil {
+		t.Fatalf("Register() error = %v", err)
+	}
+
+	id := createdID(t, request(e.router, http.MethodPost, e.path()))
+	if w := request(e.router, http.MethodPatch, e.logPath(id)); w.Code != http.StatusOK {
+		t.Fatalf("PATCH = %d %s", w.Code, w.Body.String())
+	}
+
+	if startedAt != time.UTC || endedAt != time.UTC {
+		t.Errorf("保存する時刻のロケーション = %v, %v, want UTC", startedAt, endedAt)
+	}
+}
+
 func TestStudyLogHandler_CompleteStudyLog(t *testing.T) {
 	t.Run("完了にして5項目を返す", assertCompletes)
 	t.Run("日時は日本時間の小数3桁", assertTimeFormat)

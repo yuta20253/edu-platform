@@ -74,7 +74,7 @@ func (h *StudyLogHandler) CreateStudyLog(c *gin.Context) {
 		TaskID:    taskID,
 		UnitID:    unitID,
 		Status:    application.StudyLogStatusStudying,
-		StartedAt: time.Now(),
+		StartedAt: time.Now().UTC(),
 	}
 	err := gormtx.RunInTx(ctx, h.db, func(ctx context.Context, _ *gorm.DB) error {
 		if err := h.store.Create(ctx, studyLog); err != nil {
@@ -122,7 +122,7 @@ func (h *StudyLogHandler) CompleteStudyLog(c *gin.Context) {
 	id := request.ParseID(c.Param("study_log_id"))
 	studyLog, err := h.store.FindScoped(ctx, user.AccountID, taskID, unitID, id)
 	if err == nil {
-		err = studyLog.Complete(time.Now())
+		err = studyLog.Complete(time.Now().UTC())
 	}
 	if err == nil {
 		err = h.store.UpdateCompletion(ctx, studyLog)
