@@ -1,24 +1,50 @@
 // Package studylog は、生徒の学習ログを扱う study-log Context です。
-// 他Contextへ公開する集計の操作を提供します。
+// 生徒向けの学習の開始と完了の操作と、他Contextへ公開する集計の操作を提供します。
 package studylog
 
 import (
 	"context"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/studylog/application"
+	"github.com/yuta20253/edu-platform/go/internal/studylog/infrastructure/contextadapter"
+	"github.com/yuta20253/edu-platform/go/internal/studylog/presentation"
+	"github.com/yuta20253/edu-platform/go/internal/studylog/presentation/handler"
+	"github.com/yuta20253/edu-platform/go/internal/taskmanagement"
 )
 
 // Context は、study-log Context の依存関係と公開操作を持ちます。
 type Context struct {
-	stats *application.StudyLogStatsStore
+	stats           *application.StudyLogStatsStore
+	studyLogHandler *handler.StudyLogHandler
 }
 
 // NewContext は、study-log Context を組み立てます。
-func NewContext(db *gorm.DB) *Context {
-	return &Context{stats: application.NewStudyLogStatsStore(db)}
+func NewContext(db *gorm.DB, tasks *taskmanagement.Context) *Context {
+	return &Context{
+		stats: application.NewStudyLogStatsStore(db),
+		studyLogHandler: handler.NewStudyLogHandler(
+			db, application.NewStudyLogStore(db),
+			contextadapter.NewTaskUnitDirectory(tasks), contextadapter.NewTaskStarter(tasks),
+		),
+	}
+}
+
+// RegisterRoutes は、study-log のエンドポイントを登録します。
+//
+// 引数:
+//   - rg: /api/v1のグループ
+//   - auth: 認証Middleware
+//   - requireStudent: student ロールの確認Middleware
+func (c *Context) RegisterRoutes(
+	rg *gin.RouterGroup,
+	auth gin.HandlerFunc,
+	requireStudent gin.HandlerFunc,
+) {
+	presentation.RegisterRoutes(rg, auth, requireStudent, c.studyLogHandler)
 }
 
 // FindStudiedDates は、利用者が学習した日本時間の暦日を返します。
