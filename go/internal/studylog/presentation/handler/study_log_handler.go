@@ -120,13 +120,7 @@ func (h *StudyLogHandler) CompleteStudyLog(c *gin.Context) {
 	}
 
 	id := request.ParseID(c.Param("study_log_id"))
-	studyLog, err := h.store.FindScoped(ctx, user.AccountID, taskID, unitID, id)
-	if err == nil {
-		err = studyLog.Complete(time.Now().UTC())
-	}
-	if err == nil {
-		err = h.store.UpdateCompletion(ctx, studyLog)
-	}
+	studyLog, err := h.complete(ctx, user.AccountID, taskID, unitID, id)
 	if err != nil {
 		_ = c.Error(toAppError(err))
 
@@ -151,6 +145,39 @@ func (errAlreadyCompleted) StatusCode() int { return http.StatusUnprocessableEnt
 
 // LogLevel は slog.LevelInfo を返します。
 func (errAlreadyCompleted) LogLevel() slog.Level { return slog.LevelInfo }
+
+// complete は、4つの識別子が一致する学習ログを完了にして保存し、返します。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - taskID: タスクの識別子
+//   - unitID: 単元の識別子
+//   - id: 学習ログの識別子
+//
+// 戻り値:
+//   - *application.StudyLog: 完了にした学習ログ
+//   - error: 失敗の内容
+//
+// エラー:
+//   - ErrStudyLogNotFound: 一致する学習ログが無い
+//   - ErrAlreadyCompleted: 完了済み
+func (h *StudyLogHandler) complete(
+	ctx context.Context, userID, taskID, unitID, id uint,
+) (*application.StudyLog, error) {
+	studyLog, err := h.store.FindScoped(ctx, userID, taskID, unitID, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := studyLog.Complete(time.Now().UTC()); err != nil {
+		return nil, err
+	}
+	if err := h.store.UpdateCompletion(ctx, studyLog); err != nil {
+		return nil, err
+	}
+
+	return studyLog, nil
+}
 
 // currentUser は、current user を返します。
 //
