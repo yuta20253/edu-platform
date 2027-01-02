@@ -31,29 +31,3 @@ type TaskDirectory interface {
 		ctx context.Context, goalID uint, forUpdate bool,
 	) (TaskStatusSet, error)
 }
-
-// UnitRef は、タスクに紐づく単元の情報です。
-type UnitRef struct {
-	ID                uint
-	CourseID          uint
-	UnitName          string
-	CourseLevelNumber int
-	CourseLevelName   string
-}
-
-// UnitDirectory は、学習内容を管理する Context への参照です。
-type UnitDirectory interface {
-	// FindUnitsByIDs は、unitIDs の単元の情報を返します。
-	//
-	// 概要:
-	// 存在しない識別子は含みません。
-	//
-	// 引数:
-	//   - ctx: リクエストのコンテキスト
-	//   - unitIDs: 単元の識別子の集合
-	//
-	// 戻り値:
-	//   - []UnitRef: 単元の情報
-	//   - error: 失敗の内容
-	FindUnitsByIDs(ctx context.Context, unitIDs []uint) ([]UnitRef, error)
-}

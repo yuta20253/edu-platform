@@ -52,19 +52,9 @@ func (d goalSummaryDirectory) FindUpcomingGoals(
 }
 
 func toTaskSummary(t goalmanagement.TaskSummary) application.TaskSummary {
-	units := make([]application.UnitSummary, 0, len(t.Units))
-	for _, u := range t.Units {
-		units = append(units, application.UnitSummary{
-			ID: u.ID, CourseID: u.CourseID, UnitName: u.UnitName,
-			Course: application.CourseSummary{
-				ID: u.Course.ID, LevelNumber: u.Course.LevelNumber, LevelName: u.Course.LevelName,
-			},
-		})
-	}
-
 	return application.TaskSummary{
 		ID: t.ID, UserID: t.UserID, GoalID: t.GoalID, Title: t.Title, Content: t.Content,
 		DueDate: t.DueDate, Priority: t.Priority, Status: t.Status,
-		CompletedAt: t.CompletedAt, Units: units,
+		CompletedAt: t.CompletedAt,
 	}
 }

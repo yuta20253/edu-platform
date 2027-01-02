@@ -56,22 +56,6 @@ type TaskSummary struct {
 	Priority    string
 	Status      string
 	CompletedAt *string
-	Units       []UnitSummary
-}
-
-// UnitSummary は、タスクに紐づく単元です。
-type UnitSummary struct {
-	ID       uint
-	CourseID uint
-	UnitName string
-	Course   CourseSummary
-}
-
-// CourseSummary は、単元が属するコースです。
-type CourseSummary struct {
-	ID          uint
-	LevelNumber int
-	LevelName   string
 }
 
 // DashboardData は、ダッシュボードに表示する情報です。

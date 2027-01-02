@@ -2,7 +2,6 @@
 package handler
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -25,7 +24,6 @@ type GoalHandler struct {
 	db            *gorm.DB
 	goalStore     *application.GoalStore
 	taskDirectory application.TaskDirectory
-	unitDirectory application.UnitDirectory
 }
 
 // NewGoalHandler は GoalHandler を返します。
@@ -33,12 +31,8 @@ func NewGoalHandler(
 	db *gorm.DB,
 	goalStore *application.GoalStore,
 	taskDirectory application.TaskDirectory,
-	unitDirectory application.UnitDirectory,
 ) *GoalHandler {
-	return &GoalHandler{
-		db: db, goalStore: goalStore,
-		taskDirectory: taskDirectory, unitDirectory: unitDirectory,
-	}
+	return &GoalHandler{db: db, goalStore: goalStore, taskDirectory: taskDirectory}
 }
 
 // ListGoals は、ログイン中の生徒の目標の一覧を返します（GET /api/v1/student/goals）。
@@ -72,20 +66,13 @@ func (h *GoalHandler) ListGoals(c *gin.Context) {
 		return
 	}
 
-	units, err := h.findUnits(ctx, goals)
-	if err != nil {
-		_ = c.Error(err)
-
-		return
-	}
-
 	meta := pagination.NewMeta(page, perPage, total)
 	if total == 0 {
 		// 共通の Meta は0件を1ページとするが、この一覧は0ページにする
 		meta.TotalPages = 0
 	}
 
-	c.JSON(http.StatusOK, response.NewGoalListResponse(goals, units, meta))
+	c.JSON(http.StatusOK, response.NewGoalListResponse(goals, meta))
 }
 
 // ShowGoal は、目標と紐づくタスクを返します（GET /api/v1/student/goals/:id）。
@@ -110,29 +97,7 @@ func (h *GoalHandler) ShowGoal(c *gin.Context) {
 		return
 	}
 
-	units, err := h.findUnits(ctx, []application.GoalWithTasks{*goal})
-	if err != nil {
-		_ = c.Error(err)
-
-		return
-	}
-
-	c.JSON(http.StatusOK, response.NewGoalResponse(*goal, units))
-}
-
-// findUnits は、goals のすべてのタスクの単元の情報を、1回の呼び出しで取得します。
-//
-// 引数:
-//   - ctx: リクエストのコンテキスト
-//   - goals: 目標の一覧
-//
-// 戻り値:
-//   - []application.UnitRef: 単元の情報
-//   - error: 失敗の内容
-func (h *GoalHandler) findUnits(
-	ctx context.Context, goals []application.GoalWithTasks,
-) ([]application.UnitRef, error) {
-	return h.unitDirectory.FindUnitsByIDs(ctx, application.TaskUnitIDs(goals))
+	c.JSON(http.StatusOK, response.NewGoalResponse(*goal))
 }
 
 // currentUser は、current user を取り出します。

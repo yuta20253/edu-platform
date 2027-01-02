@@ -9,7 +9,7 @@ import (
 // FindUpcomingGoals は、利用者の目標を期限日、識別子の昇順で limit 件まで返します。
 //
 // 概要:
-// 紐づくタスクと単元を含みます。認可は呼び出し側が行います。
+// 紐づくタスクを含みます。認可は呼び出し側が行います。
 //
 // 引数:
 //   - ctx: リクエストのコンテキスト
@@ -27,10 +27,5 @@ func (c *Context) FindUpcomingGoals(
 		return nil, err
 	}
 
-	units, err := c.units.FindUnitsByIDs(ctx, application.TaskUnitIDs(goals))
-	if err != nil {
-		return nil, err
-	}
-
-	return application.NewGoalSummaries(goals, units), nil
+	return application.NewGoalSummaries(goals), nil
 }

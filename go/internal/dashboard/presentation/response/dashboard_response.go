@@ -21,31 +21,15 @@ type GoalResponse struct {
 
 // TaskResponse は、目標に紐づくタスクです。
 type TaskResponse struct {
-	ID          uint           `json:"id"`
-	UserID      uint           `json:"user_id"`
-	GoalID      *uint          `json:"goal_id"`
-	Title       string         `json:"title"`
-	Content     string         `json:"content"`
-	DueDate     *string        `json:"due_date"`
-	Priority    string         `json:"priority"`
-	Status      string         `json:"status"`
-	CompletedAt *string        `json:"completed_at"`
-	Units       []UnitResponse `json:"units"`
-}
-
-// UnitResponse は、タスクに紐づく単元です。
-type UnitResponse struct {
-	ID       uint           `json:"id"`
-	CourseID uint           `json:"course_id"`
-	UnitName string         `json:"unit_name"`
-	Course   CourseResponse `json:"course"`
-}
-
-// CourseResponse は、単元が属するコースです。
-type CourseResponse struct {
-	ID          uint   `json:"id"`
-	LevelNumber int    `json:"level_number"`
-	LevelName   string `json:"level_name"`
+	ID          uint    `json:"id"`
+	UserID      uint    `json:"user_id"`
+	GoalID      *uint   `json:"goal_id"`
+	Title       string  `json:"title"`
+	Content     string  `json:"content"`
+	DueDate     *string `json:"due_date"`
+	Priority    string  `json:"priority"`
+	Status      string  `json:"status"`
+	CompletedAt *string `json:"completed_at"`
 }
 
 // NewDashboardResponse は、ダッシュボードのレスポンスを作ります。一覧は空でも配列にします。
@@ -66,19 +50,9 @@ func NewDashboardResponse(data *application.DashboardData) DashboardResponse {
 }
 
 func newTaskResponse(t application.TaskSummary) TaskResponse {
-	units := make([]UnitResponse, 0, len(t.Units))
-	for _, u := range t.Units {
-		units = append(units, UnitResponse{
-			ID: u.ID, CourseID: u.CourseID, UnitName: u.UnitName,
-			Course: CourseResponse{
-				ID: u.Course.ID, LevelNumber: u.Course.LevelNumber, LevelName: u.Course.LevelName,
-			},
-		})
-	}
-
 	return TaskResponse{
 		ID: t.ID, UserID: t.UserID, GoalID: t.GoalID, Title: t.Title, Content: t.Content,
 		DueDate: t.DueDate, Priority: t.Priority, Status: t.Status,
-		CompletedAt: t.CompletedAt, Units: units,
+		CompletedAt: t.CompletedAt,
 	}
 }

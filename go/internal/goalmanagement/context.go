@@ -12,7 +12,6 @@ import (
 
 	"github.com/yuta20253/edu-platform/go/internal/curriculum"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/application"
-	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/infrastructure/contextadapter"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/presentation"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/presentation/handler"
 )
@@ -33,10 +32,6 @@ type (
 	GoalSummary = application.GoalSummary
 	// TaskSummary は、目標に紐づくタスクです。
 	TaskSummary = application.TaskSummary
-	// UnitSummary は、タスクに紐づく単元です。
-	UnitSummary = application.UnitSummary
-	// CourseSummary は、単元が属するコースです。
-	CourseSummary = application.CourseSummary
 )
 
 // ErrGoalNotFound は、目標が無いエラーです。application のエラーを再公開します。
@@ -45,21 +40,19 @@ var ErrGoalNotFound = application.ErrGoalNotFound
 // Context は、goal-management Context の依存関係と公開操作を持ちます。
 type Context struct {
 	goals       *application.GoalStore
-	units       application.UnitDirectory
 	reevaluator *application.StatusReevaluator
 	goalHandler *handler.GoalHandler
 }
 
 // NewContext は、goal-management Context を組み立てます。
-func NewContext(db *gorm.DB, tasks TaskDirectory, curriculumContext *curriculum.Context) *Context {
+// 第3引数は使いません。
+func NewContext(db *gorm.DB, tasks TaskDirectory, _ *curriculum.Context) *Context {
 	goals := application.NewGoalStore(db)
-	units := contextadapter.NewUnitDirectory(curriculumContext)
 
 	return &Context{
 		goals:       goals,
-		units:       units,
 		reevaluator: application.NewStatusReevaluator(goals, tasks),
-		goalHandler: handler.NewGoalHandler(db, goals, tasks, units),
+		goalHandler: handler.NewGoalHandler(db, goals, tasks),
 	}
 }
 

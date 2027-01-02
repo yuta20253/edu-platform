@@ -78,8 +78,6 @@ type TaskRef struct {
 	DueDate     *time.Time
 	CompletedAt *time.Time
 	DeletedAt   gorm.DeletedAt
-	// UnitIDs は task_units から詰める、紐づく単元の識別子です。
-	UnitIDs []uint `gorm:"-"`
 }
 
 // TableName は tasks テーブルを指します。
