@@ -108,7 +108,8 @@ func assertCountFailure(t *testing.T) {
 	if got.TodayAnswerCount != 0 || !reflect.DeepEqual(got.Goals, someGoals()) {
 		t.Errorf("GetDashboard() = %+v", got)
 	}
-	if !strings.Contains(log, "level=ERROR") || !strings.Contains(log, "redisに接続できません") {
+	if !strings.Contains(log, "level=ERROR") || !strings.Contains(log, "redisに接続できません") ||
+		!strings.Contains(log, "user_id=7") {
 		t.Errorf("log = %q", log)
 	}
 }
