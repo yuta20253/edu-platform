@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	mysqldriver "github.com/go-sql-driver/mysql"
 	"gorm.io/gorm"
 
 	"github.com/yuta20253/edu-platform/go/internal/accountlinking/domain/entity"
@@ -15,6 +16,9 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/accountlinking/domain/valueobject"
 	"github.com/yuta20253/edu-platform/go/internal/shared/transaction/gormtx"
 )
+
+// mysqlDuplicateEntry は、MySQLの一意制約違反のエラー番号です。
+const mysqlDuplicateEntry = 1062
 
 type accountRepository struct {
 	db *gorm.DB
@@ -81,6 +85,7 @@ func (r *accountRepository) FindTargetAccountByID(
 //
 // 概要:
 // 値の無い列は NULL で更新します。
+// 生徒番号が他の利用者と重複した場合のエラーは、DBのエラー文を含めません。
 //
 // 引数:
 //   - ctx: リクエストのコンテキスト
@@ -101,6 +106,11 @@ func (r *accountRepository) UpdateRegistration(
 			"school_class_id": m.SchoolClassID,
 			"student_number":  m.StudentNumber,
 		}).Error
+	var mysqlErr *mysqldriver.MySQLError
+	if errors.As(err, &mysqlErr) && mysqlErr.Number == mysqlDuplicateEntry {
+		// DBのエラー文には重複した生徒番号が含まれ、ログに出るため、包まない
+		return fmt.Errorf("統合先アカウント(user_id=%d)の生徒番号が他の利用者と重複しています", m.ID)
+	}
 	if err != nil {
 		return fmt.Errorf("統合先アカウントの学籍情報の更新に失敗しました: %w", err)
 	}
