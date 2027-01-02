@@ -34,7 +34,7 @@ type DashboardData struct {
 
 // GoalSummaryDirectory は、目標を管理する Context への参照です。
 type GoalSummaryDirectory interface {
-	// FindUpcomingGoals は、利用者の目標を期限が近い順に limit 件まで返します。
+	// FindGoalsByEarliestDueDate は、利用者の目標を期限の早い順に limit 件まで返します。
 	//
 	// 概要:
 	// 期限の昇順（同じ場合は識別子の昇順）で、紐づくタスクを含みます。削除済みは含みません。
@@ -47,7 +47,7 @@ type GoalSummaryDirectory interface {
 	// 戻り値:
 	//   - []GoalSummary: 目標の一覧
 	//   - error: 失敗の内容
-	FindUpcomingGoals(ctx context.Context, userID uint, limit int) ([]GoalSummary, error)
+	FindGoalsByEarliestDueDate(ctx context.Context, userID uint, limit int) ([]GoalSummary, error)
 }
 
 // TodayAnswerCountDirectory は、問題の解答を管理する Context への参照です。

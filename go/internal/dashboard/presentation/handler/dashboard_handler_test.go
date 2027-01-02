@@ -24,7 +24,7 @@ type fakeGoals struct {
 	err   error
 }
 
-func (f fakeGoals) FindUpcomingGoals(
+func (f fakeGoals) FindGoalsByEarliestDueDate(
 	context.Context, uint, int,
 ) ([]application.GoalSummary, error) {
 	return f.goals, f.err

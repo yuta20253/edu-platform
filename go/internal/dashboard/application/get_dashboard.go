@@ -6,8 +6,8 @@ import (
 	"log/slog"
 )
 
-// upcomingGoalLimit は、ダッシュボードに表示する目標の件数の上限です。
-const upcomingGoalLimit = 5
+// earliestGoalLimit は、ダッシュボードに表示する目標の件数の上限です。
+const earliestGoalLimit = 5
 
 // Service は、ダッシュボードの手続きを持ちます。
 type Service struct {
@@ -25,7 +25,7 @@ func NewService(
 	return &Service{goals: goals, answers: answers, logger: logger}
 }
 
-// GetDashboard は、期限が近い目標と当日の解答件数を返します。
+// GetDashboard は、期限の早い順の目標と当日の解答件数を返します。
 //
 // 概要:
 // 当日の解答件数の取得に失敗した場合は、ログに記録して件数を0にし、エラーにしません。
@@ -38,9 +38,9 @@ func NewService(
 //   - *DashboardData: ダッシュボードの情報。目標が無い場合の Goals は空のスライス
 //   - error: 目標の取得に失敗した内容
 func (s *Service) GetDashboard(ctx context.Context, userID uint) (*DashboardData, error) {
-	goals, err := s.goals.FindUpcomingGoals(ctx, userID, upcomingGoalLimit)
+	goals, err := s.goals.FindGoalsByEarliestDueDate(ctx, userID, earliestGoalLimit)
 	if err != nil {
-		return nil, fmt.Errorf("期限が近い目標の取得に失敗しました: %w", err)
+		return nil, fmt.Errorf("期限の早い順の目標の取得に失敗しました: %w", err)
 	}
 	if goals == nil {
 		goals = []GoalSummary{}

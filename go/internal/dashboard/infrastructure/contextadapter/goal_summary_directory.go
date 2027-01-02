@@ -18,7 +18,7 @@ func NewGoalSummaryDirectory(goalContext *goalmanagement.Context) application.Go
 	return goalSummaryDirectory{goalContext: goalContext}
 }
 
-// FindUpcomingGoals は、利用者の目標を期限が近い順に limit 件まで返します。
+// FindGoalsByEarliestDueDate は、利用者の目標を期限の早い順に limit 件まで返します。
 //
 // 引数:
 //   - ctx: リクエストのコンテキスト
@@ -28,10 +28,10 @@ func NewGoalSummaryDirectory(goalContext *goalmanagement.Context) application.Go
 // 戻り値:
 //   - []application.GoalSummary: 目標の一覧
 //   - error: 失敗の内容
-func (d goalSummaryDirectory) FindUpcomingGoals(
+func (d goalSummaryDirectory) FindGoalsByEarliestDueDate(
 	ctx context.Context, userID uint, limit int,
 ) ([]application.GoalSummary, error) {
-	goals, err := d.goalContext.FindUpcomingGoals(ctx, userID, limit)
+	goals, err := d.goalContext.FindGoalsByEarliestDueDate(ctx, userID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("goal-managementの目標の取得に失敗しました: %w", err)
 	}

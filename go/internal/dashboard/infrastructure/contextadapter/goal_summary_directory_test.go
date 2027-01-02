@@ -53,9 +53,9 @@ func assertConvertGoals(t *testing.T) {
 		"completed_at": time.Date(2027, 1, 2, 15, 0, 0, 0, time.UTC),
 	})
 
-	got, err := directory.FindUpcomingGoals(context.Background(), userID, 5)
+	got, err := directory.FindGoalsByEarliestDueDate(context.Background(), userID, 5)
 	if err != nil {
-		t.Fatalf("FindUpcomingGoals() error = %v", err)
+		t.Fatalf("FindGoalsByEarliestDueDate() error = %v", err)
 	}
 
 	text := func(s string) *string { return &s }
@@ -72,7 +72,7 @@ func assertConvertGoals(t *testing.T) {
 		Tasks: []application.TaskSummary{},
 	}}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("FindUpcomingGoals() = %+v, want %+v", got, want)
+		t.Errorf("FindGoalsByEarliestDueDate() = %+v, want %+v", got, want)
 	}
 }
 
@@ -81,9 +81,9 @@ func assertGoalsError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	got, err := directory.FindUpcomingGoals(ctx, userID, 5)
+	got, err := directory.FindGoalsByEarliestDueDate(ctx, userID, 5)
 
 	if got != nil || !errors.Is(err, context.Canceled) || err == context.Canceled {
-		t.Errorf("FindUpcomingGoals() = %v, %v, want context.Canceled をラップしたエラー", got, err)
+		t.Errorf("FindGoalsByEarliestDueDate() = %v, %v, want context.Canceled をラップしたエラー", got, err)
 	}
 }

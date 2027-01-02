@@ -20,7 +20,7 @@ type fakeGoals struct {
 	limits  []int
 }
 
-func (f *fakeGoals) FindUpcomingGoals(
+func (f *fakeGoals) FindGoalsByEarliestDueDate(
 	_ context.Context, userID uint, limit int,
 ) ([]application.GoalSummary, error) {
 	f.userIDs = append(f.userIDs, userID)
