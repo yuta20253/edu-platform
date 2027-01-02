@@ -49,7 +49,8 @@ func (s *Service) GetDashboard(ctx context.Context, userID uint) (*DashboardData
 	count, err := s.answers.FindTodayAnswerCount(ctx, userID)
 	if err != nil {
 		// 件数は補助的な表示のため、失敗しても目標は返す。原因はログにしか残らない
-		s.logger.ErrorContext(ctx, "当日の解答件数の取得に失敗しました", "error", err)
+		s.logger.ErrorContext(ctx, "当日の解答件数の取得に失敗しました",
+			"user_id", userID, "error", err)
 		count = 0
 	}
 
