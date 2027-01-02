@@ -10,7 +10,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"github.com/yuta20253/edu-platform/go/internal/curriculum"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/application"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/presentation"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/presentation/handler"
@@ -45,8 +44,7 @@ type Context struct {
 }
 
 // NewContext は、goal-management Context を組み立てます。
-// 第3引数は使いません。
-func NewContext(db *gorm.DB, tasks TaskDirectory, _ *curriculum.Context) *Context {
+func NewContext(db *gorm.DB, tasks TaskDirectory) *Context {
 	goals := application.NewGoalStore(db)
 
 	return &Context{

@@ -94,7 +94,7 @@ func assemble(
 	taskUnits := newCurriculumTaskUnitDirectory()
 	curriculumCtx := curriculum.NewContext(db, taskUnits)
 	taskDirectory := newGoalTaskDirectory()
-	goalManagementCtx := goalmanagement.NewContext(db, taskDirectory, curriculumCtx)
+	goalManagementCtx := goalmanagement.NewContext(db, taskDirectory)
 	startedUnits := newTaskStartedUnitDirectory()
 	taskManagementCtx := taskmanagement.NewContext(
 		db, goalManagementCtx, newTaskUnitDirectory(curriculumCtx), startedUnits,
