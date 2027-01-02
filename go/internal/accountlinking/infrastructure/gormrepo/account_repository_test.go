@@ -208,7 +208,7 @@ func TestAccountRepository_FindTargetAccountByID_生徒番号の有無(t *testin
 	})
 }
 
-// candidateEntity は、students の列の値を持つ統合元の Entity を返します。
+// candidateEntity は、fixture の高校・学年を持つ未利用の統合元の Entity を返します。
 func (f fixture) candidateEntity(
 	t *testing.T, id uint, studentNumber string, schoolClassID *uint,
 ) *entity.MergeCandidateAccount {
