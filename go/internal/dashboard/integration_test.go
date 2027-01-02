@@ -224,13 +224,13 @@ func (s server) task(t *testing.T, goalID uint) task {
 	return created
 }
 
-// answer は、生徒として task の i 番目の問題の解答を登録します。
-func (s server) answer(t *testing.T, task task, i int) {
+// answer は、生徒として target の i 番目の問題の解答を登録します。
+func (s server) answer(t *testing.T, target task, i int) {
 	t.Helper()
 
-	path := fmt.Sprintf("/api/v1/student/tasks/%d/units/%d/answers", task.id, task.unitID)
+	path := fmt.Sprintf("/api/v1/student/tasks/%d/units/%d/answers", target.id, target.unitID)
 	body := fmt.Sprintf(`{"question_id":%d,"question_choice_id":%d}`,
-		task.questions[i], task.choices[i])
+		target.questions[i], target.choices[i])
 	w := s.send(http.MethodPost, path, body, s.token("student"))
 	if w.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201（%s）", w.Code, w.Body.String())
