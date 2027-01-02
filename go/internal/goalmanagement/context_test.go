@@ -26,7 +26,7 @@ func newContext(t *testing.T) (*goalmanagement.Context, *gorm.DB, uint) {
 	t.Helper()
 
 	db := testdb.Open(t)
-	testdb.CreateTables(t, db, testdb.TaskUnits)
+	testdb.CreateTables(t, db, testdb.Tasks)
 	tx := testdb.Begin(t, db)
 
 	return goalmanagement.NewContext(tx, completedTasks{}),
