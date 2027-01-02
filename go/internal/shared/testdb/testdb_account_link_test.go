@@ -20,7 +20,8 @@ func TestCreateTables_AccountLinkTables(t *testing.T) {
 		testdb.TeacherNotifications, testdb.SchoolClassRequests, testdb.InterviewRequests,
 		testdb.AnnouncementTargets, testdb.Announcements)
 
-	tables := slices.Concat(auditAndStatsTables(), teacherTables(), requestTables(), announcementTables())
+	tables := slices.Concat(
+		auditAndStatsTables(), teacherTables(), requestTables(), announcementTables())
 	if len(tables) != 13 {
 		t.Fatalf("照合するテーブルの数 = %d, want 13", len(tables))
 	}
