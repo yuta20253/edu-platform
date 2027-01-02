@@ -97,6 +97,18 @@ func TestAccountRepository_FindMergeCandidateByStudentNumber(t *testing.T) {
 		}
 	})
 
+	t.Run("保存された生徒番号の形式が不正なら入力の誤りとしない", func(t *testing.T) {
+		// 照合順序は大文字と小文字を区別しないため、小文字の行にも一致する
+		number := newStudentNumber(t)
+		f.insertUser(t, map[string]any{"student_number": strings.ToLower(number)})
+
+		_, err := repo.FindMergeCandidateByStudentNumber(ctx, mustStudentNumber(t, number))
+
+		if err == nil || errors.Is(err, domainerrors.ErrInvalidStudentNumberFormat) {
+			t.Errorf("error = %v, want ドメインエラーでないエラー", err)
+		}
+	})
+
 	t.Run("DBの失敗は別のエラー", func(t *testing.T) {
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
