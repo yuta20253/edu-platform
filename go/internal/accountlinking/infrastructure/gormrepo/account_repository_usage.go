@@ -55,7 +55,8 @@ var usageDataList = []usageData{
 //   - bool: 1件でもあれば真
 //   - error: 失敗の内容
 func (r *accountRepository) ExistsUsageData(
-	ctx context.Context, candidateUserID uint,
+	ctx context.Context,
+	candidateUserID uint,
 ) (bool, error) {
 	for _, data := range usageDataList {
 		query := gormtx.DBFromContext(ctx, r.db).
