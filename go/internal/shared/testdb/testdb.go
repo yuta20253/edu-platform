@@ -72,6 +72,30 @@ const (
 	StudyLogs Table = "study_logs"
 	// AccountLinkAudits は account_link_audits テーブルです。
 	AccountLinkAudits Table = "account_link_audits"
+	// UserOverallQuestionStats は user_overall_question_stats テーブルです。
+	UserOverallQuestionStats Table = "user_overall_question_stats"
+	// Reflections は reflections テーブルです。
+	Reflections Table = "reflections"
+	// UserSubjectQuestionStats は user_subject_question_stats テーブルです。
+	UserSubjectQuestionStats Table = "user_subject_question_stats"
+	// UserUnitQuestionStats は user_unit_question_stats テーブルです。
+	UserUnitQuestionStats Table = "user_unit_question_stats"
+	// TeacherGrades は teacher_grades テーブルです。
+	TeacherGrades Table = "teacher_grades"
+	// TeacherSchoolClasses は teacher_school_classes テーブルです。
+	TeacherSchoolClasses Table = "teacher_school_classes"
+	// ImportHistories は import_histories テーブルです。
+	ImportHistories Table = "import_histories"
+	// Announcements は announcements テーブルです。
+	Announcements Table = "announcements"
+	// TeacherNotifications は teacher_notifications テーブルです。
+	TeacherNotifications Table = "teacher_notifications"
+	// SchoolClassRequests は school_class_requests テーブルです。
+	SchoolClassRequests Table = "school_class_requests"
+	// InterviewRequests は interview_requests テーブルです。
+	InterviewRequests Table = "interview_requests"
+	// AnnouncementTargets は announcement_targets テーブルです。
+	AnnouncementTargets Table = "announcement_targets"
 )
 
 // RequireDSN は、環境変数 TEST_DATABASE_DSN を返します。
@@ -358,6 +382,11 @@ func definition(t testing.TB, table Table) (string, []Table) {
 		return draftTaskUnitsDDL, []Table{DraftTasks, Units}
 	case StudyLogs:
 		return studyLogsDDL, []Table{Users, Tasks, Units}
+	case UserOverallQuestionStats, Reflections, UserSubjectQuestionStats,
+		UserUnitQuestionStats, TeacherGrades, TeacherSchoolClasses, ImportHistories,
+		Announcements, TeacherNotifications, SchoolClassRequests,
+		InterviewRequests, AnnouncementTargets:
+		return usageDataDefinition(table)
 	case AccountLinkAudits:
 		return accountLinkAuditsDDL, []Table{Users}
 	default:
