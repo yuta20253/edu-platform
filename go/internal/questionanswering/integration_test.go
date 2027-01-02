@@ -94,7 +94,7 @@ func (f *flow) assemble(t *testing.T) {
 	}
 	f.goalTasks = &goalTasks{}
 	curriculumContext := curriculum.NewContext(f.tx, nil)
-	goals := goalmanagement.NewContext(f.tx, f.goalTasks, curriculumContext)
+	goals := goalmanagement.NewContext(f.tx, f.goalTasks)
 	f.goalTasks.tasks = taskmanagement.NewContext(f.tx, goals, nil, nil)
 	logger := slog.New(slog.DiscardHandler)
 	f.qa = questionanswering.NewContext(f.tx, logger, f.client,

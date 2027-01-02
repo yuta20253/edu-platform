@@ -61,7 +61,7 @@ func newServer(t *testing.T) server {
 	}
 	logger := slog.New(slog.DiscardHandler)
 	curriculumContext := curriculum.NewContext(s.tx, nil)
-	goals := goalmanagement.NewContext(s.tx, nil, curriculumContext)
+	goals := goalmanagement.NewContext(s.tx, nil)
 	tasks := taskmanagement.NewContext(s.tx, goals, nil, nil)
 	// 過去の時刻にすると、件数のキーが加算の直後に失効する
 	now := time.Now()

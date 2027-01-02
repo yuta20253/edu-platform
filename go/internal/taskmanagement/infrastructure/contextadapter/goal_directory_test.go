@@ -46,7 +46,7 @@ func newEnv(t *testing.T) env {
 	}
 
 	return env{
-		goals: goalmanagement.NewContext(tx, completedTasks{}, nil),
+		goals: goalmanagement.NewContext(tx, completedTasks{}),
 		tx:    tx, userID: student(), other: student(),
 	}
 }

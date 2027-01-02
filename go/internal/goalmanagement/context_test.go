@@ -9,7 +9,6 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/yuta20253/edu-platform/go/internal/curriculum"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement"
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
 )
@@ -30,7 +29,7 @@ func newContext(t *testing.T) (*goalmanagement.Context, *gorm.DB, uint) {
 	testdb.CreateTables(t, db, testdb.TaskUnits)
 	tx := testdb.Begin(t, db)
 
-	return goalmanagement.NewContext(tx, completedTasks{}, curriculum.NewContext(tx, nil)),
+	return goalmanagement.NewContext(tx, completedTasks{}),
 		tx, insertStudent(t, tx)
 }
 

@@ -60,7 +60,7 @@ func (startedTasks) FindTaskStatusesByGoalID(
 }
 
 func (e env) tasks() *taskmanagement.Context {
-	goals := goalmanagement.NewContext(e.tx, startedTasks{}, nil)
+	goals := goalmanagement.NewContext(e.tx, startedTasks{})
 
 	return taskmanagement.NewContext(e.tx, goals, nil, nil)
 }

@@ -9,7 +9,6 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/yuta20253/edu-platform/go/internal/curriculum"
 	"github.com/yuta20253/edu-platform/go/internal/dashboard/application"
 	"github.com/yuta20253/edu-platform/go/internal/dashboard/infrastructure/contextadapter"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement"
@@ -35,7 +34,7 @@ func newGoalDirectory(
 		"email": "dashgoal" + suffix + "@example.com", "encrypted_password": "x",
 		"jti": "jti-" + suffix,
 	})
-	goals := goalmanagement.NewContext(tx, nil, curriculum.NewContext(tx, nil))
+	goals := goalmanagement.NewContext(tx, nil)
 
 	return contextadapter.NewGoalSummaryDirectory(goals), tx, userID
 }

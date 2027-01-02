@@ -168,7 +168,7 @@ func newServer(t *testing.T, taskStatus int) server {
 		"email": "studylogother" + suffix + "@example.com", "encrypted_password": "x",
 		"jti": "jti-" + suffix,
 	})
-	goals := goalmanagement.NewContext(s.tx, s.goalTasks, nil)
+	goals := goalmanagement.NewContext(s.tx, s.goalTasks)
 	s.goalTasks.tasks = taskmanagement.NewContext(s.tx, goals, nil, nil)
 
 	enforcer, err := casbin.NewEnforcer("../../model.conf", "../../configs/casbin_policy.csv")
