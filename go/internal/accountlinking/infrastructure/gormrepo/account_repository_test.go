@@ -3,9 +3,12 @@ package gormrepo_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/go-sql-driver/mysql"
 
 	"github.com/yuta20253/edu-platform/go/internal/accountlinking/domain/entity"
 	domainerrors "github.com/yuta20253/edu-platform/go/internal/accountlinking/domain/errors"
@@ -271,6 +274,39 @@ func TestAccountRepository_UpdateRegistration(t *testing.T) {
 				t.Errorf("他の利用者が更新されました: %+v", other)
 			}
 		})
+	}
+}
+
+func TestAccountRepository_UpdateRegistration_生徒番号の重複(t *testing.T) {
+	f := setup(t)
+	repo := gormrepo.NewAccountRepository(f.tx)
+	ctx := context.Background()
+	number := newStudentNumber(t)
+	holderID := f.insertUser(t, f.enrolled(number))
+	id := f.insertUser(t, nil)
+	target, err := repo.FindTargetAccountByID(ctx, id)
+	if err != nil {
+		t.Fatalf("FindTargetAccountByID() error = %v", err)
+	}
+	if err := target.ApplyMergedRegistration(f.candidateEntity(t, holderID, number, nil)); err != nil {
+		t.Fatalf("ApplyMergedRegistration() error = %v", err)
+	}
+
+	err = repo.UpdateRegistration(ctx, target)
+
+	if err == nil {
+		t.Fatal("error = nil, want error")
+	}
+	// エラーはログに出るため、生徒番号の入ったDBのエラー文を持たせない
+	var mysqlErr *mysql.MySQLError
+	if strings.Contains(err.Error(), number) || errors.As(err, &mysqlErr) {
+		t.Errorf("error = %v, want DBのエラー文を含まないエラー", err)
+	}
+	if !strings.Contains(err.Error(), fmt.Sprintf("user_id=%d", id)) {
+		t.Errorf("error = %v, want 利用者IDを含む", err)
+	}
+	if got := f.user(t, id); got.StudentNumber != nil || got.HighSchoolID != nil {
+		t.Errorf("更新に失敗した行 = %+v", got)
 	}
 }
 
