@@ -7,7 +7,9 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/accountlinking/domain/valueobject"
 )
 
-func newCandidate(t *testing.T, passwordResetRequired bool, deletedAt *time.Time) *MergeCandidateAccount {
+func newCandidate(
+	t *testing.T, passwordResetRequired bool, deletedAt *time.Time,
+) *MergeCandidateAccount {
 	t.Helper()
 
 	studentNumber, err := valueobject.NewStudentNumber("ABC-123")

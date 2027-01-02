@@ -2,6 +2,8 @@ package gormrepo_test
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -62,106 +64,104 @@ type usageCase struct {
 	values func(p usageParents) map[string]any // 利用者の列以外の必須の列
 }
 
-func usageCases() []usageCase {
-	none := func(usageParents) map[string]any { return map[string]any{} }
-	entryDate := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
-	notification := func(column, other string) usageCase {
-		return usageCase{
-			name: "teacher_notifications." + column, table: testdb.TeacherNotifications, column: column,
-			values: func(p usageParents) map[string]any {
-				return map[string]any{other: p.other, "email": "a@example.com"}
-			},
-		}
-	}
-	classRequest := func(column string) usageCase {
-		return usageCase{
-			name: "school_class_requests." + column, table: testdb.SchoolClassRequests, column: column,
-			values: func(p usageParents) map[string]any {
-				values := map[string]any{"grade_id": p.grade, "action": 0}
-				if column != "applicant_id" {
-					values["applicant_id"] = p.other
-				}
+var entryDate = time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
 
-				return values
-			},
-		}
+// newUsageCase は、表の名前と列をケースの名前にします。
+func newUsageCase(
+	table testdb.Table, column string, values func(p usageParents) map[string]any,
+) usageCase {
+	return usageCase{
+		name: string(table) + "." + column, table: table, column: column, values: values,
+	}
+}
+
+// fixed は、参照する行が要らない表の必須の列を返す関数を返します。
+func fixed(values map[string]any) func(usageParents) map[string]any {
+	return func(usageParents) map[string]any { return maps.Clone(values) }
+}
+
+// usageCases は、確認対象の22の表と列の組です。
+func usageCases() []usageCase {
+	return slices.Concat(learningCases(), operationCases(), relationCases())
+}
+
+// learningCases は、学習の記録の表のケースです。
+func learningCases() []usageCase {
+	title := map[string]any{"title": "目標"}
+	task := map[string]any{"title": "タスク", "content": "内容"}
+
+	return []usageCase{
+		newUsageCase(testdb.Goals, "user_id", fixed(title)),
+		newUsageCase(testdb.DraftTasks, "user_id", fixed(task)),
+		newUsageCase(testdb.Tasks, "user_id", fixed(task)),
+		newUsageCase(testdb.StudyLogs, "user_id", func(p usageParents) map[string]any {
+			return map[string]any{"task_id": p.task, "unit_id": p.unit, "started_at": entryDate}
+		}),
+		newUsageCase(testdb.Reflections, "user_id", func(p usageParents) map[string]any {
+			return map[string]any{"course_id": p.course, "note_text": "記録", "entry_date": entryDate}
+		}),
+		newUsageCase(testdb.QuestionHistories, "user_id", func(p usageParents) map[string]any {
+			return map[string]any{
+				"course_id": p.course, "unit_id": p.unit, "question_id": p.question,
+				"question_choice_id": p.choice, "task_id": p.task, "answered_at": entryDate,
+			}
+		}),
+		newUsageCase(testdb.UserOverallQuestionStats, "user_id", fixed(map[string]any{})),
+		newUsageCase(testdb.UserSubjectQuestionStats, "user_id", func(p usageParents) map[string]any {
+			return map[string]any{"subject_id": p.subject}
+		}),
+		newUsageCase(testdb.UserUnitQuestionStats, "user_id", func(p usageParents) map[string]any {
+			return map[string]any{"course_id": p.course, "unit_id": p.unit}
+		}),
+	}
+}
+
+// operationCases は、プロフィール・担当・操作の記録の表のケースです。
+func operationCases() []usageCase {
+	return []usageCase{
+		newUsageCase(testdb.UserPersonalInfos, "user_id", fixed(map[string]any{})),
+		newUsageCase(testdb.TeacherPermissions, "user_id", fixed(map[string]any{})),
+		newUsageCase(testdb.TeacherGrades, "user_id", func(p usageParents) map[string]any {
+			return map[string]any{"grade_id": p.grade}
+		}),
+		newUsageCase(testdb.TeacherSchoolClasses, "user_id", func(p usageParents) map[string]any {
+			return map[string]any{"school_class_id": p.schoolClass, "role": 0}
+		}),
+		newUsageCase(testdb.ImportHistories, "user_id", fixed(map[string]any{"file_name": "a.csv"})),
+		newUsageCase(testdb.Announcements, "publisher_id",
+			fixed(map[string]any{"title": "お知らせ", "content": "内容"})),
+		newUsageCase(testdb.AnnouncementTargets, "user_id", func(p usageParents) map[string]any {
+			return map[string]any{"announcement_id": p.announcement}
+		}),
+	}
+}
+
+// relationCases は、利用者を指す列が2つある表のケースです。
+func relationCases() []usageCase {
+	notification := func(column, other string) usageCase {
+		return newUsageCase(testdb.TeacherNotifications, column, func(p usageParents) map[string]any {
+			return map[string]any{other: p.other, "email": "a@example.com"}
+		})
 	}
 	interview := func(column, other string) usageCase {
-		return usageCase{
-			name: "interview_requests." + column, table: testdb.InterviewRequests, column: column,
-			values: func(p usageParents) map[string]any {
-				return map[string]any{
-					other: p.other, "initiator_id": p.other, "initiator_role": 1, "reason_detail": "相談",
-				}
-			},
-		}
+		return newUsageCase(testdb.InterviewRequests, column, func(p usageParents) map[string]any {
+			return map[string]any{
+				other: p.other, "initiator_id": p.other, "initiator_role": 1, "reason_detail": "相談",
+			}
+		})
 	}
 
 	return []usageCase{
-		{name: "user_personal_infos", table: testdb.UserPersonalInfos, column: "user_id", values: none},
-		{name: "user_overall_question_stats", table: testdb.UserOverallQuestionStats, column: "user_id", values: none},
-		{name: "teacher_permissions", table: testdb.TeacherPermissions, column: "user_id", values: none},
-		{name: "goals", table: testdb.Goals, column: "user_id", values: func(usageParents) map[string]any {
-			return map[string]any{"title": "目標"}
-		}},
-		{name: "draft_tasks", table: testdb.DraftTasks, column: "user_id", values: func(usageParents) map[string]any {
-			return map[string]any{"title": "下書き", "content": "内容"}
-		}},
-		{name: "tasks", table: testdb.Tasks, column: "user_id", values: func(usageParents) map[string]any {
-			return map[string]any{"title": "タスク", "content": "内容"}
-		}},
-		{name: "study_logs", table: testdb.StudyLogs, column: "user_id", values: func(p usageParents) map[string]any {
-			return map[string]any{"task_id": p.task, "unit_id": p.unit, "started_at": entryDate}
-		}},
-		{name: "reflections", table: testdb.Reflections, column: "user_id", values: func(p usageParents) map[string]any {
-			return map[string]any{"course_id": p.course, "note_text": "振り返り", "entry_date": entryDate}
-		}},
-		{
-			name: "question_histories", table: testdb.QuestionHistories, column: "user_id",
-			values: func(p usageParents) map[string]any {
-				return map[string]any{
-					"course_id": p.course, "unit_id": p.unit, "question_id": p.question,
-					"question_choice_id": p.choice, "task_id": p.task, "answered_at": entryDate,
-				}
-			},
-		},
-		{
-			name: "user_subject_question_stats", table: testdb.UserSubjectQuestionStats, column: "user_id",
-			values: func(p usageParents) map[string]any { return map[string]any{"subject_id": p.subject} },
-		},
-		{
-			name: "user_unit_question_stats", table: testdb.UserUnitQuestionStats, column: "user_id",
-			values: func(p usageParents) map[string]any {
-				return map[string]any{"course_id": p.course, "unit_id": p.unit}
-			},
-		},
-		{name: "teacher_grades", table: testdb.TeacherGrades, column: "user_id", values: func(p usageParents) map[string]any {
-			return map[string]any{"grade_id": p.grade}
-		}},
-		{
-			name: "teacher_school_classes", table: testdb.TeacherSchoolClasses, column: "user_id",
-			values: func(p usageParents) map[string]any {
-				return map[string]any{"school_class_id": p.schoolClass, "role": 0}
-			},
-		},
-		{name: "import_histories", table: testdb.ImportHistories, column: "user_id", values: func(usageParents) map[string]any {
-			return map[string]any{"file_name": "a.csv"}
-		}},
-		{name: "announcements", table: testdb.Announcements, column: "publisher_id", values: func(usageParents) map[string]any {
-			return map[string]any{"title": "お知らせ", "content": "内容"}
-		}},
 		notification("sender_user_id", "receiver_user_id"),
 		notification("receiver_user_id", "sender_user_id"),
-		classRequest("applicant_id"),
-		classRequest("approver_id"),
+		newUsageCase(testdb.SchoolClassRequests, "applicant_id", func(p usageParents) map[string]any {
+			return map[string]any{"grade_id": p.grade, "action": 0}
+		}),
+		newUsageCase(testdb.SchoolClassRequests, "approver_id", func(p usageParents) map[string]any {
+			return map[string]any{"grade_id": p.grade, "action": 0, "applicant_id": p.other}
+		}),
 		interview("student_id", "teacher_id"),
 		interview("teacher_id", "student_id"),
-		{
-			name: "announcement_targets", table: testdb.AnnouncementTargets, column: "user_id",
-			values: func(p usageParents) map[string]any {
-				return map[string]any{"announcement_id": p.announcement}
-			},
-		},
 	}
 }
 
@@ -213,31 +213,6 @@ func TestAccountRepository_ExistsUsageData(t *testing.T) {
 		})
 	}
 
-	// goals・tasks 以外は、論理削除の列があっても削除済みの行を数える
-	for _, c := range cases {
-		switch c.table {
-		case testdb.Goals, testdb.Tasks:
-			t.Run(c.name+"が削除済みだけならfalse", func(t *testing.T) {
-				userID := p.insertUser(t, nil)
-				insertUsage(t, p, c, userID, map[string]any{"deleted_at": time.Now().UTC()})
-
-				if exists(t, userID) {
-					t.Error("ExistsUsageData() = true, want false")
-				}
-			})
-		case testdb.UserPersonalInfos, testdb.DraftTasks, testdb.StudyLogs, testdb.Reflections,
-			testdb.QuestionHistories, testdb.ImportHistories:
-			t.Run(c.name+"が削除済みでもtrue", func(t *testing.T) {
-				userID := p.insertUser(t, nil)
-				insertUsage(t, p, c, userID, map[string]any{"deleted_at": time.Now().UTC()})
-
-				if !exists(t, userID) {
-					t.Error("ExistsUsageData() = false, want true")
-				}
-			})
-		}
-	}
-
 	t.Run("DBの失敗はエラー", func(t *testing.T) {
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
@@ -246,4 +221,33 @@ func TestAccountRepository_ExistsUsageData(t *testing.T) {
 			t.Error("error = nil, want error")
 		}
 	})
+}
+
+// goals・tasks 以外は、論理削除の列があっても削除済みの行を数える
+func TestAccountRepository_ExistsUsageData_論理削除(t *testing.T) {
+	p := newUsageParents(t)
+	repo := gormrepo.NewAccountRepository(p.tx)
+	deleted := map[string]any{"deleted_at": entryDate}
+	softDeletable := map[testdb.Table]bool{
+		testdb.Goals: false, testdb.Tasks: false,
+		testdb.UserPersonalInfos: true, testdb.DraftTasks: true, testdb.StudyLogs: true,
+		testdb.Reflections: true, testdb.QuestionHistories: true, testdb.ImportHistories: true,
+	}
+
+	for _, c := range usageCases() {
+		want, ok := softDeletable[c.table]
+		if !ok {
+			continue
+		}
+		t.Run(c.name+"が削除済みだけの場合", func(t *testing.T) {
+			userID := p.insertUser(t, nil)
+			insertUsage(t, p, c, userID, deleted)
+
+			got, err := repo.ExistsUsageData(context.Background(), userID)
+
+			if err != nil || got != want {
+				t.Errorf("ExistsUsageData() = %v, %v, want %v", got, err, want)
+			}
+		})
+	}
 }

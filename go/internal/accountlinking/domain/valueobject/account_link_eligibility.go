@@ -8,7 +8,9 @@ type AccountLinkEligibility struct {
 }
 
 // NewAccountLinkEligibility は AccountLinkEligibility を返します。
-func NewAccountLinkEligibility(alreadyUsed, differentSchool, hasUsageData bool) AccountLinkEligibility {
+func NewAccountLinkEligibility(
+	alreadyUsed, differentSchool, hasUsageData bool,
+) AccountLinkEligibility {
 	return AccountLinkEligibility{
 		alreadyUsed:     alreadyUsed,
 		differentSchool: differentSchool,

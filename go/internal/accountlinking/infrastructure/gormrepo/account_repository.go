@@ -88,7 +88,9 @@ func (r *accountRepository) FindTargetAccountByID(
 //
 // 戻り値:
 //   - error: 失敗の内容
-func (r *accountRepository) UpdateRegistration(ctx context.Context, target *entity.TargetAccount) error {
+func (r *accountRepository) UpdateRegistration(
+	ctx context.Context, target *entity.TargetAccount,
+) error {
 	m := fromTargetAccountEntity(target)
 	err := gormtx.DBFromContext(ctx, r.db).
 		Model(&UserModel{}).

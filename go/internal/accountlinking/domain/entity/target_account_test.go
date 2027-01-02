@@ -83,7 +83,9 @@ func TestTargetAccount_ApplyMergedRegistration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewStudentNumber() error = %v", err)
 	}
-	newCandidate := func(t *testing.T, highSchoolID, gradeID, schoolClassID *uint) *entity.MergeCandidateAccount {
+	newCandidate := func(
+		t *testing.T, highSchoolID, gradeID, schoolClassID *uint,
+	) *entity.MergeCandidateAccount {
 		t.Helper()
 
 		got, err := entity.NewMergeCandidateAccount(
@@ -131,13 +133,17 @@ func TestTargetAccount_ApplyMergedRegistration(t *testing.T) {
 	})
 }
 
-func TestTargetAccount_ValidateRegistration(t *testing.T) {
-	tests := []struct {
-		name         string
-		modify       func(p *entity.TargetAccountParams)
-		classGradeID *uint
-		want         []error
-	}{
+// registrationCase は、更新時の検証の入力と期待する違反です。
+type registrationCase struct {
+	name         string
+	modify       func(p *entity.TargetAccountParams)
+	classGradeID *uint
+	want         []error
+}
+
+// nameCases は、氏名と氏名カナの検証のケースです。
+func nameCases() []registrationCase {
+	return []registrationCase{
 		{name: "違反なし"},
 		{name: "クラスの学年が一致", classGradeID: uintPtr(20)},
 		{
@@ -169,6 +175,12 @@ func TestTargetAccount_ValidateRegistration(t *testing.T) {
 			modify: func(p *entity.TargetAccountParams) { p.NameKana = strings.Repeat(" ", 101) },
 			want:   []error{domainerrors.ErrNameKanaBlank, domainerrors.ErrNameKanaTooLong},
 		},
+	}
+}
+
+// affiliationCases は、所属の検証と組み合わせのケースです。
+func affiliationCases() []registrationCase {
+	return []registrationCase{
 		{
 			name:   "ロールが未設定",
 			modify: func(p *entity.TargetAccountParams) { p.HasUserRole = false },
@@ -205,6 +217,10 @@ func TestTargetAccount_ValidateRegistration(t *testing.T) {
 			},
 		},
 	}
+}
+
+func TestTargetAccount_ValidateRegistration(t *testing.T) {
+	tests := slices.Concat(nameCases(), affiliationCases())
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -221,28 +237,31 @@ func TestTargetAccount_ValidateRegistration(t *testing.T) {
 		})
 	}
 
-	t.Run("エラーの文言", func(t *testing.T) {
-		messages := map[error]string{
-			domainerrors.ErrInvalidStudentNumberFormat: "不正な生徒番号です",
-			domainerrors.ErrMergeCandidateNotFound: "見つからないか、すでに使用されています。" +
-				"心当たりがある場合は学校へお問い合わせください",
-			domainerrors.ErrAlreadyLinked:            "既に紐付けられています",
-			domainerrors.ErrAlreadyUsed:              "既に利用されているアカウントです",
-			domainerrors.ErrDifferentSchool:          "生徒コードが正しくありません",
-			domainerrors.ErrHasUsageData:             "統合できません",
-			domainerrors.ErrNameBlank:                "名前を入力してください",
-			domainerrors.ErrNameKanaBlank:            "氏名カナを入力してください",
-			domainerrors.ErrNameKanaTooLong:          "氏名カナは100文字以内で入力してください",
-			domainerrors.ErrUserRoleBlank:            "ロールを入力してください",
-			domainerrors.ErrHighSchoolBlank:          "高校を入力してください",
-			domainerrors.ErrGradeBlank:               "学年を入力してください",
-			domainerrors.ErrSchoolClassGradeMismatch: "学級の学年が一致しません",
-		}
+	t.Run("エラーの文言", assertErrorMessages)
+}
 
-		for err, want := range messages {
-			if err.Error() != want {
-				t.Errorf("文言 = %q, want %q", err.Error(), want)
-			}
+// assertErrorMessages は、Domain Error の文言を確かめます。
+func assertErrorMessages(t *testing.T) {
+	messages := map[error]string{
+		domainerrors.ErrInvalidStudentNumberFormat: "不正な生徒番号です",
+		domainerrors.ErrMergeCandidateNotFound: "見つからないか、すでに使用されています。" +
+			"心当たりがある場合は学校へお問い合わせください",
+		domainerrors.ErrAlreadyLinked:            "既に紐付けられています",
+		domainerrors.ErrAlreadyUsed:              "既に利用されているアカウントです",
+		domainerrors.ErrDifferentSchool:          "生徒コードが正しくありません",
+		domainerrors.ErrHasUsageData:             "統合できません",
+		domainerrors.ErrNameBlank:                "名前を入力してください",
+		domainerrors.ErrNameKanaBlank:            "氏名カナを入力してください",
+		domainerrors.ErrNameKanaTooLong:          "氏名カナは100文字以内で入力してください",
+		domainerrors.ErrUserRoleBlank:            "ロールを入力してください",
+		domainerrors.ErrHighSchoolBlank:          "高校を入力してください",
+		domainerrors.ErrGradeBlank:               "学年を入力してください",
+		domainerrors.ErrSchoolClassGradeMismatch: "学級の学年が一致しません",
+	}
+
+	for err, want := range messages {
+		if err.Error() != want {
+			t.Errorf("文言 = %q, want %q", err.Error(), want)
 		}
-	})
+	}
 }

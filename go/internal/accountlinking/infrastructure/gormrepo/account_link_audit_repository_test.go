@@ -56,7 +56,8 @@ func findOrInsertStudentRole(t *testing.T, tx *gorm.DB) uint {
 
 	const student = 1
 	var ids []uint
-	if err := tx.Raw("SELECT id FROM user_roles WHERE name = ?", student).Scan(&ids).Error; err != nil {
+	err := tx.Raw("SELECT id FROM user_roles WHERE name = ?", student).Scan(&ids).Error
+	if err != nil {
 		t.Fatalf("ロールの検索に失敗しました: %v", err)
 	}
 	if len(ids) > 0 {
@@ -112,14 +113,17 @@ func auditRows(t *testing.T, tx *gorm.DB, userID uint) []auditRow {
 	t.Helper()
 
 	var rows []auditRow
-	if err := tx.Table("account_link_audits").Where("user_id = ?", userID).Scan(&rows).Error; err != nil {
+	err := tx.Table("account_link_audits").Where("user_id = ?", userID).Scan(&rows).Error
+	if err != nil {
 		t.Fatalf("監査ログの取得に失敗しました: %v", err)
 	}
 
 	return rows
 }
 
-func newAudit(t *testing.T, f fixture, userID uint, modify func(p *entity.AccountLinkAuditParams)) *entity.AccountLinkAudit {
+func newAudit(
+	t *testing.T, f fixture, userID uint, modify func(p *entity.AccountLinkAuditParams),
+) *entity.AccountLinkAudit {
 	t.Helper()
 
 	params := entity.AccountLinkAuditParams{
@@ -185,6 +189,13 @@ func TestAccountLinkAuditRepository_Save(t *testing.T) {
 			t.Errorf("保存した行 = %+v", rows)
 		}
 	})
+
+}
+
+func TestAccountLinkAuditRepository_Save_失敗とトランザクション(t *testing.T) {
+	f := setup(t, testdb.AccountLinkAudits)
+	repo := gormrepo.NewAccountLinkAuditRepository(f.tx)
+	ctx := context.Background()
 
 	t.Run("ctxのトランザクションに参加する", func(t *testing.T) {
 		userID := f.insertUser(t, nil)

@@ -65,20 +65,21 @@ func prefix(userID uint) string {
 // 期限切れで消えないよう、固定の時刻は将来にする。10分の枠の先頭の時刻
 var windowStart = time.Date(2099, 3, 1, 3, 0, 0, 0, time.UTC)
 
-func TestAttemptCounter_Increment(t *testing.T) {
-	client := openRedis(t)
-	increment := func(t *testing.T, userID uint, at time.Time) int {
-		t.Helper()
+// increment は、at を現在時刻として試行を1回数えます。
+func increment(t *testing.T, client *redis.Client, userID uint, at time.Time) int {
+	t.Helper()
 
-		counter := rediscounter.NewAttemptCounter(client, func() time.Time { return at })
-		got, err := counter.Increment(t.Context(), userID)
-		if err != nil {
-			t.Fatalf("Increment() error = %v", err)
-		}
-
-		return got
+	counter := rediscounter.NewAttemptCounter(client, func() time.Time { return at })
+	got, err := counter.Increment(t.Context(), userID)
+	if err != nil {
+		t.Fatalf("Increment() error = %v", err)
 	}
 
+	return got
+}
+
+func TestAttemptCounter_Increment(t *testing.T) {
+	client := openRedis(t)
 	t.Run("同じ枠では回数が増え次の枠では1に戻る", func(t *testing.T) {
 		userID := newUserID(t, client)
 		steps := []struct {
@@ -92,7 +93,7 @@ func TestAttemptCounter_Increment(t *testing.T) {
 		}
 
 		for _, step := range steps {
-			if got := increment(t, userID, windowStart.Add(step.offset)); got != step.want {
+			if got := increment(t, client, userID, windowStart.Add(step.offset)); got != step.want {
 				t.Errorf("%v後の Increment() = %d, want %d", step.offset, got, step.want)
 			}
 		}
@@ -100,16 +101,20 @@ func TestAttemptCounter_Increment(t *testing.T) {
 
 	t.Run("利用者ごとに数える", func(t *testing.T) {
 		first, second := newUserID(t, client), newUserID(t, client)
-		increment(t, first, windowStart)
+		increment(t, client, first, windowStart)
 
-		if got := increment(t, second, windowStart); got != 1 {
+		if got := increment(t, client, second, windowStart); got != 1 {
 			t.Errorf("Increment() = %d, want 1", got)
 		}
 	})
+}
+
+func TestAttemptCounter_Increment_有効期限と失敗(t *testing.T) {
+	client := openRedis(t)
 
 	t.Run("有効期限は枠の終わりの後", func(t *testing.T) {
 		userID := newUserID(t, client)
-		increment(t, userID, windowStart.Add(9*time.Minute))
+		increment(t, client, userID, windowStart.Add(9*time.Minute))
 
 		key := prefix(userID) + strconv.FormatInt(windowStart.Unix()/600, 10)
 		got, err := client.ExpireTime(t.Context(), key).Result()
@@ -136,9 +141,9 @@ func TestAttemptCounter_Increment(t *testing.T) {
 			}
 		})
 
-		_, err = rediscounter.NewAttemptCounter(unreachable, time.Now).Increment(t.Context(), 1)
+		counter := rediscounter.NewAttemptCounter(unreachable, time.Now)
 
-		if err == nil {
+		if _, err := counter.Increment(t.Context(), 1); err == nil {
 			t.Error("error = nil, want error")
 		}
 	})

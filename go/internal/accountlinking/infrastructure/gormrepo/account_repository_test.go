@@ -78,6 +78,13 @@ func TestAccountRepository_FindMergeCandidateByStudentNumber(t *testing.T) {
 		}
 	})
 
+}
+
+func TestAccountRepository_FindMergeCandidateByStudentNumber_失敗(t *testing.T) {
+	f := setup(t)
+	repo := gormrepo.NewAccountRepository(f.tx)
+	ctx := context.Background()
+
 	t.Run("該当なしはErrMergeCandidateNotFound", func(t *testing.T) {
 		_, err := repo.FindMergeCandidateByStudentNumber(ctx, mustStudentNumber(t, newStudentNumber(t)))
 
@@ -165,6 +172,13 @@ func TestAccountRepository_FindTargetAccountByID(t *testing.T) {
 			t.Errorf("ValidateRegistration() = %v, want 氏名・氏名カナ・ロール・高校・学年の5件", violations)
 		}
 	})
+
+}
+
+func TestAccountRepository_FindTargetAccountByID_生徒番号の有無(t *testing.T) {
+	f := setup(t)
+	repo := gormrepo.NewAccountRepository(f.tx)
+	ctx := context.Background()
 
 	for _, tt := range []struct {
 		name          string

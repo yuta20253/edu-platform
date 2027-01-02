@@ -8,13 +8,16 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/accountlinking/domain/valueobject"
 )
 
-func TestNewAccountLinkAudit(t *testing.T) {
+// auditParams は、生成に成功する値を返す関数を返します。
+func auditParams(t *testing.T) func() entity.AccountLinkAuditParams {
+	t.Helper()
+
 	studentNumber, err := valueobject.NewStudentNumber("ABC-123")
 	if err != nil {
 		t.Fatalf("NewStudentNumber() error = %v", err)
 	}
-	createdAt := time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)
-	validParams := func() entity.AccountLinkAuditParams {
+
+	return func() entity.AccountLinkAuditParams {
 		return entity.AccountLinkAuditParams{
 			UserID:        1,
 			MergedUserID:  2,
@@ -23,9 +26,14 @@ func TestNewAccountLinkAudit(t *testing.T) {
 			GradeID:       4,
 			SchoolClassID: uintPtr(5),
 			Result:        valueobject.NewAccountLinkResultSuccess(),
-			CreatedAt:     createdAt,
+			CreatedAt:     time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC),
 		}
 	}
+}
+
+func TestNewAccountLinkAudit(t *testing.T) {
+	validParams := auditParams(t)
+	studentNumber, createdAt := validParams().StudentNumber, validParams().CreatedAt
 
 	t.Run("指定した値を持つ", func(t *testing.T) {
 		got, err := entity.NewAccountLinkAudit(validParams())
@@ -51,6 +59,10 @@ func TestNewAccountLinkAudit(t *testing.T) {
 			t.Errorf("got = %+v, %v", got, err)
 		}
 	})
+}
+
+func TestNewAccountLinkAudit_IDが0(t *testing.T) {
+	validParams := auditParams(t)
 
 	for _, tt := range []struct {
 		name   string

@@ -28,7 +28,9 @@ func NewAccountLinkAuditRepository(db *gorm.DB) repository.AccountLinkAuditRepos
 //
 // 戻り値:
 //   - error: 失敗の内容
-func (r *accountLinkAuditRepository) Save(ctx context.Context, audit *entity.AccountLinkAudit) error {
+func (r *accountLinkAuditRepository) Save(
+	ctx context.Context, audit *entity.AccountLinkAudit,
+) error {
 	m := fromEntity(audit)
 	if err := gormtx.DBFromContext(ctx, r.db).Create(&m).Error; err != nil {
 		return fmt.Errorf("アカウント連携の監査ログの保存に失敗しました: %w", err)

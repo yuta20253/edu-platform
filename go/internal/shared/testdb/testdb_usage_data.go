@@ -1,5 +1,7 @@
 package testdb
 
+import "testing"
+
 // アカウント連携で利用データの有無を調べるテーブルのうち、他の機能の定義に無いものの CREATE TABLE 文です。
 // 定義はRails側の db/schema.rb と同じにします（インデックス名・外部キー名もRailsの命名規則による）。
 const (
@@ -45,7 +47,8 @@ const (
 		"`updated_at` datetime(6) NOT NULL," +
 		"PRIMARY KEY (`id`)," +
 		"KEY `index_user_subject_question_stats_on_subject_id` (`subject_id`)," +
-		"UNIQUE KEY `index_user_subject_question_stats_on_user_id_and_subject_id` (`user_id`,`subject_id`)," +
+		"UNIQUE KEY `index_user_subject_question_stats_on_user_id_and_subject_id`" +
+		" (`user_id`,`subject_id`)," +
 		"KEY `index_user_subject_question_stats_on_user_id` (`user_id`)," +
 		"CONSTRAINT `fk_rails_b8f257b25f` FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`id`)," +
 		"CONSTRAINT `fk_rails_ad8b0171ed` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)" +
@@ -94,10 +97,11 @@ const (
 		"PRIMARY KEY (`id`)," +
 		"KEY `index_teacher_school_classes_on_school_class_id` (`school_class_id`)," +
 		"UNIQUE KEY `index_teacher_school_classes_on_school_class_id_homeroom` (`school_class_id`)," +
-		"UNIQUE KEY `index_teacher_school_classes_on_user_id_and_school_class_id` (`user_id`,`school_class_id`)," +
+		"UNIQUE KEY `index_teacher_school_classes_on_user_id_and_school_class_id`" +
+		" (`user_id`,`school_class_id`)," +
 		"KEY `index_teacher_school_classes_on_user_id` (`user_id`)," +
 		"CONSTRAINT `fk_rails_3273aa39fc` FOREIGN KEY (`school_class_id`)" +
-			" REFERENCES `school_classes` (`id`)," +
+		" REFERENCES `school_classes` (`id`)," +
 		"CONSTRAINT `fk_rails_7eed4afd0a` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)" +
 		")" + tableOptions
 	importHistoriesDDL = "CREATE TABLE IF NOT EXISTS `import_histories` (" +
@@ -177,7 +181,7 @@ const (
 		"KEY `index_school_class_requests_on_school_class_id` (`school_class_id`)," +
 		"CONSTRAINT `fk_rails_86afc2a94f` FOREIGN KEY (`grade_id`) REFERENCES `grades` (`id`)," +
 		"CONSTRAINT `fk_rails_409645a479` FOREIGN KEY (`school_class_id`)" +
-			" REFERENCES `school_classes` (`id`)," +
+		" REFERENCES `school_classes` (`id`)," +
 		"CONSTRAINT `fk_rails_11ac10b029` FOREIGN KEY (`applicant_id`) REFERENCES `users` (`id`)," +
 		"CONSTRAINT `fk_rails_92921ec19d` FOREIGN KEY (`approver_id`) REFERENCES `users` (`id`)" +
 		")" + tableOptions
@@ -199,7 +203,7 @@ const (
 		"`created_at` datetime(6) NOT NULL," +
 		"`updated_at` datetime(6) NOT NULL," +
 		"`active_pair_key` varchar(255)" +
-			" GENERATED ALWAYS AS ((case when (`status` in (0,1,2))" +
+		" GENERATED ALWAYS AS ((case when (`status` in (0,1,2))" +
 		" then concat(`student_id`,_utf8mb4'-',`teacher_id`) else NULL end)) STORED," +
 		"PRIMARY KEY (`id`)," +
 		"UNIQUE KEY `index_interview_requests_on_active_pair_key` (`active_pair_key`)," +
@@ -227,14 +231,15 @@ const (
 		"KEY `index_announcement_targets_on_announcement_id` (`announcement_id`)," +
 		"KEY `index_announcement_targets_on_grade_id` (`grade_id`)," +
 		"KEY `index_announcement_targets_on_high_school_id` (`high_school_id`)," +
-		"KEY `index_announcement_targets_on_target_type_and_high_school_id` (`target_type`,`high_school_id`)," +
+		"KEY `index_announcement_targets_on_target_type_and_high_school_id`" +
+		" (`target_type`,`high_school_id`)," +
 		"KEY `index_announcement_targets_on_user_id` (`user_id`)," +
 		"KEY `index_announcement_targets_on_user_role_id` (`user_role_id`)," +
 		"CONSTRAINT `fk_rails_51380429e3` FOREIGN KEY (`announcement_id`)" +
-			" REFERENCES `announcements` (`id`)," +
+		" REFERENCES `announcements` (`id`)," +
 		"CONSTRAINT `fk_rails_edc9169e0c` FOREIGN KEY (`grade_id`) REFERENCES `grades` (`id`)," +
 		"CONSTRAINT `fk_rails_7391663428` FOREIGN KEY (`high_school_id`)" +
-			" REFERENCES `high_schools` (`id`)," +
+		" REFERENCES `high_schools` (`id`)," +
 		"CONSTRAINT `fk_rails_a2fb54027e` FOREIGN KEY (`user_role_id`) REFERENCES `user_roles` (`id`)," +
 		"CONSTRAINT `fk_rails_e7c4dc29ab` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)" +
 		")" + tableOptions
@@ -243,15 +248,18 @@ const (
 // usageDataDefinition は、利用データの確認に使う table の CREATE TABLE 文と、外部キーの参照先のテーブルを返します。
 //
 // 概要:
-// definition が対象のテーブルだと確かめてから呼びます。
+// 定義の無いテーブルは t.Fatalf します。
 //
 // 引数:
-//   - table: 利用データの確認に使うテーブル
+//   - t: 実行中のテスト
+//   - table: テーブル
 //
 // 戻り値:
 //   - string: CREATE TABLE 文
 //   - []Table: 参照先のテーブル
-func usageDataDefinition(table Table) (string, []Table) {
+func usageDataDefinition(t testing.TB, table Table) (string, []Table) {
+	t.Helper()
+
 	switch table {
 	case UserOverallQuestionStats:
 		return userOverallQuestionStatsDDL, []Table{Users}
@@ -275,7 +283,11 @@ func usageDataDefinition(table Table) (string, []Table) {
 		return schoolClassRequestsDDL, []Table{Grades, SchoolClasses, Users}
 	case InterviewRequests:
 		return interviewRequestsDDL, []Table{Users}
-	default:
+	case AnnouncementTargets:
 		return announcementTargetsDDL, []Table{Announcements, Grades, HighSchools, UserRoles, Users}
+	default:
+		t.Fatalf("テーブル%sの定義がありません", table)
+
+		return "", nil
 	}
 }

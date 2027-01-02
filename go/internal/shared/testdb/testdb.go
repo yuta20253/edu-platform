@@ -382,17 +382,8 @@ func definition(t testing.TB, table Table) (string, []Table) {
 		return draftTaskUnitsDDL, []Table{DraftTasks, Units}
 	case StudyLogs:
 		return studyLogsDDL, []Table{Users, Tasks, Units}
-	case UserOverallQuestionStats, Reflections, UserSubjectQuestionStats,
-		UserUnitQuestionStats, TeacherGrades, TeacherSchoolClasses, ImportHistories,
-		Announcements, TeacherNotifications, SchoolClassRequests,
-		InterviewRequests, AnnouncementTargets:
-		return usageDataDefinition(table)
-	case AccountLinkAudits:
-		return accountLinkAuditsDDL, []Table{Users}
 	default:
-		t.Fatalf("テーブル%sの定義がありません", table)
-
-		return "", nil
+		return accountLinkDefinition(t, table)
 	}
 }
 

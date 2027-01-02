@@ -54,7 +54,8 @@ func TestAccountLinkEligibilityPolicy_Judge(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewMergeCandidateAccount() error = %v", err)
 			}
-			target, err := entity.NewTargetAccount(entity.TargetAccountParams{ID: 1, HighSchoolID: tt.targetSchool})
+			target, err := entity.NewTargetAccount(
+				entity.TargetAccountParams{ID: 1, HighSchoolID: tt.targetSchool})
 			if err != nil {
 				t.Fatalf("NewTargetAccount() error = %v", err)
 			}
