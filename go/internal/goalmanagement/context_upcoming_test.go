@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"gorm.io/gorm"
-
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement"
 	"github.com/yuta20253/edu-platform/go/internal/shared/testdb"
 )
@@ -17,7 +15,7 @@ import (
 func TestContext_FindUpcomingGoals(t *testing.T) {
 	t.Run("期限と識別子の昇順でlimit件", assertUpcomingOrder)
 	t.Run("他人と削除済みを含まない", assertUpcomingScope)
-	t.Run("タスクと単元を含み文字列", assertUpcomingTasks)
+	t.Run("タスクを含み文字列", assertUpcomingTasks)
 	t.Run("説明が未設定はnil", assertUpcomingNoDescription)
 	t.Run("DBの失敗", assertUpcomingFailure)
 }
@@ -78,33 +76,16 @@ func assertUpcomingScope(t *testing.T) {
 	}
 }
 
-// insertUnit は、コースと単元を作り、識別子を返します。
-func insertUnit(t *testing.T, tx *gorm.DB) (courseID, unitID uint) {
-	t.Helper()
-
-	subject := testdb.Insert(t, tx, testdb.Subjects,
-		map[string]any{"name": "教科" + testdb.Unique(t)})
-	courseID = testdb.Insert(t, tx, testdb.Courses,
-		map[string]any{"subject_id": subject, "level_number": 2, "level_name": "標準"})
-	unitID = testdb.Insert(t, tx, testdb.Units,
-		map[string]any{"course_id": courseID, "unit_name": "単元"})
-
-	return courseID, unitID
-}
-
 func assertUpcomingTasks(t *testing.T) {
 	c, tx, userID := newContext(t)
 	goalID := insertGoal(t, tx, userID, map[string]any{
 		"description": "説明", "status": 1, "due_date": "2027-01-05",
 	})
-	courseID, unitID := insertUnit(t, tx)
 	taskID := testdb.Insert(t, tx, testdb.Tasks, map[string]any{
 		"user_id": userID, "goal_id": goalID, "title": "タスク", "content": "内容",
 		"priority": 4, "status": 2, "due_date": "2027-01-04",
 		"completed_at": time.Date(2027, 1, 2, 15, 0, 0, 0, time.UTC),
 	})
-	testdb.Insert(t, tx, testdb.TaskUnits,
-		map[string]any{"task_id": taskID, "unit_id": unitID})
 
 	got := findUpcoming(t, c, userID, 5)
 
@@ -116,10 +97,6 @@ func assertUpcomingTasks(t *testing.T) {
 			ID: taskID, UserID: userID, GoalID: &goalID, Title: "タスク", Content: "内容",
 			DueDate: text("2027/01/04"), Priority: "high", Status: "completed",
 			CompletedAt: text("2027/01/03"),
-			Units: []goalmanagement.UnitSummary{{
-				ID: unitID, CourseID: courseID, UnitName: "単元",
-				Course: goalmanagement.CourseSummary{ID: courseID, LevelNumber: 2, LevelName: "標準"},
-			}},
 		}},
 	}}
 	if !reflect.DeepEqual(got, want) {

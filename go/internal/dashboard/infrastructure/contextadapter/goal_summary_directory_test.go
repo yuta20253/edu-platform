@@ -28,7 +28,7 @@ func newGoalDirectory(
 	t.Helper()
 
 	db := testdb.Open(t)
-	testdb.CreateTables(t, db, testdb.TaskUnits)
+	testdb.CreateTables(t, db, testdb.Tasks)
 	tx := testdb.Begin(t, db)
 	suffix := testdb.Unique(t)
 	userID := testdb.Insert(t, tx, testdb.Users, map[string]any{
@@ -48,19 +48,11 @@ func assertConvertGoals(t *testing.T) {
 	})
 	bare := testdb.Insert(t, tx, testdb.Goals,
 		map[string]any{"user_id": userID, "title": "後の目標", "due_date": "2027-02-01"})
-	subject := testdb.Insert(t, tx, testdb.Subjects,
-		map[string]any{"name": "教科" + testdb.Unique(t)})
-	courseID := testdb.Insert(t, tx, testdb.Courses,
-		map[string]any{"subject_id": subject, "level_number": 2, "level_name": "標準"})
-	unitID := testdb.Insert(t, tx, testdb.Units,
-		map[string]any{"course_id": courseID, "unit_name": "単元"})
 	taskID := testdb.Insert(t, tx, testdb.Tasks, map[string]any{
 		"user_id": userID, "goal_id": goalID, "title": "タスク", "content": "内容",
 		"priority": 4, "status": 2, "due_date": "2027-01-04",
 		"completed_at": time.Date(2027, 1, 2, 15, 0, 0, 0, time.UTC),
 	})
-	testdb.Insert(t, tx, testdb.TaskUnits,
-		map[string]any{"task_id": taskID, "unit_id": unitID})
 
 	got, err := directory.FindUpcomingGoals(context.Background(), userID, 5)
 	if err != nil {
@@ -75,10 +67,6 @@ func assertConvertGoals(t *testing.T) {
 			ID: taskID, UserID: userID, GoalID: &goalID, Title: "タスク", Content: "内容",
 			DueDate: text("2027/01/04"), Priority: "high", Status: "completed",
 			CompletedAt: text("2027/01/03"),
-			Units: []application.UnitSummary{{
-				ID: unitID, CourseID: courseID, UnitName: "単元",
-				Course: application.CourseSummary{ID: courseID, LevelNumber: 2, LevelName: "標準"},
-			}},
 		}},
 	}, {
 		ID: bare, Title: "後の目標", Status: "not_started", DueDate: text("2027/02/01"),

@@ -47,36 +47,11 @@ func (f *fakeTaskDirectory) FindTaskStatusesByGoalID(
 	return f.statuses, f.err
 }
 
-// fakeUnitDirectory は、呼び出しを記録して、要求された識別子の単元を返す UnitDirectory です。
-type fakeUnitDirectory struct {
-	err   error
-	calls [][]uint
-}
-
-func (f *fakeUnitDirectory) FindUnitsByIDs(
-	_ context.Context, ids []uint,
-) ([]application.UnitRef, error) {
-	f.calls = append(f.calls, ids)
-	if f.err != nil {
-		return nil, f.err
-	}
-
-	units := make([]application.UnitRef, 0, len(ids))
-	for _, id := range ids {
-		units = append(units, application.UnitRef{
-			ID: id, CourseID: 7, UnitName: "単元", CourseLevelNumber: 2, CourseLevelName: "標準",
-		})
-	}
-
-	return units, nil
-}
-
 type env struct {
 	t      *testing.T
 	db     *gorm.DB
 	router *gin.Engine
 	tasks  *fakeTaskDirectory
-	units  *fakeUnitDirectory
 	userID uint
 }
 
@@ -114,8 +89,8 @@ func newRouter(h *handler.GoalHandler, operator *uint) *gin.Engine {
 func newEnvOn(t *testing.T, db *gorm.DB) *env {
 	t.Helper()
 
-	e := &env{t: t, db: db, tasks: &fakeTaskDirectory{}, units: &fakeUnitDirectory{}}
-	h := handler.NewGoalHandler(db, application.NewGoalStore(db), e.tasks, e.units)
+	e := &env{t: t, db: db, tasks: &fakeTaskDirectory{}}
+	h := handler.NewGoalHandler(db, application.NewGoalStore(db), e.tasks)
 	e.router = newRouter(h, &e.userID)
 
 	return e
@@ -165,7 +140,7 @@ func (e *env) task(goalID uint, extra map[string]any) uint {
 }
 
 // unit は、単元を1件作ってタスクに紐づけます。
-func (e *env) unit(taskID uint) uint {
+func (e *env) unit(taskID uint) {
 	e.t.Helper()
 
 	subject := testdb.Insert(e.t, e.db, testdb.Subjects,
@@ -175,8 +150,6 @@ func (e *env) unit(taskID uint) uint {
 	unit := testdb.Insert(e.t, e.db, testdb.Units,
 		map[string]any{"course_id": course, "unit_name": "単元"})
 	testdb.Insert(e.t, e.db, testdb.TaskUnits, map[string]any{"task_id": taskID, "unit_id": unit})
-
-	return unit
 }
 
 func (e *env) request(method, path, body string) *httptest.ResponseRecorder {
@@ -244,17 +217,6 @@ func decode[T any](t *testing.T, w *httptest.ResponseRecorder) T {
 	return v
 }
 
-type unitBody struct {
-	ID       uint   `json:"id"`
-	CourseID uint   `json:"course_id"`
-	UnitName string `json:"unit_name"`
-	Course   struct {
-		ID          uint   `json:"id"`
-		LevelNumber int    `json:"level_number"`
-		LevelName   string `json:"level_name"`
-	} `json:"course"`
-}
-
 type goalBody struct {
 	ID          uint    `json:"id"`
 	Title       string  `json:"title"`
@@ -262,11 +224,10 @@ type goalBody struct {
 	Status      string  `json:"status"`
 	DueDate     *string `json:"due_date"`
 	Tasks       []struct {
-		ID          uint       `json:"id"`
-		Priority    string     `json:"priority"`
-		Status      string     `json:"status"`
-		CompletedAt *string    `json:"completed_at"`
-		Units       []unitBody `json:"units"`
+		ID          uint    `json:"id"`
+		Priority    string  `json:"priority"`
+		Status      string  `json:"status"`
+		CompletedAt *string `json:"completed_at"`
 	} `json:"tasks"`
 }
 
@@ -309,7 +270,6 @@ func TestGoalHandler_ListGoals(t *testing.T) {
 	t.Run("不正なpageは1ページ目", assertListInvalidPage)
 	t.Run("0件は空配列", assertListEmpty)
 	t.Run("0件はtotal_pagesが0", assertListEmptyTotalPages)
-	t.Run("単元の取得は1回", assertListUnitsOnce)
 }
 
 func assertListReturnsGoalsAndMeta(t *testing.T) {
@@ -404,35 +364,6 @@ func assertListEmptyTotalPages(t *testing.T) {
 	}
 }
 
-func assertListUnitsOnce(t *testing.T) {
-	e := newEnv(t)
-	var want []uint
-	for range 3 {
-		goalID := e.goal(e.userID, nil)
-		for range 2 {
-			want = append(want, e.unit(e.task(goalID, nil)))
-		}
-	}
-
-	body := e.list("")
-
-	if len(e.units.calls) != 1 {
-		t.Fatalf("単元の取得 = %d回, want 1", len(e.units.calls))
-	}
-	called := slices.Clone(e.units.calls[0])
-	slices.Sort(called)
-	if !slices.Equal(called, want) {
-		t.Errorf("取得した識別子 = %v, want %v", called, want)
-	}
-	for _, g := range body.Goals {
-		for _, task := range g.Tasks {
-			if len(task.Units) != 1 {
-				t.Errorf("タスク%dの単元 = %+v", task.ID, task.Units)
-			}
-		}
-	}
-}
-
 func TestGoalHandler_ShowGoal(t *testing.T) {
 	t.Run("目標とタスクを返す", assertShowReturnsGoal)
 	t.Run("見つからないと404", assertShowNotFound)
@@ -445,7 +376,7 @@ func assertShowReturnsGoal(t *testing.T) {
 	taskID := e.task(goalID, map[string]any{
 		"status": 2, "completed_at": time.Date(2026, 12, 31, 15, 0, 0, 0, time.UTC),
 	})
-	unitID := e.unit(taskID)
+	e.unit(taskID)
 
 	w := e.request(http.MethodGet, goalPath(goalID), "")
 
@@ -459,10 +390,8 @@ func assertShowReturnsGoal(t *testing.T) {
 		task.CompletedAt == nil || *task.CompletedAt != "2027/01/01" {
 		t.Errorf("task = %+v", task)
 	}
-	wantUnit := fmt.Sprintf(`"units":[{"id":%d,"course_id":7,"unit_name":"単元",`+
-		`"course":{"id":7,"level_number":2,"level_name":"標準"}}]`, unitID)
-	if !strings.Contains(w.Body.String(), wantUnit) || len(e.units.calls) != 1 {
-		t.Errorf("body = %s, 単元の取得 = %d回", w.Body.String(), len(e.units.calls))
+	if strings.Contains(w.Body.String(), `"units"`) {
+		t.Errorf("body = %s, want units を含まない", w.Body.String())
 	}
 }
 
@@ -862,17 +791,6 @@ func TestGoalHandler_InternalErrors(t *testing.T) {
 	const internal = `{"errors":["internal server error"]}`
 	failure := errors.New("失敗")
 
-	t.Run("単元の取得の失敗", func(t *testing.T) {
-		e := newEnv(t)
-		goalID := e.goal(e.userID, nil)
-		e.units.err = failure
-
-		for _, path := range []string{goalsPath, goalPath(goalID)} {
-			requireResponse(t, e.request(http.MethodGet, path, ""),
-				http.StatusInternalServerError, internal)
-		}
-	})
-
 	t.Run("タスクの状態の取得の失敗", func(t *testing.T) {
 		e := newEnv(t)
 		goalID := e.goal(e.userID, nil)
@@ -924,7 +842,7 @@ func (e *env) deleteError(ctx context.Context, id uint) error {
 			got = last.Err
 		}
 	})
-	h := handler.NewGoalHandler(e.db, application.NewGoalStore(e.db), e.tasks, e.units)
+	h := handler.NewGoalHandler(e.db, application.NewGoalStore(e.db), e.tasks)
 	router.DELETE(goalsPath+"/:id", h.DeleteGoal)
 	req := httptest.NewRequestWithContext(ctx, http.MethodDelete, goalPath(id), nil)
 	router.ServeHTTP(httptest.NewRecorder(), req)

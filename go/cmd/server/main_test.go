@@ -1256,8 +1256,8 @@ func (s goalServer) createGoal(t *testing.T) (path string, id uint) {
 	return fmt.Sprintf("%s/%d", studentGoalsPath, id), id
 }
 
-// addTask は、目標に status のタスクを1件と、その単元を用意して、単元の識別子を返します。
-func (s goalServer) addTask(t *testing.T, goalID uint, status int) uint {
+// addTask は、目標に status のタスクを1件と、その単元を用意します。
+func (s goalServer) addTask(t *testing.T, goalID uint, status int) {
 	t.Helper()
 
 	task := testdb.Insert(t, s.tx, testdb.Tasks, map[string]any{
@@ -1271,8 +1271,18 @@ func (s goalServer) addTask(t *testing.T, goalID uint, status int) uint {
 	unit := testdb.Insert(t, s.tx, testdb.Units,
 		map[string]any{"course_id": course, "unit_name": "方程式"})
 	testdb.Insert(t, s.tx, testdb.TaskUnits, map[string]any{"task_id": task, "unit_id": unit})
+}
 
-	return unit
+// requireNoUnits は、GET の応答が200で、タスクを含み、units を含まないことを確かめます。
+func (s goalServer) requireNoUnits(t *testing.T, path string) {
+	t.Helper()
+
+	w := s.request(http.MethodGet, path, "", s.token)
+	requireCode(t, w, http.StatusOK)
+	body := w.Body.String()
+	if !strings.Contains(body, `"title":"タスク"`) || strings.Contains(body, `"units"`) {
+		t.Errorf("GET %s: body = %s, want units を含まないタスク", path, body)
+	}
 }
 
 // requireBody は、GET の応答が200で、本文が parts をすべて含むことを確かめます。
@@ -1319,8 +1329,9 @@ func assertGoalLifecycle(t *testing.T) {
 	})
 	s.requireBody(t, path, `"title":"変更後"`, `"description":null`, `"due_date":"2027/01/02"`)
 
-	unit := s.addTask(t, id, 0)
-	s.requireBody(t, path, fmt.Sprintf(`"units":[{"id":%d,`, unit), `"unit_name":"方程式"`)
+	s.addTask(t, id, 0)
+	s.requireNoUnits(t, path)
+	s.requireNoUnits(t, studentGoalsPath)
 
 	s.expect(t, s.token, []expectation{
 		{http.MethodDelete, path, "", http.StatusNoContent},
@@ -1425,7 +1436,7 @@ func assertTaskLifecycle(t *testing.T) {
 	s.requireBody(t, studentTasksPath, `"unit_name":"方程式"`, `"total_count":1`)
 	s.requireBody(t, s.taskPath, `"title":"タスク"`, `"due_date":"2026/12/20"`,
 		`"subject_name":"教科`, `"started":false`)
-	s.requireBody(t, s.goalPath, `"unit_name":"方程式"`)
+	s.requireNoUnits(t, s.goalPath)
 
 	s.expect(t, s.token, []expectation{
 		{http.MethodPatch, s.taskPath, `{"task":{"title":"変更後","content":"内容",` +

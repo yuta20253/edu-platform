@@ -42,7 +42,7 @@ func (f fakeAnswers) FindTodayAnswerCount(context.Context, uint) (int, error) {
 
 func TestDashboardHandler_ShowDashboard(t *testing.T) {
 	t.Run("2キーで200", assertTwoKeys)
-	t.Run("タスクと単元を返す", assertTasksAndUnits)
+	t.Run("タスクを返す", assertTasks)
 	t.Run("目標0件は空配列", assertEmptyGoals)
 	t.Run("件数の失敗は0で200", assertCountFailure)
 	t.Run("目標の失敗は500", assertGoalsFailure)
@@ -101,7 +101,7 @@ func assertTwoKeys(t *testing.T) {
 			`"status":"not_started","due_date":null,"tasks":[]}],"today_answer_count":3}`)
 }
 
-func assertTasksAndUnits(t *testing.T) {
+func assertTasks(t *testing.T) {
 	text := func(s string) *string { return &s }
 	goalID := uint(1)
 	goals := fakeGoals{goals: []application.GoalSummary{{
@@ -110,25 +110,20 @@ func assertTasksAndUnits(t *testing.T) {
 			ID: 3, UserID: 7, GoalID: &goalID, Title: "タスク", Content: "内容",
 			DueDate: text("2027/01/04"), Priority: "high", Status: "completed",
 			CompletedAt: text("2027/01/03"),
-			Units: []application.UnitSummary{{
-				ID: 10, CourseID: 20, UnitName: "方程式",
-				Course: application.CourseSummary{ID: 20, LevelNumber: 2, LevelName: "標準"},
-			}},
 		}, {ID: 4, UserID: 7, Title: "空のタスク", Priority: "low", Status: "not_started"}},
 	}}}
 
 	w := get(t, goals, fakeAnswers{}, student(), dashboardPath)
 
-	// 単元に started は含めない
+	// タスクに units は含めない
 	requireResponse(t, w, http.StatusOK,
 		`{"goals":[{"id":1,"title":"目標","description":null,"status":"in_progress",`+
 			`"due_date":null,"tasks":[{"id":3,"user_id":7,"goal_id":1,"title":"タスク",`+
 			`"content":"内容","due_date":"2027/01/04","priority":"high","status":"completed",`+
-			`"completed_at":"2027/01/03","units":[{"id":10,"course_id":20,"unit_name":"方程式",`+
-			`"course":{"id":20,"level_number":2,"level_name":"標準"}}]},`+
+			`"completed_at":"2027/01/03"},`+
 			`{"id":4,"user_id":7,"goal_id":null,"title":"空のタスク","content":"",`+
-			`"due_date":null,"priority":"low","status":"not_started","completed_at":null,`+
-			`"units":[]}]}],"today_answer_count":0}`)
+			`"due_date":null,"priority":"low","status":"not_started","completed_at":null}]}],`+
+			`"today_answer_count":0}`)
 }
 
 func assertEmptyGoals(t *testing.T) {

@@ -29,7 +29,7 @@ func TestRegisterRoutes(t *testing.T) {
 	presentation.RegisterRoutes(router.Group("/api/v1"),
 		rejectUnless("X-Auth", http.StatusUnauthorized),
 		rejectUnless("X-Student", http.StatusForbidden),
-		handler.NewGoalHandler(nil, nil, nil, nil))
+		handler.NewGoalHandler(nil, nil, nil))
 
 	want := []string{
 		"DELETE /api/v1/student/goals/:id",

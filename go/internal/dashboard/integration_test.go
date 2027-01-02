@@ -158,13 +158,8 @@ func (s server) token(role string) string { return fmt.Sprintf("%s:%d", role, s.
 
 type dashboardBody struct {
 	Goals []struct {
-		ID    uint `json:"id"`
-		Tasks []struct {
-			ID    uint `json:"id"`
-			Units []struct {
-				ID uint `json:"id"`
-			} `json:"units"`
-		} `json:"tasks"`
+		ID    uint             `json:"id"`
+		Tasks []map[string]any `json:"tasks"`
 	} `json:"goals"`
 	TodayAnswerCount int `json:"today_answer_count"`
 }
@@ -254,9 +249,11 @@ func assertFetchesTogether(t *testing.T) {
 		t.Fatalf("dashboard = %+v", got)
 	}
 	tasks := got.Goals[0].Tasks
-	if len(tasks) != 1 || tasks[0].ID != created.id ||
-		len(tasks[0].Units) != 1 || tasks[0].Units[0].ID != created.unitID {
-		t.Errorf("tasks = %+v", tasks)
+	if len(tasks) != 1 || tasks[0]["id"] != float64(created.id) {
+		t.Fatalf("tasks = %+v", tasks)
+	}
+	if _, ok := tasks[0]["units"]; ok {
+		t.Errorf("tasks = %+v, want units を含まない", tasks)
 	}
 }
 
