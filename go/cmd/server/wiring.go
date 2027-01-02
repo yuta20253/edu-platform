@@ -11,6 +11,7 @@ import (
 
 	"github.com/yuta20253/edu-platform/go/internal/authentication"
 	"github.com/yuta20253/edu-platform/go/internal/curriculum"
+	"github.com/yuta20253/edu-platform/go/internal/dashboard"
 	"github.com/yuta20253/edu-platform/go/internal/drafttask"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement"
 	"github.com/yuta20253/edu-platform/go/internal/masterdata"
@@ -43,6 +44,7 @@ type app struct {
 	draftTaskCtx         *drafttask.Context
 	questionAnsweringCtx *questionanswering.Context
 	studyLogCtx          *studylog.Context
+	dashboardCtx         *dashboard.Context
 }
 
 // assemble は、各 Context を組み立てます。
@@ -117,6 +119,7 @@ func assemble(
 		draftTaskCtx:         drafttask.NewContext(db, goalManagementCtx, curriculumCtx),
 		questionAnsweringCtx: questionAnsweringCtx,
 		studyLogCtx:          studylog.NewContext(db, taskManagementCtx),
+		dashboardCtx:         dashboard.NewContext(logger, goalManagementCtx, questionAnsweringCtx),
 	}, nil
 }
 
