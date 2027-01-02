@@ -57,14 +57,15 @@ func assertReturnsCount(t *testing.T) {
 	key := fmt.Sprintf("student:today_answer_count:%d:2027-01-03", userID)
 	t.Cleanup(func() {
 		// t.Context() は後片付けの時点で取り消されている
-		if err := errors.Join(
+		cleanupErr := errors.Join(
 			client.Del(context.Background(), key).Err(), client.Close(),
-		); err != nil {
-			t.Errorf("後片付けに失敗しました: %v", err)
+		)
+		if cleanupErr != nil {
+			t.Errorf("後片付けに失敗しました: %v", cleanupErr)
 		}
 	})
-	if err := client.Set(context.Background(), key, 4, time.Minute).Err(); err != nil {
-		t.Fatalf("Set() error = %v", err)
+	if setErr := client.Set(context.Background(), key, 4, time.Minute).Err(); setErr != nil {
+		t.Fatalf("Set() error = %v", setErr)
 	}
 	directory := contextadapter.NewTodayAnswerCountDirectory(newAnswers(client))
 
