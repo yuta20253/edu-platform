@@ -303,6 +303,33 @@ func assertListTaskQueryOnce(t *testing.T) {
 	}
 }
 
+func TestGoalStore_FindByUserIDOrderByDueDate(t *testing.T) {
+	t.Run("期限とidの昇順でクエリは1回ずつ", assertEarliestQueries)
+}
+
+// 識別子順の指定を外しても同じ順で返りうるため、発行した SQL で並びの指定を確かめます。
+func assertEarliestQueries(t *testing.T) {
+	tx := setupTx(t)
+	userID := insertStudent(t, tx)
+	for range 3 {
+		goalID := insertGoalRow(t, tx, userID, nil)
+		insertTaskRow(t, tx, userID, goalID, nil)
+	}
+	recorded, sqls := recordSQL(tx)
+
+	_, err := application.NewGoalStore(recorded).FindByUserIDOrderByDueDate(t.Context(), userID, 5)
+	if err != nil {
+		t.Fatalf("FindByUserIDOrderByDueDate() error = %v", err)
+	}
+
+	if n := countContaining(*sqls, "ORDER BY due_date, id LIMIT 5"); n != 1 {
+		t.Errorf("並びを指定した目標のクエリ = %d回, want 1（%q）", n, *sqls)
+	}
+	if n := countContaining(*sqls, "FROM `tasks`"); n != 1 {
+		t.Errorf("tasks のクエリ = %d回, want 1（%q）", n, *sqls)
+	}
+}
+
 func TestGoalStore_FindByIDAndUserID(t *testing.T) {
 	t.Run("本人の目標とタスク", assertFindOwnGoalWithTasks)
 
