@@ -2,17 +2,9 @@
 package response
 
 import (
-	"time"
-
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/application"
 	"github.com/yuta20253/edu-platform/go/internal/shared/pagination"
 )
-
-// dateLayout は、レスポンスの日付の書式です。
-const dateLayout = "2006/01/02"
-
-// japanStandardTime は、完了日時を日付にするときのタイムゾーンです。
-var japanStandardTime = time.FixedZone("Asia/Tokyo", 9*60*60)
 
 // GoalResponse は、目標と紐づくタスクです。
 type GoalResponse struct {
@@ -64,10 +56,10 @@ type GoalListResponse struct {
 func NewGoalListResponse(
 	goals []application.GoalWithTasks, units []application.UnitRef, meta pagination.Meta,
 ) GoalListResponse {
-	byID := unitsByID(units)
-	items := make([]GoalResponse, 0, len(goals))
-	for _, g := range goals {
-		items = append(items, newGoalResponse(g, byID))
+	summaries := application.NewGoalSummaries(goals, units)
+	items := make([]GoalResponse, 0, len(summaries))
+	for _, g := range summaries {
+		items = append(items, newGoalResponse(g))
 	}
 
 	return GoalListResponse{Goals: items, Meta: meta}
@@ -78,76 +70,37 @@ func NewGoalListResponse(
 func NewGoalResponse(
 	goal application.GoalWithTasks, units []application.UnitRef,
 ) GoalResponse {
-	return newGoalResponse(goal, unitsByID(units))
+	summaries := application.NewGoalSummaries([]application.GoalWithTasks{goal}, units)
+
+	return newGoalResponse(summaries[0])
 }
 
-func unitsByID(units []application.UnitRef) map[uint]application.UnitRef {
-	byID := make(map[uint]application.UnitRef, len(units))
-	for _, u := range units {
-		byID[u.ID] = u
-	}
-
-	return byID
-}
-
-func newGoalResponse(
-	goal application.GoalWithTasks, units map[uint]application.UnitRef,
-) GoalResponse {
-	g := goal.Goal
-	tasks := make([]TaskRefResponse, 0, len(goal.Tasks))
-	for _, t := range goal.Tasks {
-		tasks = append(tasks, newTaskRefResponse(t, units))
+func newGoalResponse(g application.GoalSummary) GoalResponse {
+	tasks := make([]TaskRefResponse, 0, len(g.Tasks))
+	for _, t := range g.Tasks {
+		tasks = append(tasks, newTaskRefResponse(t))
 	}
 
 	return GoalResponse{
 		ID: g.ID, Title: g.Title, Description: g.Description,
-		Status: g.Status.String(), DueDate: formatDate(g.DueDate.Ptr()), Tasks: tasks,
+		Status: g.Status, DueDate: g.DueDate, Tasks: tasks,
 	}
 }
 
-func newTaskRefResponse(
-	t application.TaskRef, units map[uint]application.UnitRef,
-) TaskRefResponse {
-	refs := make([]UnitRefResponse, 0, len(t.UnitIDs))
-	for _, id := range t.UnitIDs {
-		u, ok := units[id]
-		if !ok {
-			continue
-		}
-		refs = append(refs, UnitRefResponse{
+func newTaskRefResponse(t application.TaskSummary) TaskRefResponse {
+	units := make([]UnitRefResponse, 0, len(t.Units))
+	for _, u := range t.Units {
+		units = append(units, UnitRefResponse{
 			ID: u.ID, CourseID: u.CourseID, UnitName: u.UnitName,
 			Course: UnitCourseResponse{
-				ID: u.CourseID, LevelNumber: u.CourseLevelNumber, LevelName: u.CourseLevelName,
+				ID: u.Course.ID, LevelNumber: u.Course.LevelNumber, LevelName: u.Course.LevelName,
 			},
 		})
 	}
 
-	var completedAt *time.Time
-	if t.CompletedAt != nil {
-		local := t.CompletedAt.In(japanStandardTime)
-		completedAt = &local
-	}
-
 	return TaskRefResponse{
 		ID: t.ID, UserID: t.UserID, GoalID: t.GoalID, Title: t.Title, Content: t.Content,
-		DueDate: formatDate(t.DueDate), Priority: t.Priority.String(), Status: t.Status.String(),
-		CompletedAt: formatDate(completedAt), Units: refs,
+		DueDate: t.DueDate, Priority: t.Priority, Status: t.Status,
+		CompletedAt: t.CompletedAt, Units: units,
 	}
-}
-
-// formatDate は、t の日付を返します。
-//
-// 引数:
-//   - t: 日時
-//
-// 戻り値:
-//   - *string: 日付の文字列。t が nil の場合は nil
-func formatDate(t *time.Time) *string {
-	if t == nil {
-		return nil
-	}
-
-	s := t.Format(dateLayout)
-
-	return &s
 }
