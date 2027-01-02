@@ -12,13 +12,13 @@ func uintPtr(v uint) *uint { return &v }
 
 func TestAccountLinkEligibilityPolicy_Judge(t *testing.T) {
 	tests := []struct {
-		name                  string
-		passwordResetRequired bool
-		candidateSchool       *uint
-		targetSchool          *uint
-		hasUsageData          bool
-		wantAlreadyUsed       bool
-		wantDifferentSchool   bool
+		name                     string
+		passwordResetRequired    bool
+		candidateSchool          *uint
+		targetSchool             *uint
+		hasUsageData             bool
+		wantAlreadyUsed          bool
+		wantHighSchoolMismatched bool
 	}{
 		{
 			name: "違反なし", passwordResetRequired: true,
@@ -30,15 +30,15 @@ func TestAccountLinkEligibilityPolicy_Judge(t *testing.T) {
 		},
 		{
 			name: "所属高校が違う", passwordResetRequired: true,
-			candidateSchool: uintPtr(1), targetSchool: uintPtr(2), wantDifferentSchool: true,
+			candidateSchool: uintPtr(1), targetSchool: uintPtr(2), wantHighSchoolMismatched: true,
 		},
 		{
 			name: "統合元だけ高校が未設定", passwordResetRequired: true,
-			targetSchool: uintPtr(1), wantDifferentSchool: true,
+			targetSchool: uintPtr(1), wantHighSchoolMismatched: true,
 		},
 		{
 			name: "統合先だけ高校が未設定", passwordResetRequired: true,
-			candidateSchool: uintPtr(1), wantDifferentSchool: true,
+			candidateSchool: uintPtr(1), wantHighSchoolMismatched: true,
 		},
 		{name: "両方の高校が未設定は一致", passwordResetRequired: true},
 		{
@@ -63,7 +63,7 @@ func TestAccountLinkEligibilityPolicy_Judge(t *testing.T) {
 			got := service.AccountLinkEligibilityPolicy{}.Judge(candidate, target, tt.hasUsageData)
 
 			want := valueobject.NewAccountLinkEligibility(
-				tt.wantAlreadyUsed, tt.wantDifferentSchool, tt.hasUsageData)
+				tt.wantAlreadyUsed, tt.wantHighSchoolMismatched, tt.hasUsageData)
 			if got != want {
 				t.Errorf("Judge() = %+v, want %+v", got, want)
 			}

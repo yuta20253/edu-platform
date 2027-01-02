@@ -45,7 +45,8 @@ func NewAccountRepository(db *gorm.DB) repository.AccountRepository {
 // エラー:
 //   - domainerrors.ErrMergeCandidateNotFound: 該当するアカウントが無い
 func (r *accountRepository) FindMergeCandidateByStudentNumber(
-	ctx context.Context, studentNumber valueobject.StudentNumber,
+	ctx context.Context,
+	studentNumber valueobject.StudentNumber,
 ) (*entity.MergeCandidateAccount, error) {
 	var m UserModel
 	err := gormtx.DBFromContext(ctx, r.db).
@@ -71,7 +72,8 @@ func (r *accountRepository) FindMergeCandidateByStudentNumber(
 //   - *entity.TargetAccount: 統合先のアカウント
 //   - error: 失敗の内容
 func (r *accountRepository) FindTargetAccountByID(
-	ctx context.Context, userID uint,
+	ctx context.Context,
+	userID uint,
 ) (*entity.TargetAccount, error) {
 	var m UserModel
 	if err := gormtx.DBFromContext(ctx, r.db).Where("id = ?", userID).Take(&m).Error; err != nil {
@@ -94,7 +96,8 @@ func (r *accountRepository) FindTargetAccountByID(
 // 戻り値:
 //   - error: 失敗の内容
 func (r *accountRepository) UpdateRegistration(
-	ctx context.Context, target *entity.TargetAccount,
+	ctx context.Context,
+	target *entity.TargetAccount,
 ) error {
 	m := fromTargetAccountEntity(target)
 	err := gormtx.DBFromContext(ctx, r.db).
@@ -130,7 +133,8 @@ func (r *accountRepository) UpdateRegistration(
 // 戻り値:
 //   - error: 失敗の内容
 func (r *accountRepository) MarkMerged(
-	ctx context.Context, candidate *entity.MergeCandidateAccount,
+	ctx context.Context,
+	candidate *entity.MergeCandidateAccount,
 ) error {
 	err := gormtx.DBFromContext(ctx, r.db).
 		Model(&UserModel{}).

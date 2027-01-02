@@ -2,19 +2,21 @@ package valueobject
 
 // AccountLinkEligibility は、統合の適格性の条件ごとの違反の有無です。
 type AccountLinkEligibility struct {
-	alreadyUsed     bool
-	differentSchool bool
-	hasUsageData    bool
+	alreadyUsed          bool
+	highSchoolMismatched bool
+	hasUsageData         bool
 }
 
 // NewAccountLinkEligibility は AccountLinkEligibility を返します。
 func NewAccountLinkEligibility(
-	alreadyUsed, differentSchool, hasUsageData bool,
+	alreadyUsed bool,
+	highSchoolMismatched bool,
+	hasUsageData bool,
 ) AccountLinkEligibility {
 	return AccountLinkEligibility{
-		alreadyUsed:     alreadyUsed,
-		differentSchool: differentSchool,
-		hasUsageData:    hasUsageData,
+		alreadyUsed:          alreadyUsed,
+		highSchoolMismatched: highSchoolMismatched,
+		hasUsageData:         hasUsageData,
 	}
 }
 
@@ -23,7 +25,7 @@ func NewAccountLinkEligibility(
 // 戻り値:
 //   - bool: どの条件にも違反していなければ真
 func (e AccountLinkEligibility) IsEligible() bool {
-	return !e.alreadyUsed && !e.differentSchool && !e.hasUsageData
+	return !e.alreadyUsed && !e.highSchoolMismatched && !e.hasUsageData
 }
 
 // IsAlreadyUsed は、統合元が利用開始済みかを返します。
@@ -34,12 +36,12 @@ func (e AccountLinkEligibility) IsAlreadyUsed() bool {
 	return e.alreadyUsed
 }
 
-// IsDifferentSchool は、所属高校が異なるかを返します。
+// IsHighSchoolMismatched は、所属高校が異なるかを返します。
 //
 // 戻り値:
 //   - bool: 異なれば真
-func (e AccountLinkEligibility) IsDifferentSchool() bool {
-	return e.differentSchool
+func (e AccountLinkEligibility) IsHighSchoolMismatched() bool {
+	return e.highSchoolMismatched
 }
 
 // HasUsageData は、統合元に利用データがあるかを返します。
