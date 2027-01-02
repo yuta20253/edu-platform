@@ -2,7 +2,6 @@
 package handler
 
 import (
-	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -12,15 +11,6 @@ import (
 	"github.com/yuta20253/edu-platform/go/internal/shared/apperror"
 	"github.com/yuta20253/edu-platform/go/internal/shared/currentuser"
 )
-
-// unauthenticatedError は、current user が無いことを表す401のエラーです。
-type unauthenticatedError struct{}
-
-func (unauthenticatedError) Error() string { return "ログインしてください" }
-
-func (unauthenticatedError) StatusCode() int { return http.StatusUnauthorized }
-
-func (unauthenticatedError) LogLevel() slog.Level { return slog.LevelInfo }
 
 // DashboardHandler は、生徒のダッシュボードのHandlerです。
 type DashboardHandler struct {
@@ -47,7 +37,7 @@ func (h *DashboardHandler) ShowDashboard(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, ok := currentuser.FromContext(ctx)
 	if !ok {
-		_ = c.Error(unauthenticatedError{})
+		_ = c.Error(errUnauthenticated{})
 
 		return
 	}
