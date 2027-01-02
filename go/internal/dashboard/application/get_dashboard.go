@@ -9,6 +9,12 @@ import (
 // earliestGoalLimit は、ダッシュボードに表示する目標の件数の上限です。
 const earliestGoalLimit = 5
 
+// DashboardData は、ダッシュボードに表示する情報です。
+type DashboardData struct {
+	Goals            []GoalSummary
+	TodayAnswerCount int
+}
+
 // Service は、ダッシュボードの手続きを持ちます。
 type Service struct {
 	goals   GoalSummaryDirectory

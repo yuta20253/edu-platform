@@ -26,12 +26,6 @@ type TaskSummary struct {
 	CompletedAt *string
 }
 
-// DashboardData は、ダッシュボードに表示する情報です。
-type DashboardData struct {
-	Goals            []GoalSummary
-	TodayAnswerCount int
-}
-
 // GoalSummaryDirectory は、目標を管理する Context への参照です。
 type GoalSummaryDirectory interface {
 	// FindGoalsByEarliestDueDate は、利用者の目標を期限の早い順に limit 件まで返します。
