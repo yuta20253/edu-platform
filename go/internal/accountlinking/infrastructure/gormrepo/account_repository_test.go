@@ -288,8 +288,9 @@ func TestAccountRepository_UpdateRegistration_生徒番号の重複(t *testing.T
 	if err != nil {
 		t.Fatalf("FindTargetAccountByID() error = %v", err)
 	}
-	if err := target.ApplyMergedRegistration(f.candidateEntity(t, holderID, number, nil)); err != nil {
-		t.Fatalf("ApplyMergedRegistration() error = %v", err)
+	applyErr := target.ApplyMergedRegistration(f.candidateEntity(t, holderID, number, nil))
+	if applyErr != nil {
+		t.Fatalf("ApplyMergedRegistration() error = %v", applyErr)
 	}
 
 	err = repo.UpdateRegistration(ctx, target)
