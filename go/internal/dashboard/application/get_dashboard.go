@@ -18,7 +18,9 @@ type Service struct {
 
 // NewService は Service を返します。
 func NewService(
-	goals GoalSummaryDirectory, answers TodayAnswerCountDirectory, logger *slog.Logger,
+	goals GoalSummaryDirectory,
+	answers TodayAnswerCountDirectory,
+	logger *slog.Logger,
 ) *Service {
 	return &Service{goals: goals, answers: answers, logger: logger}
 }
