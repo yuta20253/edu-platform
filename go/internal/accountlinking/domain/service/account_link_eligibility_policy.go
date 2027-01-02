@@ -28,20 +28,20 @@ func (p AccountLinkEligibilityPolicy) Judge(
 ) valueobject.AccountLinkEligibility {
 	return valueobject.NewAccountLinkEligibility(
 		!candidate.IsUnused(),
-		!sameID(candidate.HighSchoolID(), target.HighSchoolID()),
+		!sameHighSchool(candidate.HighSchoolID(), target.HighSchoolID()),
 		hasUsageData,
 	)
 }
 
-// sameID は、2つの識別子が同じかを返します。両方 nil は同じとします。
+// sameHighSchool は、統合元と統合先の所属高校の識別子が同じかを返します。両方 nil は同じとします。
 //
 // 引数:
-//   - a: 識別子
-//   - b: 識別子
+//   - a: 統合元の所属高校の識別子。未設定なら nil
+//   - b: 統合先の所属高校の識別子。未設定なら nil
 //
 // 戻り値:
 //   - bool: 同じなら真
-func sameID(a, b *uint) bool {
+func sameHighSchool(a, b *uint) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
