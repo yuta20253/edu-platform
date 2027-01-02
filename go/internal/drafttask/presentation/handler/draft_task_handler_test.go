@@ -62,7 +62,7 @@ func newRouter(h *handler.DraftTaskHandler, operator *uint) *gin.Engine {
 func newHandler(db *gorm.DB, units application.UnitDirectory) *handler.DraftTaskHandler {
 	return handler.NewDraftTaskHandler(
 		db, application.NewDraftTaskStore(db), application.NewDraftTaskUnitStore(db),
-		contextadapter.NewGoalDirectory(goalmanagement.NewContext(db, nil, nil)), units,
+		contextadapter.NewGoalDirectory(goalmanagement.NewContext(db, nil)), units,
 	)
 }
 

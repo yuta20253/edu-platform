@@ -2,6 +2,7 @@ package response_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,17 +52,17 @@ func TestNewGoalResponse(t *testing.T) {
 			DueDate: &due, CompletedAt: &done,
 		}
 
-		requireJSON(t, response.NewGoalResponse(goalWithTasks(t, task), nil),
+		requireJSON(t, response.NewGoalResponse(goalWithTasks(t, task)),
 			`{"id":1,"title":"目標","description":"説明","status":"in_progress",`+
 				`"due_date":"2026/12/27","tasks":[{"id":3,"user_id":2,"goal_id":1,"title":"タスク",`+
 				`"content":"内容","due_date":"2026/01/05","priority":"high","status":"completed",`+
-				`"completed_at":"2026/01/04","units":[]}]}`)
+				`"completed_at":"2026/01/04"}]}`)
 	})
 
 	t.Run("未設定の項目はnullで空の一覧は配列", func(t *testing.T) {
 		goal := application.GoalWithTasks{Goal: &application.Goal{ID: 1, Title: "目標"}}
 
-		requireJSON(t, response.NewGoalResponse(goal, nil),
+		requireJSON(t, response.NewGoalResponse(goal),
 			`{"id":1,"title":"目標","description":null,"status":"not_started",`+
 				`"due_date":null,"tasks":[]}`)
 	})
@@ -76,7 +77,7 @@ func TestNewGoalResponse(t *testing.T) {
 		} {
 			task := application.TaskRef{ID: 3, CompletedAt: &tt.utc}
 
-			got := response.NewGoalResponse(goalWithTasks(t, task), nil).Tasks[0].CompletedAt
+			got := response.NewGoalResponse(goalWithTasks(t, task)).Tasks[0].CompletedAt
 
 			if got == nil || *got != tt.want {
 				t.Errorf("completed_at(%v) = %v, want %s", tt.utc, got, tt.want)
@@ -84,33 +85,36 @@ func TestNewGoalResponse(t *testing.T) {
 		}
 	})
 
-	t.Run("単元を詰める", func(t *testing.T) {
-		units := []application.UnitRef{
-			{ID: 10, CourseID: 20, UnitName: "方程式", CourseLevelNumber: 2, CourseLevelName: "標準"},
-			{ID: 11, CourseID: 20, UnitName: "関数", CourseLevelNumber: 2, CourseLevelName: "標準"},
-		}
-		// 99 は単元の情報が無いため含めない
-		task := application.TaskRef{ID: 3, UnitIDs: []uint{11, 99, 10}}
-
-		got := response.NewGoalResponse(goalWithTasks(t, task), units).Tasks[0].Units
-
-		requireJSON(t, got,
-			`[{"id":11,"course_id":20,"unit_name":"関数",`+
-				`"course":{"id":20,"level_number":2,"level_name":"標準"}},`+
-				`{"id":10,"course_id":20,"unit_name":"方程式",`+
-				`"course":{"id":20,"level_number":2,"level_name":"標準"}}]`)
-	})
 }
 
 func TestNewGoalListResponse(t *testing.T) {
 	meta := pagination.Meta{CurrentPage: 1, TotalPages: 0, TotalCount: 0, PerPage: 5}
 
-	requireJSON(t, response.NewGoalListResponse(nil, nil, meta),
+	requireJSON(t, response.NewGoalListResponse(nil, meta),
 		`{"goals":[],"meta":{"current_page":1,"total_pages":0,"total_count":0,"per_page":5}}`)
 
 	got := response.NewGoalListResponse(
-		[]application.GoalWithTasks{goalWithTasks(t)}, nil, meta)
+		[]application.GoalWithTasks{goalWithTasks(t)}, meta)
 	if len(got.Goals) != 1 || got.Goals[0].ID != 1 {
 		t.Errorf("Goals = %+v", got.Goals)
+	}
+}
+
+func TestNewGoalResponse_NoUnits(t *testing.T) {
+	goal := goalWithTasks(t, application.TaskRef{ID: 3, Title: "タスク"})
+	meta := pagination.Meta{CurrentPage: 1, TotalPages: 1, TotalCount: 1, PerPage: 5}
+
+	for name, v := range map[string]any{
+		"詳細": response.NewGoalResponse(goal),
+		"一覧": response.NewGoalListResponse([]application.GoalWithTasks{goal}, meta),
+	} {
+		got, err := json.Marshal(v)
+		if err != nil {
+			t.Fatalf("Marshal() error = %v", err)
+		}
+		if !strings.Contains(string(got), `"title":"タスク"`) ||
+			strings.Contains(string(got), `"units"`) {
+			t.Errorf("%s: JSON = %s, want units を含まないタスク", name, got)
+		}
 	}
 }

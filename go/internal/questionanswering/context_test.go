@@ -95,7 +95,7 @@ func newContext(db *gorm.DB, client *redis.Client) *questionanswering.Context {
 	return questionanswering.NewContext(
 		db, slog.New(slog.DiscardHandler), client, func() time.Time { return now },
 		taskmanagement.NewContext(db, nil, nil, nil), curriculum.NewContext(db, nil),
-		goalmanagement.NewContext(db, nil, nil))
+		goalmanagement.NewContext(db, nil))
 }
 
 func (e env) context() *questionanswering.Context { return newContext(e.tx, e.client) }

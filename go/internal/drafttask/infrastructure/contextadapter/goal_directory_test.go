@@ -37,8 +37,8 @@ func TestGoalDirectory_IsOwnedByUser(t *testing.T) {
 	deleted := testdb.Insert(t, tx, testdb.Goals, map[string]any{
 		"user_id": owner, "title": "削除済み", "deleted_at": time.Now().UTC(),
 	})
-	// FindUserGoal は TaskDirectory と curriculum を使わない
-	directory := contextadapter.NewGoalDirectory(goalmanagement.NewContext(tx, nil, nil))
+	// FindUserGoal は TaskDirectory を使わない
+	directory := contextadapter.NewGoalDirectory(goalmanagement.NewContext(tx, nil))
 
 	for name, tt := range map[string]struct {
 		goalID, userID uint

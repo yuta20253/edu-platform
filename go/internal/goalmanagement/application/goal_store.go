@@ -60,6 +60,34 @@ func (s *GoalStore) FindByUserID(
 	return withTasks, total, nil
 }
 
+// FindByUserIDOrderByDueDate は、利用者の目標を期限日、識別子の昇順で limit 件まで、
+// 紐づくタスクとともに返します。
+//
+// 概要:
+// 総件数は数えません。期限日が無い目標は先頭になります。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - limit: 取得する件数の上限
+//
+// 戻り値:
+//   - []GoalWithTasks: 目標の一覧
+//   - error: 失敗の内容
+func (s *GoalStore) FindByUserIDOrderByDueDate(
+	ctx context.Context, userID uint, limit int,
+) ([]GoalWithTasks, error) {
+	db := gormtx.DBFromContext(ctx, s.db)
+
+	var goals []Goal
+	err := db.Where("user_id = ?", userID).Order("due_date, id").Limit(limit).Find(&goals).Error
+	if err != nil {
+		return nil, fmt.Errorf("期限の早い順の目標の取得に失敗しました: %w", err)
+	}
+
+	return attachTasks(db, goals)
+}
+
 // pageOffset は、page より前の件数を返します。
 //
 // 引数:

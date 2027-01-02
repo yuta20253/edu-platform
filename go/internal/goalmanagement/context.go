@@ -10,9 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"github.com/yuta20253/edu-platform/go/internal/curriculum"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/application"
-	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/infrastructure/contextadapter"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/presentation"
 	"github.com/yuta20253/edu-platform/go/internal/goalmanagement/presentation/handler"
 )
@@ -29,6 +27,10 @@ type (
 	GoalRef = application.GoalRef
 	// GoalSchedule は、目標の予定です。
 	GoalSchedule = application.GoalSchedule
+	// GoalSummary は、状態と日付を文字列にした目標です。
+	GoalSummary = application.GoalSummary
+	// TaskSummary は、目標に紐づくタスクです。
+	TaskSummary = application.TaskSummary
 )
 
 // ErrGoalNotFound は、目標が無いエラーです。application のエラーを再公開します。
@@ -42,15 +44,13 @@ type Context struct {
 }
 
 // NewContext は、goal-management Context を組み立てます。
-func NewContext(db *gorm.DB, tasks TaskDirectory, curriculumContext *curriculum.Context) *Context {
+func NewContext(db *gorm.DB, tasks TaskDirectory) *Context {
 	goals := application.NewGoalStore(db)
 
 	return &Context{
 		goals:       goals,
 		reevaluator: application.NewStatusReevaluator(goals, tasks),
-		goalHandler: handler.NewGoalHandler(
-			db, goals, tasks, contextadapter.NewUnitDirectory(curriculumContext),
-		),
+		goalHandler: handler.NewGoalHandler(db, goals, tasks),
 	}
 }
 
@@ -119,6 +119,30 @@ func (c *Context) FindGoalsInPeriod(
 	}
 
 	return schedules, nil
+}
+
+// FindGoalsByEarliestDueDate は、利用者の目標を期限日、識別子の昇順で limit 件まで返します。
+//
+// 概要:
+// 紐づくタスクを含みます。認可は呼び出し側が行います。
+//
+// 引数:
+//   - ctx: リクエストのコンテキスト
+//   - userID: 利用者の識別子
+//   - limit: 取得する件数の上限
+//
+// 戻り値:
+//   - []GoalSummary: 目標の一覧
+//   - error: 失敗の内容
+func (c *Context) FindGoalsByEarliestDueDate(
+	ctx context.Context, userID uint, limit int,
+) ([]GoalSummary, error) {
+	goals, err := c.goals.FindByUserIDOrderByDueDate(ctx, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+
+	return application.NewGoalSummaries(goals), nil
 }
 
 // FindUserGoal は、userID が持つ目標の参照を返します。

@@ -27,7 +27,7 @@ func openGoalDB(t *testing.T) *gorm.DB {
 	t.Helper()
 
 	db := testdb.Open(t)
-	testdb.CreateTables(t, db, testdb.TaskUnits)
+	testdb.CreateTables(t, db, testdb.Tasks)
 
 	return db
 }
@@ -127,25 +127,6 @@ func insertTaskRow(
 	return testdb.Insert(t, tx, testdb.Tasks, values)
 }
 
-// linkUnits は、単元を n 件作ってタスクに紐づけ、単元の識別子を返します。
-func linkUnits(t *testing.T, tx *gorm.DB, taskID uint, n int) []uint {
-	t.Helper()
-
-	subject := testdb.Insert(t, tx, testdb.Subjects, map[string]any{"name": "教科" + testdb.Unique(t)})
-	course := testdb.Insert(t, tx, testdb.Courses,
-		map[string]any{"subject_id": subject, "level_name": "標準"})
-
-	ids := make([]uint, 0, n)
-	for range n {
-		unit := testdb.Insert(t, tx, testdb.Units,
-			map[string]any{"course_id": course, "unit_name": "単元"})
-		testdb.Insert(t, tx, testdb.TaskUnits, map[string]any{"task_id": taskID, "unit_id": unit})
-		ids = append(ids, unit)
-	}
-
-	return ids
-}
-
 func deletedAt() map[string]any {
 	return map[string]any{"deleted_at": time.Now().UTC()}
 }
@@ -212,7 +193,6 @@ func TestGoalStore_FindByUserID(t *testing.T) {
 	t.Run("削除済みを含まない", assertListExcludesDeleted)
 	t.Run("ページと総件数", assertListPagination)
 	t.Run("タスクのクエリは1回", assertListTaskQueryOnce)
-	t.Run("単元のidを詰める", assertListUnitIDs)
 }
 
 func assertListOwnGoals(t *testing.T) {
@@ -323,36 +303,30 @@ func assertListTaskQueryOnce(t *testing.T) {
 	}
 }
 
-func assertListUnitIDs(t *testing.T) {
+func TestGoalStore_FindByUserIDOrderByDueDate(t *testing.T) {
+	t.Run("期限とidの昇順でクエリは1回ずつ", assertEarliestQueries)
+}
+
+// 識別子順の指定を外しても同じ順で返りうるため、発行した SQL で並びの指定を確かめます。
+func assertEarliestQueries(t *testing.T) {
 	tx := setupTx(t)
 	userID := insertStudent(t, tx)
-	goalID := insertGoalRow(t, tx, userID, nil)
-	withUnits := insertTaskRow(t, tx, userID, goalID, nil)
-	withoutUnits := insertTaskRow(t, tx, userID, goalID, nil)
-	anotherWithUnits := insertTaskRow(t, tx, userID, goalID, nil)
-	first := linkUnits(t, tx, withUnits, 2)
-	second := linkUnits(t, tx, anotherWithUnits, 1)
+	for range 3 {
+		goalID := insertGoalRow(t, tx, userID, nil)
+		insertTaskRow(t, tx, userID, goalID, nil)
+	}
 	recorded, sqls := recordSQL(tx)
-	store := application.NewGoalStore(recorded)
 
-	listed, _ := requireListed(t, store, userID, 1, 5)
-	found, err := store.FindByIDAndUserID(t.Context(), goalID, userID)
+	_, err := application.NewGoalStore(recorded).FindByUserIDOrderByDueDate(t.Context(), userID, 5)
 	if err != nil {
-		t.Fatalf("FindByIDAndUserID() error = %v", err)
+		t.Fatalf("FindByUserIDOrderByDueDate() error = %v", err)
 	}
 
-	want := map[uint][]uint{withUnits: first, withoutUnits: {}, anotherWithUnits: second}
-	for _, tasks := range [][]application.TaskRef{listed[0].Tasks, found.Tasks} {
-		for _, task := range tasks {
-			got := slices.Clone(task.UnitIDs)
-			slices.Sort(got)
-			if !slices.Equal(got, want[task.ID]) {
-				t.Errorf("タスク%dの単元 = %v, want %v", task.ID, got, want[task.ID])
-			}
-		}
+	if n := countContaining(*sqls, "ORDER BY due_date, id LIMIT 5"); n != 1 {
+		t.Errorf("並びを指定した目標のクエリ = %d回, want 1（%q）", n, *sqls)
 	}
-	if n := countContaining(*sqls, "FROM `task_units`"); n != 2 {
-		t.Errorf("task_units のクエリ = %d回, want 2（一覧と詳細で1回ずつ）", n)
+	if n := countContaining(*sqls, "FROM `tasks`"); n != 1 {
+		t.Errorf("tasks のクエリ = %d回, want 1（%q）", n, *sqls)
 	}
 }
 

@@ -80,7 +80,7 @@ func newEnv(t *testing.T) env {
 	}
 
 	tasks := &lateTasks{}
-	goals := goalmanagement.NewContext(tx, tasks, nil)
+	goals := goalmanagement.NewContext(tx, tasks)
 	tasks.context = taskmanagement.NewContext(tx, goals, stubUnits{}, stubStarted{})
 
 	e := env{context: tasks.context, tx: tx, userID: student(), otherID: student()}

@@ -284,6 +284,7 @@ func newRouter(logger *slog.Logger, a *app) *gin.Engine {
 	a.draftTaskCtx.RegisterRoutes(api, auth, middleware.RequireRole(a.enforcer))
 	a.questionAnsweringCtx.RegisterRoutes(api, auth, middleware.RequireRole(a.enforcer))
 	a.studyLogCtx.RegisterRoutes(api, auth, middleware.RequireRole(a.enforcer))
+	a.dashboardCtx.RegisterRoutes(api, auth, middleware.RequireRole(a.enforcer))
 
 	return router
 }

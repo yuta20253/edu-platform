@@ -26,7 +26,7 @@ func (completedTasks) FindTaskStatusesByGoalID(
 func TestGoalStatusReevaluator(t *testing.T) {
 	e := newEnv(t)
 	reevaluator := contextadapter.NewGoalStatusReevaluator(
-		goalmanagement.NewContext(e.tx, completedTasks{}, nil))
+		goalmanagement.NewContext(e.tx, completedTasks{}))
 	goalID := e.insert(t, testdb.Goals, map[string]any{"user_id": e.userID, "title": "目標"})
 
 	if err := reevaluator.ReevaluateGoalStatus(t.Context(), goalID); err != nil {
